@@ -26,7 +26,12 @@
     "test:lint": "node --test tests/build/eslint.test.mjs",
     "lint:deps": "depcruise --config .dependency-cruiser.cjs src && node scripts/check-a2ui-globals.mjs",
     "test:deps": "node --test tests/build/dependencies.test.mjs",
-    "test:build": "node --test tests/build/entries.test.mjs tests/build/rsc-boundaries.test.mjs"
+    "test:build": "node --test tests/build/entries.test.mjs tests/build/rsc-boundaries.test.mjs",
+    "test": "pnpm test:build && pnpm test:lint && pnpm test:deps && vitest run",
+    "test:unit": "node scripts/test-unit.mjs",
+    "test:visual": "playwright test tests/visual",
+    "storybook": "storybook dev --host 127.0.0.1 --port 6006 --disable-telemetry",
+    "build:storybook": "storybook build --disable-telemetry"
   },
   "files": [
     "dist"
@@ -180,6 +185,7 @@
     "@playwright/test": "1.66.0",
     "@size-limit/file": "^14.3.0",
     "@size-limit/rolldown": "14.3.0",
+    "@storybook/react-vite": "11.1.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
@@ -187,11 +193,13 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "4.1.12",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "culori": "^4.0.1",
     "dependency-cruiser": "^18.9.1",
     "eslint": "^10.17.0",
+    "jsdom": "^31.3.0",
     "lightningcss": "^1.33.0",
     "publint": "^0.3.25",
     "react": "^19.2.0",
@@ -202,6 +210,7 @@
     "tsdown": "^0.23.0",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.77.0",
+    "vite": "8.4.5",
     "vitest": "^4.0.0",
     "vitest-axe": "^0.1.0"
   }
