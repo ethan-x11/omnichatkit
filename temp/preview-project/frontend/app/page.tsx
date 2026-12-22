@@ -13,7 +13,7 @@ function inspectFile([format, path]: [string, string]) {
     path,
     built,
     mapped: built && format !== "css" ? existsSync(file + ".map") : null,
-    client: built && javascript ? readFileSync(file, "utf8").startsWith('"use client";') : null,
+    client: built && javascript ? /^"use client";(?:\r?\n|$)/.test(readFileSync(file, "utf8")) : null,
   };
 }
 

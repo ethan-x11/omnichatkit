@@ -2,7 +2,10 @@
   "name": "omnichatkit-preview",
   "private": true,
   "scripts": {
+    "verify:rsc": "node ../../../scripts/verify-rsc-boundaries.mjs .yalc/omnichatkit",
+    "predev": "npm run verify:rsc",
     "dev": "next dev --port 5173 --hostname 127.0.0.1",
+    "prebuild": "npm run verify:rsc",
     "build": "next build",
     "start": "next start --port 5173 --hostname 127.0.0.1",
     "lint": "eslint app",

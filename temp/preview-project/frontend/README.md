@@ -1,6 +1,6 @@
 # OmniChatKit preview
 
-The Next.js app reads the export map from the local yalc package. It shows file and source map availability and whether JavaScript outputs begin with the client directive.
+The Next.js app reads the export map from the local yalc package. It shows file and source map availability and the client or universal boundary for each JavaScript entry. Both `npm run dev` and `npm run build` verify the installed yalc copy before starting Next.js. Run `npm run verify:rsc` to repeat that check independently.
 
 With Node.js 22+, pnpm 10 and yalc installed, run these commands from the library root in PowerShell.
 

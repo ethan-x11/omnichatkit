@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Braces, Check, ChevronRight, Copy, FileCode2, Palette, Plug, Search } from "lucide-react";
+import { Braces, Check, ChevronRight, Copy, FileCode2, Palette, Plug, Search, ShieldCheck } from "lucide-react";
 
 type Entry = {
   name: string;
@@ -20,6 +20,26 @@ const formats: Record<string, string> = {
   require: "CommonJS",
   css: "Stylesheet",
 };
+
+function Boundary({ files }: Pick<Entry, "files">) {
+  const outputs = files.filter(file => file.client !== null);
+  if (outputs.length !== 2) return null;
+  if (outputs[0].client !== outputs[1].client) {
+    return <p role="alert">ES module and CommonJS client directives disagree.</p>;
+  }
+  const client = outputs[0].client;
+  return (
+    <div className="boundary">
+      <ShieldCheck size={20} aria-hidden="true" />
+      <div>
+        <strong>{client ? "Client entry" : "Universal entry"}</strong>
+        <div>{client
+          ? 'Both formats begin with "use client".'
+          : "Both formats exclude client directives and React imports."}</div>
+      </div>
+    </div>
+  );
+}
 
 export function Explorer({ entries }: { entries: Entry[] }) {
   const [query, setQuery] = useState("");
@@ -72,6 +92,7 @@ export function Explorer({ entries }: { entries: Entry[] }) {
             </button>
           </div>
           <div className="feedback" role="status">{feedback}</div>
+          <Boundary files={current.files} />
           <h2>Output files</h2>
           {current.files.map(({ path, format, built, mapped, client }) => (
             <div className="file" key={format}>

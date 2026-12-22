@@ -5,9 +5,10 @@
   "packageManager": "pnpm@10.34.10",
   "type": "module",
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown && node scripts/verify-rsc-boundaries.mjs",
+    "verify:rsc": "node scripts/verify-rsc-boundaries.mjs",
     "typecheck": "tsc --noEmit",
-    "test:build": "node --test tests/build/entries.test.mjs"
+    "test:build": "node --test tests/build/entries.test.mjs tests/build/rsc-boundaries.test.mjs"
   },
   "files": [
     "dist"
