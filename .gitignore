@@ -154,4 +154,7 @@ dist
 AGENTS.md
 Checkpoints.md
 dev-docs/
-temp/
+temp/*
+!temp/preview-project/
+temp/preview-project/*
+!temp/preview-project/frontend/

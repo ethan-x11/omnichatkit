@@ -2,5 +2,141 @@
   "name": "omnichatkit",
   "version": "2.0.0",
   "license": "Apache-2.0",
-  "packageManager": "pnpm@10.34.10"
+  "packageManager": "pnpm@10.34.10",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "./dist/styles.css",
+    "./dist/tokens.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js",
+      "require": "./dist/core/index.cjs"
+    },
+    "./a2ui": {
+      "types": "./dist/a2ui/index.d.ts",
+      "import": "./dist/a2ui/index.js",
+      "require": "./dist/a2ui/index.cjs"
+    },
+    "./a2ui/catalog-basic": {
+      "types": "./dist/a2ui/catalog-basic/index.d.ts",
+      "import": "./dist/a2ui/catalog-basic/index.js",
+      "require": "./dist/a2ui/catalog-basic/index.cjs"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui/index.js",
+      "require": "./dist/ui/index.cjs"
+    },
+    "./motion": {
+      "types": "./dist/motion/index.d.ts",
+      "import": "./dist/motion/index.js",
+      "require": "./dist/motion/index.cjs"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js",
+      "require": "./dist/server/index.cjs"
+    },
+    "./adapters/ag-ui": {
+      "types": "./dist/adapters/ag-ui.d.ts",
+      "import": "./dist/adapters/ag-ui.js",
+      "require": "./dist/adapters/ag-ui.cjs"
+    },
+    "./adapters/a2a": {
+      "types": "./dist/adapters/a2a.d.ts",
+      "import": "./dist/adapters/a2a.js",
+      "require": "./dist/adapters/a2a.cjs"
+    },
+    "./adapters/mcp": {
+      "types": "./dist/adapters/mcp.d.ts",
+      "import": "./dist/adapters/mcp.js",
+      "require": "./dist/adapters/mcp.cjs"
+    },
+    "./adapters/classic": {
+      "types": "./dist/adapters/classic.d.ts",
+      "import": "./dist/adapters/classic.js",
+      "require": "./dist/adapters/classic.cjs"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./tokens.css": "./dist/tokens.css"
+  },
+  "peerDependencies": {
+    "@a2ui/agent-sdk": "*",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@a2ui/agent-sdk": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@radix-ui/react-avatar": "^1.3.5",
+    "@radix-ui/react-checkbox": "^1.4.6",
+    "@radix-ui/react-collapsible": "^1.2.6",
+    "@radix-ui/react-dialog": "^1.3.6",
+    "@radix-ui/react-dropdown-menu": "^2.3.1",
+    "@radix-ui/react-popover": "^1.4.1",
+    "@radix-ui/react-scroll-area": "^1.4.5",
+    "@radix-ui/react-select": "^2.5.1",
+    "@radix-ui/react-separator": "^1.2.4",
+    "@radix-ui/react-slider": "^1.7.1",
+    "@radix-ui/react-slot": "^1.5.4",
+    "@radix-ui/react-switch": "^1.4.6",
+    "@radix-ui/react-tabs": "^1.2.6",
+    "@radix-ui/react-tooltip": "^1.5.1",
+    "@standard-schema/spec": "^1.0.0",
+    "@tanstack/react-virtual": "^3.13.0",
+    "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
+    "hono": "^4.13.7",
+    "lucide-react": "^1.41.0",
+    "motion": "^12.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwind-merge": "^3.0.0",
+    "vaul": "^1.1.2",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@axe-core/playwright": "^4.14.1",
+    "@changesets/cli": "^3.2.0",
+    "@microsoft/api-extractor": "^7.61.2",
+    "@playwright/test": "1.66.0",
+    "@size-limit/file": "^14.3.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@tsdown/css": "^0.23.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "culori": "^4.0.1",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "lightningcss": "^1.33.0",
+    "publint": "^0.3.25",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "size-limit": "^14.3.0",
+    "storybook": "^11.1.0",
+    "tailwindcss": "^4.3.0",
+    "tsdown": "^0.23.0",
+    "typescript": "^5.7.0",
+    "vitest": "^4.0.0",
+    "vitest-axe": "^0.1.0"
+  }
 }

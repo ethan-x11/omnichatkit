@@ -1,0 +1,7 @@
+node_modules/
+.next/
+.yalc/
+yalc.lock
+.env*
+next-env.d.ts
+*.tsbuildinfo
