@@ -38,6 +38,15 @@ test("the client imports hydrate and the package stylesheet loads", async ({ pag
   await expect(page.getByRole("status")).toHaveText("1 interaction confirmed");
   await button.click();
   await expect(page.getByRole("status")).toHaveText("2 interactions confirmed");
+  const first = page.getByRole("group", { name: "Store A" });
+  const second = page.getByRole("group", { name: "Store B" });
+  await first.getByRole("button", { name: "Add session" }).click();
+  await expect(first).toContainText("1 session");
+  await expect(second).toContainText("0 sessions");
+  await second.getByRole("button", { name: "Add session" }).click();
+  await second.getByRole("button", { name: "Add session" }).click();
+  await expect(first).toContainText("1 session");
+  await expect(second).toContainText("2 sessions");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("link", { name: "Package explorer" }).click();
   await expect(page.getByRole("heading", { name: "Package explorer" })).toBeVisible();

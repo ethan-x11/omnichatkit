@@ -3,5 +3,5 @@ export type {
   OmniChatError, OmniChatState, PendingFunctionCall, SessionRecord, SurfaceState, ToolCallRecord,
 } from "./state/types";
 
-/** @internal Import probe until this entry has public runtime exports. */
-export const __entry = "omnichatkit/core";
+export { createOmniChatStore, type OmniChatStore, type OmniChatStoreConfig } from "./store/create-store";
+export { reduceOmniChatState, type OmniChatAction } from "./store/reducer";
