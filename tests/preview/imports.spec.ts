@@ -104,3 +104,20 @@ test("the cache reloads evicted messages and retains the most recently viewed se
   await expect(cache.getByRole("button", { name: /Cached/ })).toHaveCount(5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("the stream sample batches text and resets timing on replay", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const stream = page.getByRole("region", { name: "Stream batching" });
+  const stats = stream.locator("dd");
+  await expect(stats).toHaveText(["0", "0", "—", "—"]);
+  for (const name of ["Run sample", "Replay sample"]) {
+    await stream.getByRole("button", { name }).click();
+    await expect(stream.getByRole("button", { name: "Streaming…" })).toBeDisabled();
+    await expect(stream.getByRole("button", { name: "Replay sample" })).toBeEnabled();
+    await expect(stream).toContainText(
+      "The morning train leaves at nine from platform four. Sit on the left for a view of the lake at sunrise.",
+    );
+    await expect(stats).toHaveText(["21", "7", /^\d+\.\d ms$/, /^\d+\.\d$/]);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

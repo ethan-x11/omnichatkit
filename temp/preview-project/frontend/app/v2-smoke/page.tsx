@@ -8,6 +8,7 @@ import pkg from "../../.yalc/omnichatkit/package.json";
 import { ClientProbe, StoreProbe } from "./client-probe";
 import { BranchProbe } from "./branch-probe";
 import { CacheProbe } from "./cache-probe";
+import { StreamProbe } from "./stream-probe";
 import styles from "./smoke.module.css";
 
 export const metadata = { title: "Import smoke test · OmniChatKit" };
@@ -42,6 +43,7 @@ export default function SmokePage() {
           <StoreProbe />
           <BranchProbe />
           <CacheProbe />
+          <StreamProbe />
         </div>
       </main>
     </>
