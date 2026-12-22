@@ -8,6 +8,8 @@
     "build": "tsdown && node scripts/verify-rsc-boundaries.mjs",
     "verify:rsc": "node scripts/verify-rsc-boundaries.mjs",
     "typecheck": "tsc --noEmit",
+    "lint:deps": "depcruise --config .dependency-cruiser.cjs src && node scripts/check-a2ui-globals.mjs",
+    "test:deps": "node --test tests/build/dependencies.test.mjs",
     "test:build": "node --test tests/build/entries.test.mjs tests/build/rsc-boundaries.test.mjs"
   },
   "files": [

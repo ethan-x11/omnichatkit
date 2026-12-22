@@ -21,13 +21,33 @@ const formats: Record<string, string> = {
   css: "Stylesheet",
 };
 
-function Boundary({ files }: Pick<Entry, "files">) {
+function importPolicy(name: string) {
+  if (name.startsWith("omnichatkit/adapters/") || name === "omnichatkit/core") {
+    return ["Layer 2", "Core and adapters can import each other and the A2UI engine."];
+  }
+  switch (name) {
+    case "omnichatkit":
+      return ["Layer 6", "The facade can compose layers 1–5 and must exclude the server."];
+    case "omnichatkit/a2ui":
+      return ["Layer 1", "The engine can import its own modules. The React catalog is separate."];
+    case "omnichatkit/a2ui/catalog-basic":
+      return ["Layer 4", "The catalog can use the engine, hooks, UI, motion and core types."];
+    case "omnichatkit/ui":
+    case "omnichatkit/motion":
+      return ["Layer 4", "UI and motion can use each other, the engine and core types."];
+    case "omnichatkit/server":
+      return ["Server sidecar", "The server can use A2UI validators, protocol types and Hono. Node built-ins are excluded."];
+  }
+}
+
+function Boundary({ name, files }: Entry) {
   const outputs = files.filter(file => file.client !== null);
   if (outputs.length !== 2) return null;
   if (outputs[0].client !== outputs[1].client) {
     return <p role="alert">ES module and CommonJS client directives disagree.</p>;
   }
   const client = outputs[0].client;
+  const policy = importPolicy(name);
   return (
     <div className="boundary">
       <ShieldCheck size={20} aria-hidden="true" />
@@ -36,6 +56,7 @@ function Boundary({ files }: Pick<Entry, "files">) {
         <div>{client
           ? 'Both formats begin with "use client".'
           : "Both formats exclude client directives and React imports."}</div>
+        {policy && <div className="policy"><b>{policy[0]}</b> {policy[1]}</div>}
       </div>
     </div>
   );
@@ -92,7 +113,7 @@ export function Explorer({ entries }: { entries: Entry[] }) {
             </button>
           </div>
           <div className="feedback" role="status">{feedback}</div>
-          <Boundary files={current.files} />
+          <Boundary name={current.name} files={current.files} />
           <h2>Output files</h2>
           {current.files.map(({ path, format, built, mapped, client }) => (
             <div className="file" key={format}>
