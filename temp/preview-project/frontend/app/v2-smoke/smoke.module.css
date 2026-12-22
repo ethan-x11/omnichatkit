@@ -1,0 +1,29 @@
+.main { padding: 28px 0 48px; }
+.back, .columns h2, .columns li, .action { display: flex; align-items: center; gap: 10px; }
+.back { width: fit-content; color: #433cc3; font-weight: 600; text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.main h1 { margin-top: 20px; }
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 22px;
+  margin-top: 28px;
+}
+.columns h2 { margin-bottom: 6px; }
+.columns h2 svg { color: #5053d6; }
+.columns p { margin: 0; }
+.columns ul { margin: 22px 0 0; padding: 0; }
+.columns li { border-top: 1px solid #e7eaf1; padding: 14px 0; }
+.columns li:last-child { padding-bottom: 0; }
+.columns li svg { color: #15765e; flex-shrink: 0; }
+.action { flex-wrap: wrap; margin-top: 24px; gap: 12px; }
+.action button { color: white; background: #484bc6; min-height: 44px; padding: 10px 16px; }
+.action button:disabled { background: #61708a; cursor: default; }
+.action button:enabled:hover { background: #3739a8; }
+.action button:focus-visible { outline-offset: 3px; }
+.action output { color: #495775; font-size: 14px; }
+@media (max-width: 740px) {
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 20px; }
+  .main { padding-top: 20px; }
+}

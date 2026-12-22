@@ -33,6 +33,7 @@
     "test": "pnpm test:build && pnpm test:lint && pnpm test:deps && vitest run",
     "test:unit": "node scripts/test-unit.mjs",
     "test:visual": "playwright test tests/visual",
+    "test:preview": "playwright test --config tests/preview/playwright.config.ts",
     "storybook": "storybook dev --host 127.0.0.1 --port 6006 --disable-telemetry",
     "build:storybook": "storybook build --disable-telemetry"
   },
