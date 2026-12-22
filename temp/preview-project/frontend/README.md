@@ -6,15 +6,12 @@ With Node.js 22+, pnpm 10 and yalc installed, run these commands from the librar
 
 ```powershell
 pnpm install --frozen-lockfile
-pnpm build
+pnpm link:preview
 pnpm test:build
-yalc publish
 Set-Location temp/preview-project/frontend
-yalc add omnichatkit@2.0.0 --pure
-npm ci
 npm run dev
 ```
 
 Open [the package explorer](http://127.0.0.1:5173). Run `npm run lint`, `npm run typecheck` and `npm run build` from this directory to verify the preview.
 
-After changing the library, run `pnpm build` and `yalc publish` in the library root, then `yalc update omnichatkit` in this directory. Rebuild the preview if serving a production build.
+After changing the library, run `pnpm link:preview` again from the library root. It builds the package, checks the npm pack list, publishes to the local yalc store and refreshes the pinned copy with `yalc add --pure`. It installs preview dependencies if the link is missing, then verifies the linked files and React Server Component boundaries. Rebuild the preview if serving a production build.
