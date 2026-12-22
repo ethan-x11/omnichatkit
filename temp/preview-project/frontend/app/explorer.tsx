@@ -57,6 +57,16 @@ function Boundary({ name, files }: Entry) {
           ? 'Both formats begin with "use client".'
           : "Both formats exclude client directives and React imports."}</div>
         {policy && <div className="policy"><b>{policy[0]}</b> {policy[1]}</div>}
+        <details className="lint-rules">
+          <summary>Source lint rules</summary>
+          <ul>
+            <li>Strict TypeScript checks flag explicit <code>any</code> and unhandled promises.</li>
+            <li>Markdown must keep raw HTML disabled. Imports of <code>rehype-raw</code> are blocked.</li>
+            <li>{name === "omnichatkit/server"
+              ? <>Server code can read <code>process.env</code>. Keep credentials on the server.</>
+              : <>This code can run in the browser. Pass public settings explicitly instead of reading <code>process.env</code>.</>}</li>
+          </ul>
+        </details>
       </div>
     </div>
   );

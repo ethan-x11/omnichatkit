@@ -34,6 +34,10 @@ code { overflow-wrap: anywhere; font: 14px/1.5 Consolas, monospace; }
 .boundary strong { font-size: 14px; }
 .policy { border-top: 1px solid #cfe5df; margin-top: 8px; padding-top: 8px; }
 .policy b { display: inline-block; margin-right: 6px; }
+.lint-rules summary { cursor: pointer; font-weight: 600; padding: 8px 0 2px; }
+.lint-rules ul { margin: 6px 0; padding-left: 18px; }
+.lint-rules li + li { margin-top: 6px; }
+.lint-rules code { font-size: inherit; font-weight: 600; }
 .file { padding: 16px 0; border-top: 1px solid #e7eaf1; gap: 14px; }
 .file svg { color: #575cbd; flex-shrink: 0; }
 .file strong { font-size: 14px; }
