@@ -33,6 +33,7 @@ code { overflow-wrap: anywhere; font: 14px/1.5 Consolas, monospace; }
 .file svg { color: #575cbd; flex-shrink: 0; }
 .file strong { font-size: 14px; }
 .file code { display: block; font-size: 13px; color: #53617c; }
+.file small { display: block; margin-top: 4px; color: #545d79; }
 section p { font-size: 14px; margin-top: 14px; }
 @media (max-width: 740px) {
   .workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 20px; }

@@ -1,18 +1,26 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { MessagesSquare } from "lucide-react";
 import pkg from "../.yalc/omnichatkit/package.json";
 import { Explorer } from "./explorer";
 
+function inspectFile([format, path]: [string, string]) {
+  const file = resolve(".yalc", pkg.name, path);
+  const built = existsSync(file);
+  const javascript = format === "import" || format === "require";
+  return {
+    format,
+    path,
+    built,
+    mapped: built && format !== "css" ? existsSync(file + ".map") : null,
+    client: built && javascript ? readFileSync(file, "utf8").startsWith('"use client";') : null,
+  };
+}
+
 export default function Preview() {
   const entries = Object.entries(pkg.exports).map(([key, target]) => ({
     name: pkg.name + key.slice(1),
-    files: Object.entries(typeof target === "string" ? { css: target } : target)
-      .map(([format, path]) => ({
-        format,
-        path,
-        built: existsSync(resolve(".yalc", pkg.name, path)),
-      })),
+    files: Object.entries(typeof target === "string" ? { css: target } : target).map(inspectFile),
   }));
 
   return (

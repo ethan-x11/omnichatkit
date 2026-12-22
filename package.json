@@ -4,6 +4,11 @@
   "license": "Apache-2.0",
   "packageManager": "pnpm@10.34.10",
   "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test:build": "node --test tests/build/entries.test.mjs"
+  },
   "files": [
     "dist"
   ],

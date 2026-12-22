@@ -5,7 +5,20 @@ import { Braces, Check, ChevronRight, Copy, FileCode2, Palette, Plug, Search } f
 
 type Entry = {
   name: string;
-  files: { format: string; path: string; built: boolean }[];
+  files: {
+    format: string;
+    path: string;
+    built: boolean;
+    mapped: boolean | null;
+    client: boolean | null;
+  }[];
+};
+
+const formats: Record<string, string> = {
+  types: "TypeScript declarations",
+  import: "ES module",
+  require: "CommonJS",
+  css: "Stylesheet",
 };
 
 export function Explorer({ entries }: { entries: Entry[] }) {
@@ -60,10 +73,19 @@ export function Explorer({ entries }: { entries: Entry[] }) {
           </div>
           <div className="feedback" role="status">{feedback}</div>
           <h2>Output files</h2>
-          {current.files.map(({ path, format, built }) => (
+          {current.files.map(({ path, format, built, mapped, client }) => (
             <div className="file" key={format}>
               <FileCode2 size={19} />
-              <div><strong>{format}</strong><code>{path}</code></div>
+              <div>
+                <strong>{formats[format] ?? format}</strong>
+                <code>{path}</code>
+                {mapped !== null && (
+                  <small>
+                    {mapped ? "Source map present" : "Source map missing"}
+                    {client !== null && (client ? " · Client directive" : " · No client directive")}
+                  </small>
+                )}
+              </div>
               <span className={built ? "built" : "pending"}>{built ? "Present" : "Pending"}</span>
             </div>
           ))}
