@@ -4,9 +4,23 @@
   "license": "Apache-2.0",
   "packageManager": "pnpm@10.34.10",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.cjs",
+  "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "dist/*": ["dist/*"],
+      "*.css": ["dist/css.d.cts"],
+      "*": ["dist/*/index.d.ts", "dist/*.d.ts"]
+    }
+  },
   "scripts": {
     "build": "tsdown && node scripts/verify-rsc-boundaries.mjs",
     "verify:rsc": "node scripts/verify-rsc-boundaries.mjs",
+    "check:exports": "publint --strict --pack npm && attw --pack --no-definitely-typed",
+    "size": "size-limit",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test:lint": "node --test tests/build/eslint.test.mjs",
@@ -23,62 +37,101 @@
   ],
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
+      "types": {
+        "import": "./dist/index.d.ts",
+        "require": "./dist/index.d.cts"
+      },
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
     "./core": {
-      "types": "./dist/core/index.d.ts",
+      "types": {
+        "import": "./dist/core/index.d.ts",
+        "require": "./dist/core/index.d.cts"
+      },
       "import": "./dist/core/index.js",
       "require": "./dist/core/index.cjs"
     },
     "./a2ui": {
-      "types": "./dist/a2ui/index.d.ts",
+      "types": {
+        "import": "./dist/a2ui/index.d.ts",
+        "require": "./dist/a2ui/index.d.cts"
+      },
       "import": "./dist/a2ui/index.js",
       "require": "./dist/a2ui/index.cjs"
     },
     "./a2ui/catalog-basic": {
-      "types": "./dist/a2ui/catalog-basic/index.d.ts",
+      "types": {
+        "import": "./dist/a2ui/catalog-basic/index.d.ts",
+        "require": "./dist/a2ui/catalog-basic/index.d.cts"
+      },
       "import": "./dist/a2ui/catalog-basic/index.js",
       "require": "./dist/a2ui/catalog-basic/index.cjs"
     },
     "./ui": {
-      "types": "./dist/ui/index.d.ts",
+      "types": {
+        "import": "./dist/ui/index.d.ts",
+        "require": "./dist/ui/index.d.cts"
+      },
       "import": "./dist/ui/index.js",
       "require": "./dist/ui/index.cjs"
     },
     "./motion": {
-      "types": "./dist/motion/index.d.ts",
+      "types": {
+        "import": "./dist/motion/index.d.ts",
+        "require": "./dist/motion/index.d.cts"
+      },
       "import": "./dist/motion/index.js",
       "require": "./dist/motion/index.cjs"
     },
     "./server": {
-      "types": "./dist/server/index.d.ts",
+      "types": {
+        "import": "./dist/server/index.d.ts",
+        "require": "./dist/server/index.d.cts"
+      },
       "import": "./dist/server/index.js",
       "require": "./dist/server/index.cjs"
     },
     "./adapters/ag-ui": {
-      "types": "./dist/adapters/ag-ui.d.ts",
+      "types": {
+        "import": "./dist/adapters/ag-ui.d.ts",
+        "require": "./dist/adapters/ag-ui.d.cts"
+      },
       "import": "./dist/adapters/ag-ui.js",
       "require": "./dist/adapters/ag-ui.cjs"
     },
     "./adapters/a2a": {
-      "types": "./dist/adapters/a2a.d.ts",
+      "types": {
+        "import": "./dist/adapters/a2a.d.ts",
+        "require": "./dist/adapters/a2a.d.cts"
+      },
       "import": "./dist/adapters/a2a.js",
       "require": "./dist/adapters/a2a.cjs"
     },
     "./adapters/mcp": {
-      "types": "./dist/adapters/mcp.d.ts",
+      "types": {
+        "import": "./dist/adapters/mcp.d.ts",
+        "require": "./dist/adapters/mcp.d.cts"
+      },
       "import": "./dist/adapters/mcp.js",
       "require": "./dist/adapters/mcp.cjs"
     },
     "./adapters/classic": {
-      "types": "./dist/adapters/classic.d.ts",
+      "types": {
+        "import": "./dist/adapters/classic.d.ts",
+        "require": "./dist/adapters/classic.d.cts"
+      },
       "import": "./dist/adapters/classic.js",
       "require": "./dist/adapters/classic.cjs"
     },
-    "./styles.css": "./dist/styles.css",
-    "./tokens.css": "./dist/tokens.css"
+    "./styles.css": {
+      "types": "./dist/css.d.cts",
+      "default": "./dist/styles.css"
+    },
+    "./tokens.css": {
+      "types": "./dist/css.d.cts",
+      "default": "./dist/tokens.css"
+    }
   },
   "peerDependencies": {
     "@a2ui/agent-sdk": "*",
@@ -126,6 +179,7 @@
     "@microsoft/api-extractor": "^7.61.2",
     "@playwright/test": "1.66.0",
     "@size-limit/file": "^14.3.0",
+    "@size-limit/rolldown": "14.3.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",

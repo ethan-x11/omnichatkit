@@ -7,7 +7,7 @@ const { exports: entries } = JSON.parse(readFileSync(new URL("../../package.json
 const clients = new Set([".", "./ui", "./motion", "./a2ui/catalog-basic"]);
 const files = new Map();
 for (const [name, entry] of Object.entries(entries)) {
-  if (typeof entry === "string") continue;
+  if (name.endsWith(".css")) continue;
   for (const path of [entry.import, entry.require]) {
     files.set(path, clients.has(name) ? '"use client";\r\nrequire("react");' : '"use strict";');
   }

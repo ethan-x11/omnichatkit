@@ -20,6 +20,7 @@ export default defineConfig([
       "src/a2ui/catalog-basic/index.ts",
     ],
     banner: { js: '"use client";' },
+    copy: ["src/styles/styles.css", "src/styles/tokens.css", "src/styles/css.d.cts"],
     deps: { neverBundle: ["react", "react-dom"] },
   },
   {

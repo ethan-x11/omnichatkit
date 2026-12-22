@@ -15,7 +15,9 @@ type Entry = {
 };
 
 const formats: Record<string, string> = {
-  types: "TypeScript declarations",
+  types: "ES module declarations",
+  requireTypes: "CommonJS declarations",
+  cssTypes: "Stylesheet declarations",
   import: "ES module",
   require: "CommonJS",
   css: "Stylesheet",

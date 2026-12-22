@@ -4,7 +4,7 @@ import { MessagesSquare } from "lucide-react";
 import pkg from "../.yalc/omnichatkit/package.json";
 import { Explorer } from "./explorer";
 
-function inspectFile([format, path]: [string, string]) {
+function inspectFile(format: string, path: string) {
   const file = resolve(".yalc", pkg.name, path);
   const built = existsSync(file);
   const javascript = format === "import" || format === "require";
@@ -12,7 +12,7 @@ function inspectFile([format, path]: [string, string]) {
     format,
     path,
     built,
-    mapped: built && format !== "css" ? existsSync(file + ".map") : null,
+    mapped: built && !format.startsWith("css") ? existsSync(file + ".map") : null,
     client: built && javascript ? /^"use client";(?:\r?\n|$)/.test(readFileSync(file, "utf8")) : null,
   };
 }
@@ -20,7 +20,14 @@ function inspectFile([format, path]: [string, string]) {
 export default function Preview() {
   const entries = Object.entries(pkg.exports).map(([key, target]) => ({
     name: pkg.name + key.slice(1),
-    files: Object.entries(typeof target === "string" ? { css: target } : target).map(inspectFile),
+    files: "default" in target
+      ? [inspectFile("css", target.default), inspectFile("cssTypes", target.types)]
+      : [
+          inspectFile("types", target.types.import),
+          inspectFile("requireTypes", target.types.require),
+          inspectFile("import", target.import),
+          inspectFile("require", target.require),
+        ],
   }));
 
   return (
