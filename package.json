@@ -17,7 +17,9 @@
     }
   },
   "scripts": {
-    "build": "tsdown && node scripts/verify-rsc-boundaries.mjs",
+    "build": "pnpm build:schemas && tsdown && node scripts/verify-rsc-boundaries.mjs",
+    "build:schemas": "node scripts/compile-a2ui-schemas.mjs",
+    "verify:csp": "node --disallow-code-generation-from-strings --test tests/build/validators.test.mjs",
     "verify:rsc": "node scripts/verify-rsc-boundaries.mjs",
     "check:exports": "publint --strict --pack npm && attw --pack --no-definitely-typed",
     "size": "size-limit",
@@ -26,7 +28,7 @@
     "test:lint": "node --test tests/build/eslint.test.mjs",
     "lint:deps": "depcruise --config .dependency-cruiser.cjs src && node scripts/check-a2ui-globals.mjs",
     "test:deps": "node --test tests/build/dependencies.test.mjs",
-    "test:build": "node --test tests/build/entries.test.mjs tests/build/rsc-boundaries.test.mjs",
+    "test:build": "node --test tests/build/entries.test.mjs tests/build/rsc-boundaries.test.mjs && pnpm verify:csp",
     "test": "pnpm test:build && pnpm test:lint && pnpm test:deps && vitest run",
     "test:unit": "node scripts/test-unit.mjs",
     "test:visual": "playwright test tests/visual",

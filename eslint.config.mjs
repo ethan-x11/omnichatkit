@@ -43,6 +43,7 @@ export default defineConfig(
   globalIgnores([
     ".agent/**", ".agents/**", ".impeccable/**", ".pnpm-store/**", "temp/**",
     "dist/**", "coverage/**", "playwright-report/**", "test-results/**", "storybook-static/**",
+    "src/a2ui/schemas/generated/**",
   ]),
   js.configs.recommended,
   {

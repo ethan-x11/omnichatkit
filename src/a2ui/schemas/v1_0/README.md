@@ -12,3 +12,9 @@ The catalog has 18 components and 14 functions. The shared `common_types.json` d
 When updating, take all documents from one revision and preserve their identifiers.
 Resolve the catalog's relative `common_types.json` references against the local shared definitions.
 Run `pnpm test:unit -- tests/unit/a2ui/schemas.test.ts` to check the documents offline.
+
+## Standalone validators
+
+`pnpm build` runs `pnpm build:schemas` before bundling. It generates the ESM module and declarations in `../generated/`. Both files are local build outputs.
+
+The shared schema provides individual validators for its `$defs`. The Basic Catalog provides validators for the catalog document, a component and a function call. Use `pnpm verify:csp` to scan the generated module and any built JavaScript, then exercise the validators with string-based code generation disabled.

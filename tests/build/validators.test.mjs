@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import * as validators from "../../src/a2ui/schemas/generated/validators.js";
+
+const schemas = new URL("../../src/a2ui/schemas/", import.meta.url);
+const catalog = JSON.parse(await readFile(new URL("v1_0/basic_catalog.json", schemas), "utf8"));
+
+test("standalone validators and distribution code contain no dynamic code generation", async () => {
+  const dist = new URL("../../dist/", import.meta.url);
+  const files = [new URL("generated/validators.js", schemas)];
+  const outputs = existsSync(dist) ? await readdir(dist, { recursive: true }) : [];
+  for (const name of outputs) {
+    if (/\.[cm]?js$/.test(name)) files.push(new URL(name, dist));
+  }
+  for (const file of files) {
+    const code = await readFile(file, "utf8");
+    assert.doesNotMatch(code, /\beval\b|\bnew\s+Function\b|\bFunction\s*\(/, fileURLToPath(file));
+  }
+});
+
+test("declarations match the standalone ESM exports", async () => {
+  const types = await readFile(new URL("generated/validators.d.ts", schemas), "utf8");
+  const names = [...types.matchAll(/export declare const (\w+):/g)].map(match => match[1]);
+  assert.deepEqual(names.sort(), Object.keys(validators).sort());
+});
+
+function check(validate, valid, invalid) {
+  assert.equal(validate(invalid), false);
+  assert.ok(validate.errors.length > 0);
+  assert.equal(validate(valid), true);
+  assert.equal(validate.errors, null);
+}
+
+test("message envelopes enforce v1.0 and date-time formats", () => {
+  const deletion = { version: "1.0", deleteSurface: { surfaceId: "demo" } };
+  check(validators.validateAgentToRenderer, deletion, { ...deletion, version: "0.9" });
+  const action = {
+    name: "save", surfaceId: "demo", sourceComponentId: "saveButton",
+    timestamp: "2026-12-23T12:00:00Z", context: {},
+  };
+  check(validators.validateRendererToAgent, { version: "1.0", action },
+    { version: "1.0", action: { ...action, timestamp: "yesterday" } });
+});
+
+test("capabilities resolve the offline catalog definition and data models require surfaces", () => {
+  check(validators.validateAgentCapabilities, { "1.0": {} }, { "0.9": {} });
+  const capabilities = { supportedCatalogIds: [catalog.catalogId] };
+  check(validators.validateRendererCapabilities,
+    { "1.0": { ...capabilities, inlineCatalogs: [catalog] } },
+    { "1.0": { ...capabilities, inlineCatalogs: [{}] } });
+  check(validators.validateRendererDataModel,
+    { version: "1.0", surfaces: { demo: {} } }, { version: "1.0" });
+});
+
+test("shared definitions and Basic Catalog references validate real values", () => {
+  check(validators.validateComponentId, "saveButton", "invalid id");
+  check(validators.validateIndexSystemFunction, { "@call": "@index" }, { "@call": "index" });
+  check(validators.validateBasicCatalog, catalog, { ...catalog, catalogId: "custom" });
+  check(validators.validateBasicComponent,
+    { component: "Text", text: { "@path": "/title" } }, { component: "Text" });
+  check(validators.validateBasicFunction,
+    { "@call": "email", args: { value: "a@example.org" } }, { "@call": "email", args: {} });
+});
