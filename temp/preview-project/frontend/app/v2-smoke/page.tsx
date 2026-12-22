@@ -6,6 +6,7 @@ import { __entry as a2ui } from "omnichatkit/a2ui";
 import { __entry as server } from "omnichatkit/server";
 import pkg from "../../.yalc/omnichatkit/package.json";
 import { ClientProbe, StoreProbe } from "./client-probe";
+import { BranchProbe } from "./branch-probe";
 import styles from "./smoke.module.css";
 
 export const metadata = { title: "Import smoke test · OmniChatKit" };
@@ -38,6 +39,7 @@ export default function SmokePage() {
           </section>
           <ClientProbe />
           <StoreProbe />
+          <BranchProbe />
         </div>
       </main>
     </>

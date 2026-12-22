@@ -39,6 +39,20 @@
 .store button { background: white; color: #433cc3; border: 1px solid #c5c8ed; min-height: 44px; }
 .store button:enabled:hover { border-color: #5053d6; }
 .store button:disabled { cursor: default; opacity: .6; }
+.branch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.branch button { width: fit-content; }
+.versions { display: flex; align-items: center; gap: 10px; }
+.versions strong { margin-right: auto; }
+.versions span { font-variant-numeric: tabular-nums; }
+.branch label, .reply {
+  background: white;
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: #18233b;
+}
+.reply { display: flex; align-items: center; }
+.branch label { border-color: #c5c8ed; }
 @media (max-width: 740px) {
   .columns { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 20px; }
   .main { padding-top: 20px; }

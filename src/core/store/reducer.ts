@@ -1,3 +1,5 @@
+import { appendMessage, editMessage, regenerateFrom, switchBranch, type BranchDraft } from "../branching/branches";
+import { lookup, requireInactiveStream } from "../state/guards";
 import type {
   CanonicalMessage, MessagePart, ModelParameters, OmniChatError, OmniChatState, SessionRecord,
 } from "../state/types";
@@ -6,6 +8,8 @@ export type OmniChatAction =
   | { type: "session/upsert"; session: SessionRecord }
   | { type: "session/select"; sessionId: string | null }
   | { type: "message/append"; message: CanonicalMessage }
+  | { type: "message/edit" | "message/regenerate"; messageId: string; draft: BranchDraft }
+  | { type: "branch/switch"; messageId: string }
   | { type: "part/upsert"; messageId: string; part: MessagePart }
   | { type: "stream/start"; messageId: string; abortControllerId: string }
   | { type: "stream/status"; abortControllerId: string; status: "streaming" | "reconnecting" }
@@ -14,16 +18,6 @@ export type OmniChatAction =
   | { type: "model/select"; modelId: string | null }
   | { type: "model/parameters"; parameters: ModelParameters }
   | { type: "model/negotiating"; negotiating: boolean };
-
-function lookup<T>(records: Record<string, T>, id: string | null, kind: string): T {
-  const record = id !== null && Object.hasOwn(records, id) ? records[id] : undefined;
-  if (record === undefined) throw new Error(`Unknown ${kind} ID`);
-  return record;
-}
-
-function requireInactiveStream(state: OmniChatState) {
-  if (state.stream.activeMessageId !== null) throw new Error("Finish the active stream first");
-}
 
 function activate(state: OmniChatState, session: SessionRecord | null): OmniChatState {
   return {
@@ -59,31 +53,6 @@ function upsertSession(state: OmniChatState, input: SessionRecord): OmniChatStat
   }
   requireInactiveStream(state);
   return { ...next, models: { ...state.models, activeModelId: session.modelId, parameters: session.modelParameters } };
-}
-
-function appendMessage(state: OmniChatState, message: CanonicalMessage): OmniChatState {
-  const { id, sessionId, parentId, parts } = message;
-  const thread = lookup(state.threadIndex, sessionId, "session");
-  if (!id.trim() || Object.hasOwn(state.messagesById, id)) throw new Error("Invalid or duplicate message ID");
-  if (parentId !== (thread.at(-1) ?? null)) throw new Error("Parent must be the current thread tip");
-  const ids = new Set<string>();
-  for (const part of parts) {
-    if (!part.id.trim() || ids.has(part.id)) throw new Error("Invalid or duplicate part ID");
-    ids.add(part.id);
-  }
-  return {
-    ...state,
-    messagesById: {
-      ...state.messagesById,
-      [id]: { ...message, parts: parts.map(part => ({ ...part })) },
-    },
-    threadIndex: { ...state.threadIndex, [sessionId]: [...thread, id] },
-    branchGraph: {
-      ...state.branchGraph,
-      ...(parentId !== null && { [parentId]: [...lookup(state.branchGraph, parentId, "parent"), id] }),
-      [id]: [],
-    },
-  };
 }
 
 function withParts(state: OmniChatState, message: CanonicalMessage, parts: MessagePart[]): OmniChatState {
@@ -122,6 +91,12 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
       return activate(state, action.sessionId === null ? null : lookup(state.sessionsById, action.sessionId, "session"));
     case "message/append":
       return appendMessage(state, action.message);
+    case "message/edit":
+      return editMessage(state, action.messageId, action.draft);
+    case "message/regenerate":
+      return regenerateFrom(state, action.messageId, action.draft);
+    case "branch/switch":
+      return switchBranch(state, action.messageId);
     case "part/upsert": {
       const message = lookup(state.messagesById, action.messageId, "message");
       if (!action.part.id.trim()) throw new Error("Expected a non-empty part ID");

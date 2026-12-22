@@ -9,6 +9,10 @@ export interface OmniChatState {
   threadIndex: Record<string, string[]>;
   /** Parent message ID to all child IDs, including inactive siblings. */
   branchGraph: Record<string, string[]>;
+  /** Roots have no parent ID. Only sessions with multiple roots need an entry. */
+  branchRoots?: Record<string, string[]>;
+  /** Remember each fork's selection when an ancestor hides its subtree. */
+  selectedChildByParent?: Record<string, string>;
   toolCallsById: Record<string, ToolCallRecord>;
   pendingInterrupts: HITLInterrupt[];
   models: {

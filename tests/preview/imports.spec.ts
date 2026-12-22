@@ -52,3 +52,32 @@ test("the client imports hydrate and the package stylesheet loads", async ({ pag
   await expect(page.getByRole("heading", { name: "Package explorer" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("switching prompts restores the previously selected reply", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const prompt = page.getByRole("group", { name: "Prompt" });
+  const reply = page.getByRole("group", { name: "Reply" });
+  const input = prompt.getByRole("textbox");
+  const regenerate = reply.getByRole("button", { name: "Regenerate" });
+  await expect(reply.getByRole("button", { name: "Previous Reply" })).toBeDisabled();
+  await regenerate.click();
+  await regenerate.click();
+  await expect(reply.getByRole("button", { name: "Next Reply" })).toBeDisabled();
+  await reply.getByRole("button", { name: "Previous Reply" }).click();
+  await expect(reply).toContainText("2 / 3");
+  await expect(reply).toContainText("Chapter & Cup");
+  await input.fill("Name a library café.");
+  await input.press("Enter");
+  await expect(prompt).toContainText("2 / 2");
+  await expect(reply).toContainText("1 / 1");
+  await regenerate.click();
+  await prompt.getByRole("button", { name: "Previous Prompt" }).click();
+  await expect(input).toHaveValue("Name a bookshop café.");
+  await expect(reply).toContainText("2 / 3");
+  await expect(reply).toContainText("Chapter & Cup");
+  await prompt.getByRole("button", { name: "Next Prompt" }).click();
+  await expect(input).toHaveValue("Name a library café.");
+  await expect(reply).toContainText("2 / 2");
+  await expect(reply).toContainText("Paperbacks and Pour-Overs");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
