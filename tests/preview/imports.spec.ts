@@ -81,3 +81,26 @@ test("switching prompts restores the previously selected reply", async ({ page }
   await expect(reply).toContainText("Paperbacks and Pour-Overs");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("the cache reloads evicted messages and retains the most recently viewed sessions", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const cache = page.getByRole("region", { name: "Session cache" });
+  const books = cache.getByRole("button", { name: /Books/ });
+  const travel = cache.getByRole("button", { name: /Travel/ });
+  const music = cache.getByRole("button", { name: /Music/ });
+  await expect(books).toContainText("Reload");
+  await travel.click();
+  await expect(cache).toContainText("Cache hit");
+  await books.focus();
+  await page.keyboard.press("Enter");
+  await expect(books).toHaveAttribute("aria-pressed", "true");
+  await expect(cache).toContainText("Recommend a short mystery novel.");
+  await expect(cache).toContainText("Reloaded from sample data");
+  await expect(travel).toContainText("Cached");
+  await expect(music).toContainText("Reload");
+  await music.click();
+  await expect(cache).toContainText("Make a playlist for a rainy day.");
+  await expect(cache).toContainText("5 / 6 cached");
+  await expect(cache.getByRole("button", { name: /Cached/ })).toHaveCount(5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

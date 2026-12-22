@@ -53,6 +53,27 @@
 }
 .reply { display: flex; align-items: center; }
 .branch label { border-color: #c5c8ed; }
+.sessions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0 12px;
+}
+.sessions button {
+  flex-direction: column;
+  gap: 3px;
+  font-weight: 600;
+  border: 1px solid #dce2ed;
+}
+.sessions button[aria-pressed="true"] { background: #484bc6; color: white; border-color: #484bc6; }
+.sessions span { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 400; }
+.sessions button[aria-pressed="false"] span { color: #495775; }
+@media (max-width: 920px) {
+  .sessions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 500px) {
+  .sessions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 740px) {
   .columns { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 20px; }
   .main { padding-top: 20px; }

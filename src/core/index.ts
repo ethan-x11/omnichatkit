@@ -5,6 +5,11 @@ export type {
 
 export { createOmniChatStore, type OmniChatStore, type OmniChatStoreConfig } from "./store/create-store";
 export { reduceOmniChatState, type OmniChatAction } from "./store/reducer";
+export type { SessionHydrationPayload } from "./store/session-cache";
+export {
+  createTelemetry, type AuditEvent, type TelemetryMetricName, type TelemetrySink,
+  type TelemetrySpan, type TelemetrySpanName,
+} from "./telemetry/sink";
 export {
   editMessage, regenerateFrom, switchBranch, getActiveThread, getSiblingInfo, type BranchDraft,
 } from "./branching/branches";

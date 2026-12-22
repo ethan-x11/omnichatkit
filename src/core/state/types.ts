@@ -4,6 +4,8 @@ export interface OmniChatState {
   activeSessionId: string | null;
   sessionsById: Record<string, SessionRecord>;
   sessionOrder: string[];
+  /** Populated sessions with resident message bodies, most recent first. */
+  hydratedSessionIds: string[];
   messagesById: Record<string, CanonicalMessage>;
   /** Session ID to the ordered message IDs on its active branch. */
   threadIndex: Record<string, string[]>;

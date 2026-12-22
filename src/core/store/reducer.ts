@@ -1,5 +1,6 @@
 import { appendMessage, editMessage, regenerateFrom, switchBranch, type BranchDraft } from "../branching/branches";
 import { lookup, requireInactiveStream } from "../state/guards";
+import { requireHydrated, touchSession } from "./session-cache";
 import type {
   CanonicalMessage, MessagePart, ModelParameters, OmniChatError, OmniChatState, SessionRecord,
 } from "../state/types";
@@ -31,6 +32,11 @@ function activate(state: OmniChatState, session: SessionRecord | null): OmniChat
     },
     stream: { status: "idle", activeMessageId: null, abortControllerId: null, lastError: null },
   };
+}
+
+export function activateHydrated(state: OmniChatState, sessionId: string): OmniChatState {
+  requireInactiveStream(state);
+  return touchSession(activate(state, lookup(state.sessionsById, sessionId, "session")), sessionId);
 }
 
 function upsertSession(state: OmniChatState, input: SessionRecord): OmniChatState {
@@ -87,10 +93,15 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
       return upsertSession(state, action.session);
     case "session/select":
       if (action.sessionId === state.activeSessionId) return state;
+      if (action.sessionId !== null) {
+        requireHydrated(state, action.sessionId);
+        return activateHydrated(state, action.sessionId);
+      }
       requireInactiveStream(state);
-      return activate(state, action.sessionId === null ? null : lookup(state.sessionsById, action.sessionId, "session"));
+      return activate(state, null);
     case "message/append":
-      return appendMessage(state, action.message);
+      requireHydrated(state, action.message.sessionId);
+      return touchSession(appendMessage(state, action.message), action.message.sessionId);
     case "message/edit":
       return editMessage(state, action.messageId, action.draft);
     case "message/regenerate":
@@ -99,6 +110,7 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
       return switchBranch(state, action.messageId);
     case "part/upsert": {
       const message = lookup(state.messagesById, action.messageId, "message");
+      requireHydrated(state, message.sessionId);
       if (!action.part.id.trim()) throw new Error("Expected a non-empty part ID");
       const parts = message.parts.slice();
       const index = parts.findIndex(part => part.id === action.part.id);

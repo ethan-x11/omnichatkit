@@ -1,10 +1,16 @@
 import { createStore } from "zustand/vanilla";
 import type { ModelDefinition, OmniChatState } from "../state/types";
-import { reduceOmniChatState, type OmniChatAction } from "./reducer";
+import { requireInactiveStream } from "../state/guards";
+import { createTelemetry, type TelemetrySink } from "../telemetry/sink";
+import { activateHydrated, reduceOmniChatState, type OmniChatAction } from "./reducer";
+import { isEvicted, restoreBodies, type SessionHydrationPayload } from "./session-cache";
 
 export interface OmniChatStoreConfig {
   instanceId: string;
   models?: readonly ModelDefinition[];
+  /** Supply a storage adapter's get hook before exceeding five populated sessions. */
+  rehydrate?: (sessionId: string) => Promise<SessionHydrationPayload | null>;
+  telemetry?: TelemetrySink;
 }
 
 function initialState({ instanceId, models = [] }: OmniChatStoreConfig): OmniChatState {
@@ -27,6 +33,7 @@ function initialState({ instanceId, models = [] }: OmniChatStoreConfig): OmniCha
     activeSessionId: null,
     sessionsById: {},
     sessionOrder: [],
+    hydratedSessionIds: [],
     messagesById: {},
     threadIndex: {},
     branchGraph: {},
@@ -38,16 +45,54 @@ function initialState({ instanceId, models = [] }: OmniChatStoreConfig): OmniCha
   };
 }
 
-/** Each call owns its snapshots and subscriptions. Write through dispatch only. */
+/** Each call owns its snapshots, subscriptions and pending session selection. */
 export function createOmniChatStore(config: OmniChatStoreConfig) {
   const store = createStore<OmniChatState>(() => initialState(config));
+  const { rehydrate } = config;
+  const telemetry = createTelemetry(config.telemetry);
+  let selection = 0;
+
+  function dispatch(action: OmniChatAction) {
+    const state = store.getState();
+    const next = reduceOmniChatState(state, action);
+    if (action.type === "message/append" && !rehydrate &&
+        state.hydratedSessionIds.some(id => !next.hydratedSessionIds.includes(id))) {
+      throw new Error("Configure rehydrate before evicting session history");
+    }
+    if (action.type === "session/select") selection++;
+    store.setState(next, true);
+  }
+
+  /** Use for navigation. A cold selection loads and activates atomically, unless superseded. */
+  async function selectSession(sessionId: string | null) {
+    const state = store.getState();
+    if (sessionId === null || !isEvicted(state, sessionId)) {
+      dispatch({ type: "session/select", sessionId });
+      if (sessionId !== null && state.hydratedSessionIds.includes(sessionId)) {
+        telemetry.recordMetric("chat.session.cache_hit", 1);
+      }
+      return;
+    }
+    requireInactiveStream(state);
+    const request = ++selection;
+    telemetry.recordMetric("chat.session.cache_hit", 0);
+    const span = telemetry.startSpan("chat.session.rehydrate");
+    try {
+      const payload = await rehydrate?.(sessionId);
+      if (request !== selection) return;
+      const restored = restoreBodies(store.getState(), sessionId, payload ?? null);
+      store.setState(activateHydrated(restored, sessionId), true);
+    } finally {
+      span.end();
+    }
+  }
+
   return {
     getState: store.getState,
     getInitialState: store.getInitialState,
     subscribe: store.subscribe,
-    dispatch: (action: OmniChatAction) => {
-      store.setState(state => reduceOmniChatState(state, action), true);
-    },
+    dispatch,
+    selectSession,
   };
 }
 
