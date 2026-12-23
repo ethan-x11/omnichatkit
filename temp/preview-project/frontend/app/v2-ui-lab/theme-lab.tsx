@@ -4,12 +4,14 @@ import { useEffect, useId, useState } from "react";
 import {
   Check, Columns3, Contrast, Copy, Moon, RotateCcw, Sparkles, Square, Sun, Ticket, TrainFront,
 } from "lucide-react";
-import { ThemeScope, type AccentSeed, type Theme } from "omnichatkit/ui";
+import { MarkdownView, ThemeScope, type AccentSeed, type Theme } from "omnichatkit/ui";
 import { RailScene } from "./rail-scene";
 import { TripPreferences } from "./trip-preferences";
 import { TripUpdates } from "./trip-updates";
 import { TripOverlays } from "./trip-overlays";
 import { TripNavigation } from "./trip-navigation";
+import { MarkdownPlayer, type MarkdownFrame } from "./markdown-player";
+import markdown from "./markdown.module.css";
 import styles from "./lab.module.css";
 
 const examples = {
@@ -18,6 +20,7 @@ const examples = {
   surfaces: ["Surfaces and feedback", "Preview a loading state or send a test notification in any theme."],
   overlays: ["Overlays", "Open a travel tool or hover over Tooltip. Press Escape to dismiss."],
   navigation: ["Navigation and commands", "Find a stop or use the trip menu to explore the route."],
+  markdown: ["Streaming Markdown", "Edit the source or replay the sample to watch it render across themes."],
 } as const;
 
 export type LabExample = keyof typeof examples;
@@ -65,7 +68,9 @@ function CopyTheme({ theme, seed }: { theme: Theme; seed: AccentSeed }) {
   );
 }
 
-function Preview({ theme, seed, example }: { theme: typeof themes[number]; seed: AccentSeed; example: LabExample }) {
+function Preview({ theme, seed, example, frame }: {
+  theme: typeof themes[number]; seed: AccentSeed; example: LabExample; frame?: MarkdownFrame;
+}) {
   const [expanded, setExpanded] = useState(false);
   const heading = useId();
   const details = useId();
@@ -80,6 +85,10 @@ function Preview({ theme, seed, example }: { theme: typeof themes[number]; seed:
       {example === "surfaces" && <TripUpdates theme={theme.id} />}
       {example === "overlays" && <TripOverlays theme={theme.id} />}
       {example === "navigation" && <TripNavigation theme={theme.id} />}
+      {frame && <div className={markdown.message}>
+        <div className={markdown.scene}><RailScene theme={theme.id} /></div>
+        <MarkdownView streaming={frame.streaming} aria-busy={frame.streaming}>{frame.text}</MarkdownView>
+      </div>}
       {example === "tickets" && <div className={styles.conversation}>
         <div className={styles.question}>Show my trip to Kyoto</div>
         <div className={styles.reply}>
@@ -114,6 +123,13 @@ export function ThemeLab({ example }: { example: LabExample }) {
   const [single, setSingle] = useState(false);
   const [selected, setSelected] = useState<Theme>("light");
   const { accentHue, accentChroma } = seed;
+  const previews = (frame?: MarkdownFrame) => (
+    <div className={single ? styles.single : styles.comparison}>
+      {themes.filter(theme => !single || theme.id === selected).map(theme => (
+        <Preview key={theme.id} theme={theme} seed={seed} example={example} frame={frame} />
+      ))}
+    </div>
+  );
   return (
     <>
       <div className={styles.intro}>
@@ -167,11 +183,7 @@ export function ThemeLab({ example }: { example: LabExample }) {
           ))}
         </div>
       )}
-      <div className={single ? styles.single : styles.comparison}>
-        {themes.filter(theme => !single || theme.id === selected).map(theme => (
-          <Preview key={theme.id} theme={theme} seed={seed} example={example} />
-        ))}
-      </div>
+      {example === "markdown" ? <MarkdownPlayer>{previews}</MarkdownPlayer> : previews()}
     </>
   );
 }

@@ -4,6 +4,7 @@ export {
   type ButtonProps, type CheckboxProps, type InputProps, type SelectProps,
   type SliderProps, type SwitchProps, type TextareaProps,
 } from "./forms";
+export { MarkdownView, type MarkdownViewProps } from "./markdown-view";
 export {
   Collapsible, Command, DropdownMenu, ScrollArea, Tabs,
   type CollapsibleProps, type CommandItem, type CommandProps, type DropdownMenuProps,

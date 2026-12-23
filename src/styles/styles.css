@@ -416,4 +416,53 @@
     outline: 2px solid var(--oc-ring);
     outline-offset: -2px;
   }
+
+  [data-omnichat-root] [data-slot="oc-markdown-view"] {
+    min-width: 0;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] :is(h1, h2, h3, h4, h5, h6) {
+    margin: 1.25em 0 .5em;
+    line-height: 1.3;
+    letter-spacing: -.025em;
+  }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] :is(p, ul, ol, pre, blockquote, table) { margin: .75em 0; }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] > :first-child { margin-top: 0; }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] > :last-child { margin-bottom: 0; }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] :is(ul, ol) { padding-inline-start: 1.5em; }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] .task-list-item { list-style: none; }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] input[type="checkbox"] {
+    margin: 0 .35em 0 -1.45em;
+    width: 1em;
+    height: 1em;
+    vertical-align: middle;
+  }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] a {
+    color: var(--oc-fg);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] a:focus-visible { outline: 2px solid var(--oc-ring); }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] :is(code, pre) {
+    border-radius: .375rem;
+    padding: .125em .375em;
+    background: var(--oc-surface);
+    color: var(--oc-fg);
+  }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] pre { padding: .875rem; overflow-x: auto; }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] pre code { padding: 0; }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] img { max-width: 100%; height: auto; }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] blockquote {
+    border-inline-start: .25rem solid var(--oc-accent);
+    padding-inline-start: .875rem;
+    color: var(--oc-fg-muted);
+  }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] table { width: 100%; border-collapse: collapse; }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] :is(th, td) {
+    border: 1px solid var(--oc-border);
+    padding: .375rem .625rem;
+    text-align: start;
+  }
+  [data-omnichat-root] [data-slot="oc-markdown-view"] th { background: var(--oc-surface); }
 }

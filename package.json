@@ -35,6 +35,7 @@
     "test:unit": "node scripts/test-unit.mjs",
     "test:components": "vitest run tests/components",
     "test:a11y": "vitest run tests/a11y",
+    "test:security": "vitest run tests/security",
     "test:visual": "playwright test tests/visual",
     "test:preview": "playwright test --config tests/preview/playwright.config.ts",
     "storybook": "storybook dev --host 127.0.0.1 --port 6006 --disable-telemetry",

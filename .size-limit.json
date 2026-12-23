@@ -2,7 +2,13 @@
   { "name": "omnichatkit/core", "path": "dist/core/index.js", "limit": "18 KB", "gzip": true },
   { "name": "omnichatkit/a2ui", "path": "dist/a2ui/index.js", "limit": "24 KB", "gzip": true },
   { "name": "omnichatkit/a2ui/catalog-basic", "path": "dist/a2ui/catalog-basic/index.js", "limit": "16 KB", "gzip": true },
-  { "name": "omnichatkit/ui", "path": "dist/ui/index.js", "limit": "22 KB", "gzip": true },
+  {
+    "name": "omnichatkit/ui",
+    "path": "dist/ui/index.js",
+    "import": "{ Alert, Avatar, AvatarFallback, AvatarImage, Badge, Button, Card, Checkbox, Collapsible, Command, Dialog, Drawer, DropdownMenu, Input, Popover, ScrollArea, Select, Separator, Sheet, Skeleton, Slider, Switch, Tabs, Textarea, ThemeScope, Toast, Tooltip, __entry, accentSeedStyle }",
+    "limit": "22 KB",
+    "gzip": true
+  },
   { "name": "omnichatkit/motion", "path": "dist/motion/index.js", "limit": "14 KB", "gzip": true },
   { "name": "omnichatkit", "path": "dist/index.js", "limit": "75 KB", "gzip": true },
   { "name": "omnichatkit/server", "path": "dist/server/index.js", "limit": "12 KB", "gzip": true },

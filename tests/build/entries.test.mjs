@@ -4,6 +4,11 @@ import { createRequire } from "node:module";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToReadableStream } from "react-dom/server";
+import file from "@size-limit/file";
+import rolldown from "@size-limit/rolldown";
+import sizeLimit from "size-limit";
 
 const root = new URL("../../", import.meta.url);
 const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
@@ -39,6 +44,40 @@ for (const [subpath, targets] of Object.entries(pkg.exports)) {
     }
   });
 }
+
+test("a consumer of all UI primitives can tree-shake the Markdown parser", async t => {
+  const ui = await import(pkg.name + "/ui");
+  // SDD §§9.1 and 12.2 cover all 23 primitives. Include every helper and theme export too.
+  const names = Object.keys(ui).filter(name => name !== "MarkdownView").sort();
+  const limits = JSON.parse(await readFile(new URL(".size-limit.json", root), "utf8"));
+  const budget = limits.find(item => item.name === pkg.name + "/ui");
+  assert.equal(budget.import, `{ ${names.join(", ")} }`, "The UI budget must cover every export except MarkdownView");
+  const path = fileURLToPath(new URL(pkg.exports["./ui"].import, root));
+  const options = { files: [path], ignore: Object.keys(pkg.peerDependencies), gzip: true };
+  const [primitives, initial, total] = await sizeLimit([rolldown, file], {
+    cwd: fileURLToPath(root),
+    checks: [
+      { ...options, import: { [path]: budget.import } },
+      { ...options, entry: ["index"] },
+      { ...options },
+    ],
+  });
+  t.diagnostic(`UI gzip bytes for primitives ${primitives.size}, initial ${initial.size}, lazy ${total.size - initial.size}, total ${total.size}`);
+  assert.ok(primitives.size <= 22000, `UI primitives total ${primitives.size} B gzip`);
+  assert.ok(initial.size <= 22000, `Initial UI totals ${initial.size} B gzip`);
+});
+
+test("the lazy Markdown renderer works from ESM and CommonJS", async () => {
+  for (const ui of [await import(pkg.name + "/ui"), require(pkg.name + "/ui")]) {
+    const view = createElement(ui.MarkdownView, null, "~~Old~~ [link](https://example.org) [blocked](javascript:test)");
+    const stream = await renderToReadableStream(view);
+    await stream.allReady;
+    const html = await new globalThis.Response(stream).text();
+    assert.match(html, /<del>Old<\/del>/);
+    assert.match(html, /rel="noopener noreferrer"/);
+    assert.doesNotMatch(html, /javascript:/);
+  }
+});
 
 test("both CSS exports ship scoped sRGB fallbacks, including alpha and out-of-gamut channels", async () => {
   const { JSDOM } = await import("jsdom");
