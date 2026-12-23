@@ -1,4 +1,8 @@
-export { ToolCallView, type ToolCallViewProps } from "./components/tools";
+export { ToolCallView, ToolCallContainer, type ToolCallViewProps, type ToolCallContainerProps } from "./components/tools";
+export type {
+  ToolCallCustomizationConfig, ToolCallDefaults, ToolRendererComponent, ToolRendererProps, ToolRendererRegistry,
+  ToolHeaderSlotProps, ToolStatusSlotProps, ToolArgsSlotProps, ToolOutputSlotProps, ToolApprovalSlotProps, ToolGroupSlotProps,
+} from "./components/tools/customization";
 export { ToolCallGroup, type ToolCallGroupProps } from "./components/tools/group";
 export { OmniChatProvider, type OmniChatConfig, type OmniChatProviderProps, type OmniChatMiddleware } from "./components/provider";
 export { MessageErrorBoundary, ToolCallErrorBoundary,

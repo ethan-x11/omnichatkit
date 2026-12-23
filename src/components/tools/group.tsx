@@ -2,10 +2,13 @@ import { ChevronDown, Layers } from "lucide-react";
 import { useId, useState } from "react";
 import type { ToolCallRecord } from "../../core/state/types";
 import { MotionAccordion } from "../../motion/accordion";
-import { ToolCallPanel, ToolCallView } from "./index";
+import { ToolCallErrorBoundary } from "../provider/boundaries";
+import type { ToolCallCustomizationConfig } from "./customization";
+import { ResolvedCall, ToolCallContainer } from "./index";
 import type { SurfaceOptions } from "./output";
 
 export interface ToolCallGroupProps extends SurfaceOptions {
+  config?: ToolCallCustomizationConfig;
   /** Supply calls in display order. Untimed calls in a turn are assumed to belong to
    * the same batch as the preceding timed call, or the first batch if none precedes them. */
   calls: readonly ToolCallRecord[];
@@ -63,7 +66,7 @@ function Group({ calls, ...options }: ToolCallGroupProps) {
       </button>
       <MotionAccordion open={open} id={id + "-calls"} role="group" aria-labelledby={id}>
         <div data-slot="oc-tool-list">
-          {calls.map(call => <ToolCallPanel key={call.id} call={call} grouped defaultExpanded={false} {...options} />)}
+          {calls.map(call => <ResolvedCall key={call.id} call={call} grouped {...options} />)}
         </div>
       </MotionAccordion>
     </div>
@@ -81,8 +84,16 @@ export function ToolCallGroup({ calls, ...options }: ToolCallGroupProps) {
   return [...turns.values()].flatMap(batches).map(group => {
     const first = group[0];
     if (!first) return null;
-    return group.length === 1
-      ? <ToolCallView key={first.id} call={first} {...options} />
-      : <Group key={first.id} calls={group} {...options} />;
+    if (group.length === 1) return <ToolCallContainer key={first.id} call={first} {...options} />;
+    const GroupContainer = options.config?.slots?.GroupContainer;
+    const panel = <Group key={first.id} calls={group} {...options} />;
+    if (!GroupContainer) return panel;
+    const defaults = options.config?.defaults ?? {};
+    return (
+      <ToolCallErrorBoundary key={first.id}
+        fallback={<Group calls={group} {...options} config={{ defaults }} />}>
+        <GroupContainer calls={group}>{panel}</GroupContainer>
+      </ToolCallErrorBoundary>
+    );
   });
 }

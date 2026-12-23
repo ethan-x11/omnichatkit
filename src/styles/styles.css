@@ -672,7 +672,7 @@
     font-size: .8125rem;
     color: var(--oc-fg-muted);
   }
-  [data-omnichat-root] [data-slot="oc-tool-header"] strong { color: var(--oc-fg); flex: 1; font-size: .9375rem; }
+  [data-omnichat-root] [data-slot="oc-tool-header"] strong { color: var(--oc-fg); flex: 1 1 5rem; font-size: .9375rem; }
   [data-omnichat-root] [data-slot="oc-tool-header"] svg { flex: none; }
   [data-omnichat-root] [data-slot="oc-tool-header"][aria-expanded="false"] svg:last-child { transform: rotate(-90deg); }
   [data-omnichat-root] [data-slot="oc-tool-summary"] span {
@@ -716,6 +716,7 @@
   [data-omnichat-root] [data-state="output-error"] > [data-slot="oc-tool-header"] svg:first-child,
   [data-omnichat-root] [data-slot="oc-tool-section"][role="alert"] { color: var(--oc-destructive); }
   [data-omnichat-root] [data-slot="oc-tool-duration"] {
+    flex: none;
     padding: .125rem .5rem;
     border-radius: 1rem;
     background: var(--oc-surface);

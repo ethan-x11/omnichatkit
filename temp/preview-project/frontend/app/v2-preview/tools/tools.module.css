@@ -8,6 +8,16 @@
 .viewer [data-omnichat-root] button { all: revert-layer; box-sizing: border-box; }
 .next { background: #433cc3; color: white; margin-top: 16px; }
 .next:hover { background: #36319d; }
+.priority { background: white; padding: clamp(12px, 2vw, 24px); border: 1px solid #dce2ed; border-radius: 14px; }
+.priority h2 { margin-bottom: 6px; }
+.priority .options { display: flex; flex-wrap: wrap; margin-block: 16px; }
+.priority output { display: block; margin-top: 14px; color: #526078; font-size: 13px; }
+.ticket { border: 1px solid #c5c8ee; border-radius: 12px; background: #f4f5ff; color: #312e81; }
+.ticket > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 14px; font-size: 14px; }
+.ticket > div + div { justify-content: space-between; border-top: 1px dashed #acb1e0; }
+.ticket code { margin-left: auto; background: white; padding: 2px 6px; border-radius: 6px; }
+.ticket strong { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; }
+.ticket b, .price { font-size: 24px; color: #3730a3; }
 @media (max-width: 740px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 16px; }
   .controls { gap: 12px; }

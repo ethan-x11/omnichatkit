@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ToolCallGroup, ToolCallView } from "omnichatkit";
 import type { JsonValue, ToolCallRecord } from "omnichatkit/core";
 import { ThemeScope } from "omnichatkit/ui";
+import { RendererLab } from "./renderer-lab";
 import "omnichatkit/styles.css";
 import styles from "./tools.module.css";
 
@@ -26,7 +27,7 @@ const results: Record<string, JsonValue> = {
     ] } },
   ],
 };
-const states = ["Streaming", "Parallel tools", "Large payload", "Approval", "Error"];
+const states = ["Streaming", "Parallel tools", "Custom renderers", "Large payload", "Approval", "Error"];
 const args = { from: "Central", to: "Harbour", passengers: 2 };
 
 function parallelCalls(finished: boolean): ToolCallRecord[] {
@@ -84,10 +85,10 @@ export default function ToolLab() {
             ))}
           </div>
           <div className={styles.viewer}>
-            <ThemeScope>
+            {name === "Custom renderers" ? <RendererLab /> : <ThemeScope>
               {name === "Parallel tools" ? <ToolCallGroup calls={parallelCalls(step === 1)} />
                 : <ToolCallView title="Find departures" call={sample(name, step)} />}
-            </ThemeScope>
+            </ThemeScope>}
             {name === "Parallel tools" && <button type="button" className={styles.next}
               onClick={() => { setStep(1 - step); }}>{step ? "Replay fare search" : "Finish fare search"}</button>}
             {name === "Streaming" && <button type="button" className={styles.next}

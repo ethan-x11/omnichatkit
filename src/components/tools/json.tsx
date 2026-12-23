@@ -24,8 +24,6 @@ export function JsonTree({ value, name }: { value: JsonValue; name?: string }) {
   );
 }
 
-const limit = 32 * 1024;
-
 function Copy({ text }: { text: string }) {
   const [status, setStatus] = useState<{ text: string; label: string }>();
   async function copy() {
@@ -40,8 +38,11 @@ function Copy({ text }: { text: string }) {
     onClick={() => { void copy(); }}>{status?.text === text ? status.label : "Copy"}</button>;
 }
 
-export function Arguments({ args, text, role }: { args: JsonValue | undefined; text: string; role: "region" | "group" }) {
+export function Arguments({ args, text, role, limit }: {
+  args: JsonValue | undefined; text: string; role: "region" | "group"; limit: number;
+}) {
   const [expanded, setExpanded] = useState(false);
+  if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError("maxPreviewBytes must be a non-negative integer");
   const bytes = new TextEncoder().encode(text);
   const truncated = !expanded && bytes.length > limit;
   // Streaming decode withholds any incomplete UTF-8 character at the cut.
