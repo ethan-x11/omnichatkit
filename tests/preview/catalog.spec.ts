@@ -1,0 +1,35 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("the mixed catalog preview shares schema and data independently", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const panel = page.getByRole("region", { name: "Catalog sharing" });
+  const send = panel.getByRole("button", { name: "Send test action" });
+  const schema = panel.getByLabel("Accept inline catalogs");
+  const model = panel.getByLabel("Share trip data");
+  const trace = panel.locator("pre");
+  await expect(panel.getByText("Vienna to New York")).toBeVisible();
+  await expect(panel.getByText("OS 87")).toBeVisible();
+  await send.press("Enter");
+  await expect(panel.getByRole("status")).toHaveText("2 catalogs · IDs only · Data private");
+  await panel.locator("summary").click();
+  await expect(trace).toBeVisible();
+  await expect(trace).toContainText("urn:demo:flights");
+  await expect(trace).not.toContainText("inlineCatalogs");
+  await expect(trace).not.toContainText("a2uiRendererDataModel");
+  await schema.press("Space");
+  await send.click();
+  await expect(trace).toContainText("inlineCatalogs");
+  await expect(trace).not.toContainText("12A");
+  await model.check();
+  await send.click();
+  await expect(panel.getByRole("status")).toHaveText("2 catalogs · Schema included · Data shared");
+  await expect(trace).toContainText("a2uiRendererDataModel");
+  await expect(trace).toContainText("12A");
+  await schema.uncheck();
+  await send.click();
+  await expect(trace).not.toContainText("inlineCatalogs");
+  await expect(trace).toContainText("12A");
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await new AxeBuilder({ page }).include("section[aria-labelledby=catalog-title]").analyze()).violations).toEqual([]);
+});

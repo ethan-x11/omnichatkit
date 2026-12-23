@@ -1,3 +1,4 @@
+import { CatalogRegistry, type CapabilityOptions } from "../catalog-registry";
 import type { DataModelLimits } from "../data-model/pointer";
 import { SurfaceDataModel } from "../data-model/surface";
 import { evaluateDynamic, resolve, type Kinds } from "../expressions/evaluate";
@@ -5,13 +6,16 @@ import { checkResult, type ValidationResult } from "../expressions/coercion";
 import { basicCatalogId, type BasicOptions } from "../functions/basic";
 import type { BasicNavigation } from "../functions/navigation";
 import {
-  validateAgentToRenderer, validateCheckRule, validateFunctionCall,
+  validateAction, validateAgentToRenderer, validateCheckRule, validateFunctionCall,
+  validateRendererDataModel, validateRendererToAgent, type Action,
   type CheckRule, type Component, type Dynamic, type FunctionCall,
 } from "../validation";
-import { ExpressionError, FunctionRouter, type FunctionOptions } from "./functions";
+import { ExpressionError, FunctionRouter, type ActionMetadata, type FunctionOptions } from "./functions";
 import { reconcile, SurfaceError } from "./graph";
 
-export interface ProcessorOptions extends DataModelLimits, FunctionOptions {
+export interface ProcessorOptions extends DataModelLimits, FunctionOptions, CapabilityOptions {
+  /** Supplying a registry restricts custom component and function lookup to its definitions. */
+  registry?: CatalogRegistry;
   maxComponentsPerSurface?: number;
   onWarning?: (surfaceId: string, missingId: string) => void;
 }
@@ -35,17 +39,32 @@ export class A2UIMessageProcessor {
   readonly #subscriptions = new Set<Subscription>();
   readonly #options: ProcessorOptions;
   readonly #functions: FunctionRouter;
+  readonly #registry: CatalogRegistry;
   readonly #limit: number;
 
   constructor(options: ProcessorOptions = {}) {
     this.#options = { ...options };
-    this.#functions = new FunctionRouter(this.#options);
+    this.#registry = options.registry ?? new CatalogRegistry();
+    this.#functions = new FunctionRouter(options.registry ? {
+      ...options, resolveFunction: (id, name) => this.#registry.resolveFunction(id, name),
+    } : this.#options);
     this.#limit = options.maxComponentsPerSurface ?? 2000;
     if (!Number.isSafeInteger(this.#limit) || this.#limit < 1) throw new RangeError("Invalid component limit");
   }
 
   getSurface(surfaceId: string): A2UISurface | undefined {
     return this.#states.get(surfaceId)?.surface;
+  }
+
+  getRendererCapabilities(options?: CapabilityOptions) {
+    return this.#registry.getRendererCapabilities({ ...this.#options, ...options });
+  }
+
+  resolveComponent(surfaceId: string, id: string) {
+    const surface = this.getSurface(surfaceId);
+    const component = surface?.getComponent(id);
+    if (component && surface) return this.#registry.resolveComponent(component["@catalogId"] ?? surface.catalogId, component.component);
+    return undefined;
   }
 
   #context(surfaceId: string, options?: BasicOptions) {
@@ -86,6 +105,41 @@ export class A2UIMessageProcessor {
     if (!validateFunctionCall(call)) throw new TypeError("Invalid action call");
     try {
       return await resolve(call, this.#context(surfaceId, options), 0, navigation);
+    } catch (error) {
+      this.#report(error);
+      throw error;
+    }
+  }
+
+  /** Only an event from the opted-in surface can attach its model to transport metadata. */
+  async dispatchAction(
+    surfaceId: string, sourceComponentId: string, action: Action, options?: BasicOptions, navigation?: BasicNavigation,
+  ): Promise<ReturnType<SurfaceDataModel["read"]>> {
+    const surface = this.getSurface(surfaceId);
+    const source = surface?.getComponent(sourceComponentId);
+    if (!surface || !source || !validateAction(action)) throw new TypeError("Invalid action or source");
+    if ("functionCall" in action) return this.runAction(surfaceId, action.functionCall, options, navigation);
+    const send = this.#options.onMessage;
+    if (!send) throw new Error("Missing action transport");
+    const { name, context = {}, userMessage } = action.event;
+    const catalogId = source["@catalogId"] ?? surface.catalogId;
+    const ctx = this.#functions.context(surface, surfaceId, options);
+    try {
+      const message = { version: "1.0", action: {
+        name, surfaceId, sourceComponentId, timestamp: new Date().toISOString(),
+        ...(catalogId !== surface.catalogId && { catalogId }),
+        context: await resolve(context, ctx),
+        ...(userMessage !== undefined && { userMessage: await evaluateDynamic("string", userMessage, ctx) }),
+      } };
+      surface.signal.throwIfAborted();
+      if (!validateRendererToAgent(message)) throw new TypeError("Invalid resolved action");
+      const metadata: ActionMetadata = { a2uiRendererCapabilities: this.getRendererCapabilities() };
+      if (surface.sendDataModel) {
+        const model = { version: "1.0", surfaces: { [surfaceId]: structuredClone(surface.model.getSnapshot()) } };
+        if (!validateRendererDataModel(model)) throw new TypeError("Invalid renderer data model");
+        metadata.a2uiRendererDataModel = model;
+      }
+      send(message, metadata);
     } catch (error) {
       this.#report(error);
       throw error;
@@ -182,7 +236,7 @@ export class A2UIMessageProcessor {
       const create = "createSurface" in input ? input.createSurface : undefined;
       const model = previous?.surface.model ?? new SurfaceDataModel(create?.dataModel, this.#options);
       const catalogId = previous?.surface.catalogId ?? create?.catalogId ?? basicCatalogId;
-      const graph = reconcile(previous?.nodes, "components" in payload ? payload.components : [], catalogId, this.#limit);
+      const graph = reconcile(previous?.nodes, "components" in payload ? payload.components : [], catalogId, this.#limit, this.#options.registry);
       const controller = previous?.controller ?? new AbortController();
       const getComponent = (id: string) => graph.nodes.get(id)?.component;
       const surface = Object.freeze({

@@ -4,6 +4,7 @@ import { isBasic, runBasic, type BasicOptions } from "../functions/basic";
 import {
   validateRendererToAgent, type A2UIAgentToRendererMessage, type A2UIRendererToAgentMessage,
   type A2UIValue, type FunctionCall, type FunctionResponse,
+  type RendererCapabilities, type RendererDataModel,
 } from "../validation";
 import { isJson } from "../validation/strict";
 
@@ -22,9 +23,14 @@ export interface RendererFunction {
   execute: Handler<Value> | Handler<void>;
 }
 
+export type ActionMetadata = {
+  a2uiRendererCapabilities: RendererCapabilities;
+  a2uiRendererDataModel?: RendererDataModel;
+};
+
 export interface FunctionOptions {
   resolveFunction?: (catalogId: string, name: string) => RendererFunction | undefined;
-  onMessage?: (message: A2UIRendererToAgentMessage) => void;
+  onMessage?: (message: A2UIRendererToAgentMessage, metadata?: ActionMetadata) => void;
   /** Time limit for outstanding calls in either direction. Defaults to 30 seconds. */
   functionTimeoutMs?: number;
 }
