@@ -208,3 +208,33 @@ test("stream recovery preserves text and the completed tool across retries, stop
   await expect(demo).toContainText("Platform 4");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("session drafts save on first prompt and export the same transcript in both formats", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const demo = page.getByRole("region", { name: "Session lifecycle" });
+  const button = (name: string) => demo.getByRole("button", { name });
+  const prompt = demo.getByRole("textbox", { name: "Session prompt" });
+  const preview = demo.locator("pre");
+  await expect(demo).toContainText("UNINITIALIZED");
+  await button("New draft").click();
+  await expect(demo).toContainText("DRAFT");
+  await expect(demo).toContainText("Sessions created · 0");
+  await expect(button("Send prompt")).toBeDisabled();
+  await prompt.fill("Plan   a trip <now>");
+  await prompt.press("Enter");
+  await expect(demo).toContainText("ACTIVE_SYNCED");
+  await expect(preview).toContainText("# Plan a trip &lt;now&gt;");
+  await prompt.fill("By train");
+  await button("Send prompt").click();
+  await expect(demo).toContainText("Sessions created · 1 Messages · 2");
+  await button("Show JSON").click();
+  await expect(preview).toContainText('"sessionId": "sample_1"');
+  await button("Archive").click();
+  await expect(demo).toContainText("ARCHIVED");
+  await expect(prompt).toHaveCount(0);
+  await button("Restore").click();
+  await button("Show Markdown").click();
+  await expect(preview).toContainText("By train");
+  await expect(prompt).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

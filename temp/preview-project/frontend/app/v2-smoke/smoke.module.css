@@ -85,8 +85,20 @@
 .toolHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .toolHeader code { background: white; color: #433cc3; border-radius: 6px; padding: 4px 9px; }
 .toolHeader ~ p { margin: 12px 0 3px; color: #495775; }
-.sample + .action button:not(:first-child) { background: white; color: #433cc3; border: 1px solid #c5c8ed; }
-.sample + .action button:not(:first-child):hover { background: #f4f5ff; }
+.sample + .action button:not(:first-child, [type="submit"]) { background: white; color: #433cc3; border: 1px solid #c5c8ed; }
+.sample + .action button:not(:first-child, [type="submit"]):hover { background: #f4f5ff; }
+.prompt { flex: 1 1 210px; min-width: 0; margin: 0; color: #18233b; min-height: 44px; }
+.toolHeader strong { overflow-wrap: anywhere; }
+.transcript {
+  margin: 14px 0 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: white;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow-y: auto;
+}
 @media (max-width: 920px) {
   .sessions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

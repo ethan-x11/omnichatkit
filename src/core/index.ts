@@ -6,6 +6,14 @@ export type {
 export { createOmniChatStore, type OmniChatStore, type OmniChatStoreConfig } from "./store/create-store";
 export { reduceOmniChatState, type OmniChatAction } from "./store/reducer";
 export type { SessionHydrationPayload } from "./store/session-cache";
+export {
+  createSessionController, defaultSessionTitle, type SessionController, type SessionControllerOptions,
+  type SessionTitleUpdate,
+} from "./sessions/controller";
+export { exportSession } from "./sessions/export";
+export type {
+  SessionCreateInput, SessionPage, SessionPatchInput, SessionSnapshot, SessionState, SessionStatus, SessionStorageAdapter,
+} from "./sessions/types";
 export { StreamFrameRouter, type StreamFrameRouterOptions } from "./stream/router";
 export { ResumableStreamError, type StreamHandle, type StreamOptions, type StreamRequest } from "./stream/lifecycle";
 export type { NormalizedStreamEvent, TextDelta } from "./stream/frames";
