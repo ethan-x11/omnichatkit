@@ -138,9 +138,13 @@
   .comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
   .intro { flex-wrap: wrap; }
 }
+@media (min-width: 671px) and (max-width: 800px) {
+  .examples { gap: 14px; margin-left: 8px; }
+  .lab, .divider { display: none; }
+}
 @media (max-width: 670px) {
   .bar { min-height: 60px; font-size: 16px; gap: 7px; flex-wrap: wrap; padding-top: 10px; }
-  .examples { order: 1; width: 100%; margin: 0; min-height: 40px; }
+  .examples { order: 1; width: 100%; margin: 0; min-height: 40px; gap: clamp(12px, 5vw, 22px); }
   .examples a { margin: 0; }
   .bar a { font-size: 13px; gap: 4px; }
   .lab, .divider { display: none; }

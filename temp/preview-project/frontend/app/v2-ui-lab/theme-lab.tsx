@@ -8,12 +8,14 @@ import { ThemeScope, type AccentSeed, type Theme } from "omnichatkit/ui";
 import { RailScene } from "./rail-scene";
 import { TripPreferences } from "./trip-preferences";
 import { TripUpdates } from "./trip-updates";
+import { TripOverlays } from "./trip-overlays";
 import styles from "./lab.module.css";
 
 const examples = {
   tickets: ["Theme playground", "Adjust the accent color to see how it looks across themes."],
   forms: ["Form controls", "Try trip preferences in each theme. Changes stay in this preview."],
   surfaces: ["Surfaces and feedback", "Preview a loading state or send a test notification in any theme."],
+  overlays: ["Overlays", "Open a travel tool or hover over Tooltip. Press Escape to dismiss."],
 } as const;
 
 export type LabExample = keyof typeof examples;
@@ -74,6 +76,7 @@ function Preview({ theme, seed, example }: { theme: typeof themes[number]; seed:
       </div>
       {example === "forms" && <TripPreferences theme={theme.id} />}
       {example === "surfaces" && <TripUpdates theme={theme.id} />}
+      {example === "overlays" && <TripOverlays theme={theme.id} />}
       {example === "tickets" && <div className={styles.conversation}>
         <div className={styles.question}>Show my trip to Kyoto</div>
         <div className={styles.reply}>

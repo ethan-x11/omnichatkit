@@ -5,6 +5,10 @@ export {
   type SliderProps, type SwitchProps, type TextareaProps,
 } from "./forms";
 export {
+  Dialog, Drawer, Popover, Sheet, Tooltip,
+  type DialogProps, type DrawerProps, type OverlayProps, type PopoverProps, type SheetProps, type TooltipProps,
+} from "./overlays";
+export {
   Alert, Avatar, AvatarFallback, AvatarImage, Badge, Card, Separator, Skeleton,
   type AlertProps, type AvatarProps, type AvatarFallbackProps, type AvatarImageProps,
   type BadgeProps, type CardProps, type SeparatorProps, type SkeletonProps,
