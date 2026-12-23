@@ -4,6 +4,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { useContext, type ComponentPropsWithRef } from "react";
 import { twMerge } from "tailwind-merge";
 import { CardDepth } from "./theme-scope";
+import { Skeleton as NativeSkeleton } from "./skeleton";
 
 type SurfaceProps<Tag extends "div" | "span"> = ComponentPropsWithRef<Tag> & { asChild?: boolean };
 type Tone = "neutral" | "accent" | "success" | "warning" | "destructive";
@@ -40,8 +41,8 @@ export function Alert({ asChild, className, variant = "neutral", role = "alert",
 }
 
 export function Skeleton({ asChild, className, ...props }: SkeletonProps) {
-  const Root = asChild ? Slot : "div";
-  return <Root {...props} aria-hidden="true" className={twMerge(className)} data-slot="oc-skeleton" />;
+  if (asChild) return <Slot {...props} aria-hidden="true" className={twMerge(className)} data-slot="oc-skeleton" />;
+  return <NativeSkeleton {...props} className={twMerge(className)} />;
 }
 
 export function Separator({ className, ...props }: SeparatorProps) {

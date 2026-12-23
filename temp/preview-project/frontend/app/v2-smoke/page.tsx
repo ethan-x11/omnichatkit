@@ -58,6 +58,7 @@ export default function SmokePage() {
         <Link className={styles.back} href="/"><ArrowLeft size={16} /> Package explorer</Link>
         <h1>Import smoke test</h1>
         <p>Check how Next.js loads the local package on the server and in the browser.</p>
+        <Link className={styles.back} href="/v2-a2ui-lab">Explore A2UI content and media</Link>
         <div className={styles.columns}>
           <section aria-labelledby="server-title">
             <h2 id="server-title"><Server size={21} /> Server component</h2>

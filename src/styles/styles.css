@@ -417,6 +417,9 @@
     outline-offset: -2px;
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    [data-omnichat-root] [data-slot="oc-catalog-image"] { transition: opacity 180ms ease-out; }
+  }
   [data-omnichat-root] [data-slot="oc-markdown-view"] {
     min-width: 0;
     line-height: 1.6;
