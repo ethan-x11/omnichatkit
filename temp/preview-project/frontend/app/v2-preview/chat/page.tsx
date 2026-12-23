@@ -1,0 +1,98 @@
+"use client";
+
+import Link from "next/link";
+import { MessageSquareText, TrainFront } from "lucide-react";
+import { useState } from "react";
+import { ChatManager, OmniChatProvider, useChatStore, useModelSelection } from "omnichatkit";
+import { createOmniChatStore, type ModelDefinition, type TransportAdapter } from "omnichatkit/core";
+import "omnichatkit/styles.css";
+import styles from "./chat.module.css";
+
+const models: ModelDefinition[] = ["Travel guide", "Text only"].map((displayName, index) => ({
+  id: index ? "text" : "guide", displayName, provider: "Local", contextWindowTokens: 8192,
+  modalities: index ? ["text"] : ["text", "image", "file"],
+  capabilities: { reasoning: true, toolCalling: false, a2uiCatalogIds: [], structuredOutputs: false },
+}));
+
+const transport: TransportAdapter = {
+  protocol: "custom",
+  async *send({ messages, signal }) {
+    const attached = Array.isArray(messages.at(-1)?.content);
+    yield { type: "reasoning-delta", delta: "Comparing the sample journey times and transfer options." };
+    const lines = [attached ? "Attachment received. " : "", "The **Coastal Express** departs at **09:15**. ",
+      "Take the direct train from platform 6. ", "For a quieter trip, try carriage 4."];
+    for (const delta of lines) {
+      if (!delta) continue;
+      await new Promise(resolve => setTimeout(resolve, 450));
+      if (signal?.aborted) return;
+      yield { type: "text-delta", partId: "reply", delta };
+    }
+    yield { type: "run-finished" };
+  },
+};
+
+function demoStore(long: boolean) {
+  const store = createOmniChatStore({ instanceId: "rail", models });
+  store.dispatch({ type: "session/upsert", session: { id: "trip", title: "Morning departures", pinned: false,
+    archived: false, tags: [], createdAtMs: 1, updatedAtMs: 1, modelId: "guide", modelParameters: {} } });
+  const text = (value: string) => ({ type: "text" as const, id: "content", text: value, isStreaming: false });
+  for (let i = 1; i <= (long ? 500 : 2); i++) {
+    const user = i % 2 === 1;
+    const prompt = "What’s the fastest train to the coast tomorrow?";
+    const answer = "The **08:40 Seaside Limited** is the fastest option. It reaches the coast at **10:05** with no changes.";
+    store.dispatch({ type: "message/append", message: {
+      id: String(i), sessionId: "trip", createdAtMs: i, parentId: i === 1 ? null : String(i - 1),
+      role: user ? "user" : "assistant",
+      parts: long ? [text("Message " + i + " · " + (user ? prompt : answer))] : user ? [text(prompt)] : [
+        { type: "reasoning", id: "r", text: "Compared three sample departures and selected the shortest direct route.",
+          status: "complete", durationMs: 4200, startedAtMs: 1 }, text(answer),
+      ],
+    } });
+  }
+  if (!long) {
+    store.dispatch({ type: "message/regenerate", messageId: "2", draft: { id: "alternate", createdAtMs: 3,
+      parts: [text("Try the **09:15 Coastal Express** for a later departure. The journey takes 1 hour 40 minutes.")] } });
+    store.dispatch({ type: "branch/switch", messageId: "2" });
+  }
+  return store;
+}
+
+function Controls({ toggle, long }: { toggle: () => void; long: boolean }) {
+  const { activeModel, switchModel, negotiating } = useModelSelection();
+  const streaming = useChatStore(state => !!state.stream.activeMessageId);
+  return <div className={styles.controls}>
+    <button disabled={streaming || negotiating} aria-pressed={long} onClick={toggle}>
+      {long ? "Short chat" : "500 messages"}
+    </button>
+    <button disabled={streaming || negotiating} aria-pressed={activeModel?.id === "text"}
+      onClick={() => { void switchModel(activeModel?.id === "text" ? "guide" : "text"); }}>Text only</button>
+  </div>;
+}
+
+function Demo({ long, toggle }: { long: boolean; toggle: () => void }) {
+  const [store] = useState(() => demoStore(long));
+  return <OmniChatProvider config={{ transport }} store={store}>
+    <div className={styles.title}>
+      <div><h1>Coastal rail guide</h1><p>Local demo with sample replies and timetables</p></div>
+      <Controls long={long} toggle={toggle} />
+    </div>
+    <div className={styles.panel}>
+      <div className={styles.heading}><TrainFront size={19} aria-hidden />Morning departures</div>
+      <ChatManager />
+    </div>
+  </OmniChatProvider>;
+}
+
+export default function ChatPreview() {
+  const [long, setLong] = useState(false);
+  return <>
+    <header><div className="bar">
+      <span className="logo"><MessageSquareText size={22} aria-hidden /></span>
+      <strong>Chat lab</strong>
+      <Link href="/v2-preview" className={styles.link}>Provider lab</Link>
+    </div></header>
+    <main className={styles.main}>
+      <Demo long={long} key={String(long)} toggle={() => { setLong(value => !value); }} />
+    </main>
+  </>;
+}

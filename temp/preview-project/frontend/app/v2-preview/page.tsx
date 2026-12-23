@@ -129,6 +129,7 @@ export default function ProviderPreview() {
       <main>
         <h1>Two independent chats</h1>
         <p>Load a journey or block a request. Only the selected chat should change.</p>
+        <Link href="/v2-preview/chat" className={styles.link}>Open chat lab</Link>
         <div className={styles.pair}><Service /><Service night /></div>
         <RecoveryLab transport={transport} />
       </main>

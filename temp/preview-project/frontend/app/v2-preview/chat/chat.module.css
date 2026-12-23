@@ -1,0 +1,18 @@
+.main { max-width: 820px; margin-bottom: 28px; }
+.main [data-omnichat-root] { background: transparent; }
+.main [data-slot="oc-chat-manager"] :is(button, textarea, p) { all: revert-layer; box-sizing: border-box; }
+.link { margin-left: auto; font-size: 14px; color: #433cc3; font-weight: 600; }
+.title { margin-block: 24px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+.title h1 { margin: 0 0 4px; font-size: clamp(24px, 4vw, 32px); }
+.title p { font-size: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.controls button { background: white; border: 1px solid #d1d8e7; font-size: 13px; }
+.controls button:hover, .controls button[aria-pressed="true"] { background: #ededff; color: #433cc3; }
+.panel { border-radius: 18px; border: 1px solid #dae1ee; background: white; box-shadow: 0 6px 25px #23335508; }
+.heading { display: flex; gap: 10px; align-items: center; font-weight: 600; padding: 16px 20px; border-bottom: 1px solid #e5eaf3; }
+.heading svg { color: #5053d6; }
+@media (max-width: 500px) {
+  .title { margin-block: 16px; }
+  .controls button { padding: 7px 10px; }
+  .heading { padding: 12px; font-size: 14px; }
+}

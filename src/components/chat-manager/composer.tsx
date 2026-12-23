@@ -1,0 +1,104 @@
+import { ArrowUp, Paperclip, Square, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useChatStore } from "../../hooks/use-chat-store";
+import { useOmniChat } from "../../hooks/use-omni-chat";
+import { Button, Textarea } from "../../ui/forms";
+import { accepts, inputModalities, startTurn, type Attachment } from "./turn";
+
+function readFile(file: File, signal: AbortSignal) {
+  return new Promise<Attachment>((resolve, reject) => {
+    const reader = new FileReader();
+    const abort = () => { reader.abort(); };
+    signal.addEventListener("abort", abort, { once: true });
+    reader.onloadend = () => {
+      signal.removeEventListener("abort", abort);
+      if (typeof reader.result !== "string") reject(new Error("Could not read attachment"));
+      else resolve({ type: "attachment", id: crypto.randomUUID(), mimeType: file.type || "application/octet-stream",
+        sizeBytes: file.size, name: file.name, url: reader.result });
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function Draft() {
+  const runtime = useOmniChat();
+  const models = useChatStore(state => state.models);
+  const streaming = useChatStore(state => !!state.stream.activeMessageId);
+  const error = useChatStore(state => state.stream.lastError);
+  const modalities = inputModalities(models, runtime.transport.protocol);
+  const textEnabled = modalities.includes("text");
+  const picker = useRef<HTMLInputElement>(null);
+  const reading = useRef<AbortController | null>(null);
+  useEffect(() => () => { reading.current?.abort(); }, []);
+  const [text, setText] = useState("");
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState("");
+  const incompatible = files.some(file => !accepts(modalities, file.mimeType)) || (!textEnabled && !!text.trim());
+  const disabled = incompatible || streaming || loading || models.negotiating || (!text.trim() && !files.length);
+
+  async function attach(selection: File[]) {
+    if (selection.some(file => !accepts(modalities, file.type))) {
+      setNotice("This model does not support the selected file type.");
+      return;
+    }
+    const controller = new AbortController();
+    reading.current = controller;
+    setNotice("");
+    setLoading(true);
+    try {
+      const batch = await Promise.all(selection.map(file => readFile(file, controller.signal)));
+      if (!controller.signal.aborted) setFiles(current => [...current, ...batch]);
+    } catch {
+      if (!controller.signal.aborted) setNotice("Could not read the selected files.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return <form data-slot="oc-composer" onSubmit={event => {
+    event.preventDefault();
+    if (disabled) return;
+    try {
+      startTurn(runtime, { text: text.trim(), files });
+      setText("");
+      setFiles([]);
+      setNotice("");
+    } catch {
+      setNotice("Could not send this message. Try again.");
+    }
+  }}>
+    {(incompatible || notice || error) && <div role="alert">
+      {incompatible ? "Remove unsupported attachments or text to send." : notice || error?.message}
+    </div>}
+    {files.map(file => <Button key={file.id} variant="outline" aria-label={"Remove " + file.name}
+      onClick={() => { setFiles(files.filter(item => item !== file)); }}>{file.name}<X size={14} aria-hidden /></Button>)}
+    <Textarea rows={2} aria-label="Message" placeholder={textEnabled ? "Write a message…" : "Attach a file"}
+      readOnly={!textEnabled && !text} value={text} onChange={event => { setText(event.target.value); }}
+      onKeyDown={event => {
+        if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          if (!disabled) event.currentTarget.form?.requestSubmit();
+        }
+      }} />
+    <div data-slot="oc-composer-actions">
+      <input hidden multiple type="file" aria-label="Choose attachments" ref={picker}
+        accept={modalities.includes("file") ? undefined : modalities.filter(m => m !== "text").map(m => m + "/*").join(",")}
+        onChange={event => {
+          void attach(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }} />
+      <Button variant="borderless" disabled={loading || !modalities.some(m => m !== "text")}
+        onClick={() => { picker.current?.click(); }} aria-label="Attach files">
+        <Paperclip size={16} aria-hidden />{loading ? "Reading…" : "Attach"}
+      </Button>
+      {streaming ? <Button key="stop" onClick={runtime.store.stopStream}><Square size={14} aria-hidden />Stop</Button> :
+        <Button key="send" disabled={disabled} type="submit">Send<ArrowUp size={16} aria-hidden /></Button>}
+    </div>
+  </form>;
+}
+
+export function Composer() {
+  const sessionId = useChatStore(state => state.activeSessionId);
+  return <Draft key={sessionId} />;
+}

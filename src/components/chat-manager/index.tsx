@@ -1,0 +1,52 @@
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { useCallback, useRef } from "react";
+import { useChatStore } from "../../hooks/use-chat-store";
+import { AutoScroll } from "../../motion/auto-scroll";
+import { MessageErrorBoundary } from "../provider/boundaries";
+import { HITLInterruptBar } from "../tools/interrupt-bar";
+import { Composer } from "./composer";
+import { MessageItem } from "./message";
+
+export { Composer, MessageItem };
+export { ReasoningBlock } from "./message";
+
+function row(id: string) {
+  return <MessageErrorBoundary key={id}><MessageItem messageId={id} /></MessageErrorBoundary>;
+}
+
+function Thread({ ids }: { ids: string[] }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const windowed = ids.length > 100;
+  const virtual = useVirtualizer({
+    enabled: windowed, count: ids.length, overscan: 8, estimateSize: () => 128,
+    getScrollElement: () => viewport.current,
+    getItemKey: useCallback((index: number) => ids[index] ?? index, [ids]),
+    initialRect: { width: 0, height: 480 },
+  });
+  return <AutoScroll aria-label="Messages" viewportRef={viewport}>
+    {!ids.length ? <div data-slot="oc-empty-chat">Start a conversation</div> : !windowed ? ids.map(row) :
+      <div style={{ position: "relative", height: virtual.getTotalSize() }}>
+        {virtual.getVirtualItems().map(item => {
+          const id = ids[item.index];
+          return id && <div key={id} data-index={item.index} ref={virtual.measureElement}
+            style={{ position: "absolute", top: 0, width: "100%", transform: "translateY(" + String(item.start) + "px)" }}>
+            {row(id)}
+          </div>;
+        })}
+      </div>}
+  </AutoScroll>;
+}
+
+export function MessageList() {
+  const session = useChatStore(state => state.activeSessionId);
+  const ids = useChatStore(state => session === null ? [] : state.threadIndex[session] ?? []);
+  return <Thread key={session} ids={ids} />;
+}
+
+export function ChatManager() {
+  return <div data-slot="oc-chat-manager">
+    <MessageList />
+    <HITLInterruptBar />
+    <Composer />
+  </div>;
+}

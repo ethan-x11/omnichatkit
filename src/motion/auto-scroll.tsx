@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useOmniMotion } from "./provider";
 
 const threshold = 48;
@@ -10,12 +10,15 @@ export interface AutoScrollProps {
   className?: string;
   children: ReactNode;
   jumpLabel?: string;
+  /** Share the scroll element with a windowed list. */
+  viewportRef?: RefObject<HTMLDivElement | null>;
 }
 
 /** Mount inside ThemeScope and OmniMotionProvider. Appends follow the bottom until the reader scrolls up. */
-export function AutoScroll({ children, jumpLabel = "Jump to latest", ...props }: AutoScrollProps) {
+export function AutoScroll({ children, jumpLabel = "Jump to latest", viewportRef, ...props }: AutoScrollProps) {
   const { preset, reducedMotion } = useOmniMotion();
-  const viewport = useRef<HTMLDivElement>(null);
+  const local = useRef<HTMLDivElement>(null);
+  const viewport = viewportRef ?? local;
   const [pinned, setPinned] = useState(true);
   const following = useRef(true);
   const last = useRef(0);
@@ -90,8 +93,14 @@ export function AutoScroll({ children, jumpLabel = "Jump to latest", ...props }:
           if (y > touchY.current) pin(false);
           touchY.current = y;
         }}
-        onKeyDown={({ key, shiftKey, currentTarget, target }) => {
-          if (target === currentTarget && (["ArrowUp", "PageUp", "Home"].includes(key) || (shiftKey && key === " "))) pin(false);
+        onKeyDown={event => {
+          if (event.target !== event.currentTarget) return;
+          if (["ArrowUp", "PageUp", "Home"].includes(event.key) || (event.shiftKey && event.key === " ")) pin(false);
+          // Dynamic row measurements can interrupt the browser's animated Home scroll.
+          if (event.key === "Home" && viewportRef) {
+            event.preventDefault();
+            event.currentTarget.scrollTop = 0;
+          }
         }}>
         <div>{children}</div>
         <div aria-hidden="true" />

@@ -10,7 +10,7 @@
     "gzip": true
   },
   { "name": "omnichatkit/motion", "path": "dist/motion/index.js", "limit": "26 KB", "gzip": true },
-  { "name": "omnichatkit", "path": "dist/index.js", "limit": "144 KB", "gzip": true },
+  { "name": "omnichatkit", "path": "dist/index.js", "limit": "200 KB", "gzip": true },
   { "name": "omnichatkit/server", "path": "dist/server/index.js", "limit": "12 KB", "gzip": true },
   { "name": "omnichatkit/styles.css", "path": "dist/styles.css", "limit": "14 KB", "gzip": true, "rolldown": false }
 ]
