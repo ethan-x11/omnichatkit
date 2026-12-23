@@ -1,6 +1,7 @@
 import * as generated from "../schemas/generated/validators";
 import type { ValidationError, Validator } from "../schemas/generated/validators";
 import { catalogRules, rendererCapabilities } from "./catalog";
+import { literalKey } from "./rules";
 import { agentMessage, component, dynamic, functionCommon, isJson, rendererMessage } from "./strict";
 import type {
   A2UIAgentToRendererMessage, A2UIRendererToAgentMessage, A2UIValue, AccessibilityAttributes, Action,
@@ -74,7 +75,7 @@ function decodeKeys(value: A2UIValue): A2UIValue {
   if (value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map(decodeKeys);
   return Object.fromEntries(Object.entries(value).map(([key, child]) => [
-    key.startsWith("@@") ? key.slice(1) : key, decodeKeys(child),
+    literalKey(key), decodeKeys(child),
   ]));
 }
 

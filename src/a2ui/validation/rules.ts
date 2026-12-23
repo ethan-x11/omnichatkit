@@ -8,6 +8,10 @@ export function childPath(path: string, key: string): string {
   return path + "/" + key.replaceAll("~", "~0").replaceAll("/", "~1");
 }
 
+export function literalKey(key: string): string {
+  return key.startsWith("@@") ? key.slice(1) : key;
+}
+
 // Use the same UAX #31 profile as the vendored ComponentId and Extensions schemas.
 export function isA2UIIdentifier(value: unknown): value is string {
   return typeof value === "string" && /^[\p{XID_Start}_]\p{XID_Continue}*$/u.test(value);
