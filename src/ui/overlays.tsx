@@ -189,7 +189,7 @@ function placePopup(node: HTMLElement, trigger: HTMLElement, preferTop: boolean)
   node.style.top = String(Math.max(8, Math.min(y, viewport.clientHeight - height - 8))) + "px";
 }
 
-function usePopup(props: PopoverProps | TooltipProps, tooltip: boolean) {
+export function usePopup(props: OverlayProps & { ref?: Ref<HTMLDivElement> }, tooltip: boolean) {
   const state = useOverlay(props);
   const { trigger, visible } = state;
   const panel = useRef<HTMLDivElement>(null);
@@ -214,7 +214,7 @@ function usePopup(props: PopoverProps | TooltipProps, tooltip: boolean) {
     // Native top-layer positioning keeps inherited tokens even under overflow: hidden.
     node.showPopover();
     reposition();
-    if (!tooltip) node.querySelector("button")?.focus({ preventScroll: true });
+    if (!tooltip) node.querySelector<HTMLButtonElement>('button:not(:disabled):not([tabindex="-1"])')?.focus({ preventScroll: true });
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reposition);
     observer?.observe(node);
     observer?.observe(opener);

@@ -1,0 +1,58 @@
+.trip { padding: clamp(12px, 1.5vw, 20px); }
+.trip :is(button, input) { all: revert-layer; }
+.trip :is(button, input):focus-visible { outline-offset: -3px; }
+.scene { border-radius: 12px; overflow: hidden; }
+.heading { display: flex; align-items: center; gap: 8px; font-size: 16px; letter-spacing: -.25px; margin: 10px 0; }
+.heading strong { font-weight: 650; }
+.heading small { font-size: 12px; color: var(--oc-fg-muted); }
+.heading [data-slot="oc-dropdown-menu-trigger"] {
+  margin-left: auto;
+  justify-content: center;
+  width: 36px;
+  min-height: 36px;
+  border-color: var(--edge);
+  padding: 0;
+}
+.trip [data-slot="oc-tab-list"] { border: 1px solid var(--edge); }
+.trip [role="tab"] { flex: 1; min-height: 34px; padding: 5px; gap: 7px; }
+.trip [role="tabpanel"] { border-radius: 10px; margin: 10px 0; }
+.stops { position: relative; height: 174px; padding-right: 4px; }
+.trip .stop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 0 12px;
+  font-weight: 500;
+  border: none;
+  background: none;
+  border-radius: 8px;
+  height: 44px;
+  cursor: pointer;
+}
+.trip .stop:hover { background: var(--oc-surface); }
+.trip .stop[aria-pressed="true"] { background: var(--oc-accent-subtle); font-weight: 650; }
+.stop time { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+.stop span {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--oc-border);
+}
+.stop[aria-pressed="true"] span { border-color: var(--oc-fg); background: var(--oc-accent); }
+.stop:not(:last-child) span::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 2px;
+  width: 2px;
+  height: 34px;
+  background: var(--oc-border);
+}
+.search { height: 174px; }
+.search [role="listbox"] { max-height: 124px; }
+.trip .details { font-weight: 600; background: var(--oc-surface); border: 1px solid var(--edge); }
+.details svg:last-child { margin-left: auto; }
+.details[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.exit { padding: 10px 12px 0; font-size: 13px; color: var(--oc-fg-muted); }

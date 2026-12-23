@@ -5,6 +5,11 @@ export {
   type SliderProps, type SwitchProps, type TextareaProps,
 } from "./forms";
 export {
+  Collapsible, Command, DropdownMenu, ScrollArea, Tabs,
+  type CollapsibleProps, type CommandItem, type CommandProps, type DropdownMenuProps,
+  type ScrollAreaProps, type TabItem, type TabsProps,
+} from "./navigation";
+export {
   Dialog, Drawer, Popover, Sheet, Tooltip,
   type DialogProps, type DrawerProps, type OverlayProps, type PopoverProps, type SheetProps, type TooltipProps,
 } from "./overlays";

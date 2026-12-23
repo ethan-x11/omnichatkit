@@ -138,16 +138,18 @@
   .comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
   .intro { flex-wrap: wrap; }
 }
-@media (min-width: 671px) and (max-width: 800px) {
+@media (min-width: 741px) and (max-width: 940px) {
   .examples { gap: 14px; margin-left: 8px; }
   .lab, .divider { display: none; }
 }
-@media (max-width: 670px) {
+@media (max-width: 740px) {
   .bar { min-height: 60px; font-size: 16px; gap: 7px; flex-wrap: wrap; padding-top: 10px; }
-  .examples { order: 1; width: 100%; margin: 0; min-height: 40px; gap: clamp(12px, 5vw, 22px); }
+  .examples { order: 1; width: 100%; margin: 0; min-height: 40px; justify-content: space-between; gap: 4px; }
   .examples a { margin: 0; }
   .bar a { font-size: 13px; gap: 4px; }
   .lab, .divider { display: none; }
+}
+@media (max-width: 670px) {
   .intro p { font-size: 14px; }
   .intro .segment { width: 100%; }
   .intro .segment button { flex: 1; }
@@ -159,6 +161,7 @@
   .conversation { padding: 18px 16px 16px; }
 }
 @media (max-width: 390px) {
+  .examples a { font-size: 12px; }
   .swatches button { width: 30px; height: 30px; }
   .main > .segment button svg { display: none; }
   .controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

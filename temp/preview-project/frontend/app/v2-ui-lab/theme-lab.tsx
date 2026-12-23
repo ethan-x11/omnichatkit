@@ -9,6 +9,7 @@ import { RailScene } from "./rail-scene";
 import { TripPreferences } from "./trip-preferences";
 import { TripUpdates } from "./trip-updates";
 import { TripOverlays } from "./trip-overlays";
+import { TripNavigation } from "./trip-navigation";
 import styles from "./lab.module.css";
 
 const examples = {
@@ -16,6 +17,7 @@ const examples = {
   forms: ["Form controls", "Try trip preferences in each theme. Changes stay in this preview."],
   surfaces: ["Surfaces and feedback", "Preview a loading state or send a test notification in any theme."],
   overlays: ["Overlays", "Open a travel tool or hover over Tooltip. Press Escape to dismiss."],
+  navigation: ["Navigation and commands", "Find a stop or use the trip menu to explore the route."],
 } as const;
 
 export type LabExample = keyof typeof examples;
@@ -77,6 +79,7 @@ function Preview({ theme, seed, example }: { theme: typeof themes[number]; seed:
       {example === "forms" && <TripPreferences theme={theme.id} />}
       {example === "surfaces" && <TripUpdates theme={theme.id} />}
       {example === "overlays" && <TripOverlays theme={theme.id} />}
+      {example === "navigation" && <TripNavigation theme={theme.id} />}
       {example === "tickets" && <div className={styles.conversation}>
         <div className={styles.question}>Show my trip to Kyoto</div>
         <div className={styles.reply}>

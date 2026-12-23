@@ -18,6 +18,7 @@ export function LabShell({ example = "tickets" }: { example?: LabExample }) {
             <Link href="/v2-ui-lab/forms" aria-current={example === "forms" ? "page" : undefined}>Forms</Link>
             <Link href="/v2-ui-lab/surfaces" aria-current={example === "surfaces" ? "page" : undefined}>Surfaces</Link>
             <Link href="/v2-ui-lab/overlays" aria-current={example === "overlays" ? "page" : undefined}>Overlays</Link>
+            <Link href="/v2-ui-lab/navigation" aria-current={example === "navigation" ? "page" : undefined}>Navigation</Link>
           </nav>
           <Link href="/"><ArrowLeft size={16} /> Package explorer</Link>
         </div>
