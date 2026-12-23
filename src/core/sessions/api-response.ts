@@ -23,6 +23,7 @@ export function readSession(value: unknown, etag?: string, expectedId?: string):
     (value.modelId === null || text(value.modelId)) && object(value.modelParameters) &&
     (value.etag === undefined || text(value.etag)));
   const params = value.modelParameters;
+  check(Object.values(params).every(v => typeof v === "string" || typeof v === "boolean" || Number.isFinite(v)));
   check(["temperature", "maxOutputTokens", "topP"].every(key =>
     params[key] === undefined || Number.isFinite(params[key])) &&
     (params.reasoningEffort === undefined || (text(params.reasoningEffort) &&

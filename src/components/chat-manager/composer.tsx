@@ -1,4 +1,4 @@
-import { ArrowUp, Paperclip, Square } from "lucide-react";
+import { ArrowUp, Plus, Square } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentPropsWithRef } from "react";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { useOmniChat } from "../../hooks/use-omni-chat";
@@ -34,10 +34,13 @@ function DefaultAttachButton(props: ComponentPropsWithRef<"button">) {
   return <Button variant="borderless" {...props} />;
 }
 
-function Draft({ modelSelector, acceptedFileTypes, ...custom }: ComposerProps) {
+function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTypes !== undefined,
+  voiceInput, showVoiceLabel = false, ...custom }: ComposerProps) {
   const { components = {}, classNames: names = {} } = custom;
   const { Attachment = AttachmentCard, ComposerInput = Textarea, ComposerToolbar = "div",
     AttachButton = DefaultAttachButton, SendButton = Button, StopButton = Button, ModelSelector: Picker = ModelSelector } = components;
+  const selector = typeof modelSelector === "object" ? modelSelector : {};
+  const VoiceInput = voiceInput === true ? components.VoiceInput : voiceInput;
   const runtime = useOmniChat();
   const models = useChatStore(state => state.models);
   const streaming = useChatStore(state => !!state.stream.activeMessageId);
@@ -51,9 +54,10 @@ function Draft({ modelSelector, acceptedFileTypes, ...custom }: ComposerProps) {
     });
   const accept = rules?.join(",") ?? (modalities.includes("file") ? undefined :
     modalities.filter(m => m !== "text").map(m => m + "/*").join(","));
-  const canAttach = modalities.some(m => m !== "text") && accept !== "";
+  const showAttach = attachments && (acceptedFileTypes === undefined || !!acceptedFileTypes.length);
+  const canAttach = showAttach && modalities.some(m => m !== "text") && accept !== "";
   function allowed(name: string, type: string) {
-    return accepts(modalities, type) && (!rules || rules.some(rule => rule.startsWith(".")
+    return canAttach && accepts(modalities, type) && (!rules || rules.some(rule => rule.startsWith(".")
       ? name.toLowerCase().endsWith(rule)
       : rule === type || (rule.endsWith("/*") && type.startsWith(rule.slice(0, -1)))));
   }
@@ -107,31 +111,36 @@ function Draft({ modelSelector, acceptedFileTypes, ...custom }: ComposerProps) {
       {files.map(file => <Attachment className={names.attachment} key={file.id} file={file}
         remove={() => { setFiles(current => current.filter(item => item !== file)); }} />)}
     </div>}
-    <ComposerInput className={names.composerInput} rows={2} aria-label="Message" placeholder={textEnabled ? "Write a message…" : "Attach a file"}
-      readOnly={!textEnabled && !text} value={text} onChange={event => { setText(event.target.value); }}
-      onKeyDown={event => {
-        if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          if (!disabled) event.currentTarget.form?.requestSubmit();
-        }
-      }} />
     <ComposerToolbar className={names.composerToolbar} data-slot="oc-composer-actions">
-      <input hidden multiple type="file" aria-label="Choose attachments" ref={picker}
-        disabled={loading || !canAttach} accept={accept}
-        onChange={event => {
-          void attach(Array.from(event.target.files ?? []));
-          event.target.value = "";
+      {showAttach && <>
+        <input hidden multiple type="file" aria-label="Choose attachments" ref={picker}
+          disabled={loading || !canAttach} accept={accept}
+          onChange={event => {
+            void attach(Array.from(event.target.files ?? []));
+            event.target.value = "";
+          }} />
+        <AttachButton className={names.attachButton} type="button"
+          disabled={loading || !canAttach} title={canAttach && accept ? accept : undefined}
+          onClick={() => { picker.current?.click(); }} aria-label="Attach files">
+          <Plus size={23} aria-hidden /><span>{loading ? "Reading…" : "Attach"}</span>
+        </AttachButton>
+      </>}
+      <ComposerInput className={names.composerInput} rows={1} aria-label="Message" placeholder={textEnabled ? "Write a message…" : "Attach a file"}
+        readOnly={!textEnabled && !text} value={text} onChange={event => { setText(event.target.value); }}
+        onKeyDown={event => {
+          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            if (!disabled) event.currentTarget.form?.requestSubmit();
+          }
         }} />
-      <AttachButton className={names.attachButton} type="button"
-        disabled={loading || !canAttach} title={canAttach && accept ? accept : undefined}
-        onClick={() => { picker.current?.click(); }} aria-label="Attach files">
-        <Paperclip size={16} aria-hidden /><span>{loading ? "Reading…" : "Attach"}</span>
-      </AttachButton>
-      {modelSelector && <Picker {...custom} modelsEndpoint={modelSelector === true ? "/api/models" : modelSelector.modelsEndpoint} />}
+      {modelSelector && <Picker {...custom} {...selector} modelsEndpoint={selector.modelsEndpoint ?? "/api/models"} />}
+      {VoiceInput && !streaming && textEnabled && <VoiceInput className={names.voiceInput} showLabel={showVoiceLabel}
+        insertText={words => { setText(value => value ? value + " " + words : words); }} />}
       {streaming ? <StopButton type="button" className={names.stopButton} key="stop" aria-label="Stop" onClick={runtime.store.stopStream}>
         <Square size={14} aria-hidden /><span>Stop</span></StopButton> :
+        (!VoiceInput || !textEnabled || !!text || !!files.length) &&
         <SendButton className={names.sendButton} key="send" aria-label="Send" disabled={disabled} type="submit">
-          <span>Send</span><ArrowUp size={modelSelector ? 20 : 16} aria-hidden /></SendButton>}
+          <span>Send</span><ArrowUp size={20} aria-hidden /></SendButton>}
     </ComposerToolbar>
   </form>;
 }

@@ -144,8 +144,38 @@ test("a pending stream can be stopped without submitting twice", async () => {
   expect(store.getState().stream.status).toBe("idle");
 });
 
-test("the active model gates uploads and rejects mismatched files even if the picker allows them", async () => {
+test("attachment, voice and model controls opt in independently and preserve the draft", () => {
+  const { customize } = setup(undefined, 1);
+  const components = { VoiceInput: ({ insertText }: { insertText: (value: string) => void }) =>
+    <button type="button" onClick={() => { insertText("train"); }}>Dictate</button> };
+  expect(screen.queryByLabelText("Choose attachments")).toBeNull();
+  expect(screen.queryByLabelText("Attach files")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Demo" })).toBeNull();
+  customize({ components, attachments: true });
+  expect(button("Attach files")).toBeDefined();
+  expect(screen.queryByText("Dictate")).toBeNull();
+  customize({ components, attachments: false, acceptedFileTypes: "image/*", voiceInput: true });
+  expect(screen.queryByLabelText("Choose attachments")).toBeNull();
+  expect(screen.queryByLabelText("Send")).toBeNull();
+  fireEvent.click(button("Dictate"));
+  expect(screen.getByDisplayValue("train")).toBeDefined();
+  customize({ modelSelector: true });
+  expect(button("Demo")).toBeDefined();
+  expect(screen.queryByText("Dictate")).toBeNull();
+  expect(screen.getByDisplayValue("train")).toBeDefined();
+});
+
+test("custom model parameters retain scalar types on the next transport request", async () => {
   const { store, requests } = setup(undefined, 1);
+  act(() => { store.dispatch({ type: "model/parameters", parameters: { mode: "auto", depth: 0, cache: false } }); });
+  submit("Details");
+  await screen.findByText("Answer 1");
+  expect(requests[0]?.forwardedProps).toEqual({ modelId: "demo", mode: "auto", depth: 0, cache: false });
+});
+
+test("the active model gates uploads and rejects mismatched files even if the picker allows them", async () => {
+  const { store, requests, customize } = setup(undefined, 1);
+  customize({ attachments: true });
   const input = screen.getByLabelText("Choose attachments");
   const choose = (type: string) => fireEvent.change(input, { target: { files: [new File(["abc"], "map.png", { type })] } });
   choose("audio/wav");
@@ -161,8 +191,8 @@ test("the active model gates uploads and rejects mismatched files even if the pi
 
 test("the picker intersects file rules with the model and rechecks queued attachments", async () => {
   const { restrict, requests } = setup(undefined, 1);
-  const input = screen.getByLabelText<HTMLInputElement>("Choose attachments");
   restrict(["image/png", "application/pdf", " .WebP "]);
+  const input = screen.getByLabelText<HTMLInputElement>("Choose attachments");
   expect(input.accept).toBe("image/png,.webp");
   const choose = (name: string, type: string) =>
     fireEvent.change(input, { target: { files: [new File(["abc"], name, { type })] } });
@@ -181,7 +211,7 @@ test("the picker intersects file rules with the model and rechecks queued attach
   fireEvent.click(button("Remove Map.WEBP"));
   expect(screen.getByDisplayValue("Test")).toBeDefined();
   restrict([]);
-  expect(input.disabled).toBe(true);
+  expect(screen.queryByLabelText("Choose attachments")).toBeNull();
 });
 
 test("a text-only model never receives files from earlier turns", async () => {

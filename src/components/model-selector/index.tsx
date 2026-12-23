@@ -1,4 +1,4 @@
-import { Check, ChevronDown, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import * as m from "motion/react-m";
 import { useLayoutEffect, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
@@ -10,13 +10,17 @@ import { Button, Input, Select } from "../../ui/forms";
 import { Command } from "../../ui/navigation";
 import { Popover } from "../../ui/overlays";
 import { inputModalities } from "../chat-manager/turn";
-import type { ModelControls, ModelSelectorProps } from "../customization";
+import type { ModelControls, ModelProperty, ModelSelectorProps } from "../customization";
 import { useDiscovery } from "./discovery";
 
 export type { ModelSelectorProps } from "../customization";
 
-function Parameters({ model, parameters, setParameters, disabled, className }: ModelControls & { className?: string | undefined }) {
+function Parameters({ model, parameters, setParameters, disabled, className, hidden }: ModelControls & {
+  className?: string | undefined;
+  hidden: string[];
+}) {
   function number(key: "temperature" | "maxOutputTokens" | "topP", label: string, max: number) {
+    if (hidden.includes(key)) return null;
     const tokens = key === "maxOutputTokens";
     return <label>{label}
       <Input type="number" min={tokens ? 1 : 0} max={max || undefined} step={tokens ? 1 : 0.01}
@@ -33,7 +37,7 @@ function Parameters({ model, parameters, setParameters, disabled, className }: M
     {number("temperature", "Temperature", 2)}
     {number("topP", "Top P", 1)}
     {number("maxOutputTokens", "Max output tokens", model.contextWindowTokens)}
-    <label>Reasoning effort
+    {!hidden.includes("reasoningEffort") && <label>Reasoning effort
       <Select disabled={!model.capabilities.reasoning} value={parameters.reasoningEffort ?? ""}
         onChange={event => {
           const value = event.currentTarget.value;
@@ -42,12 +46,23 @@ function Parameters({ model, parameters, setParameters, disabled, className }: M
         <option disabled value="">{model.capabilities.reasoning ? "Default" : "Unavailable"}</option>
         <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
       </Select>
-    </label>
+    </label>}
   </fieldset>;
 }
 
+function choices(property: ModelProperty, limit: number) {
+  const { key } = property;
+  if (!key.trim() || key in Object.prototype || key === "modelId" || key === "prototype") return [];
+  return property.options.filter(({ value }) => {
+    if (key === "reasoningEffort") return value === "low" || value === "medium" || value === "high";
+    if (key === "maxOutputTokens") return typeof value === "number" && Number.isInteger(value) && value > 0 && (!limit || value <= limit);
+    if (key === "temperature" || key === "topP") return typeof value === "number" && value >= 0 && value <= (key === "topP" ? 1 : 2);
+    return typeof value === "string" || typeof value === "boolean" || Number.isFinite(value);
+  });
+}
+
 function Picker(props: ModelSelectorProps) {
-  const { components: { ModelTrigger, ModelItem, ParameterControls = Parameters } = {}, classNames: names = {} } = props;
+  const { components: { ModelTrigger, ModelItem, ParameterControls } = {}, classNames: names = {} } = props;
   const { store, transport } = useOmniChat();
   const selection = useModelSelection(props);
   const { activeModel: model, negotiating, effective, parameters, setParameters } = selection;
@@ -95,6 +110,13 @@ function Picker(props: ModelSelectorProps) {
     !model?.capabilities.structuredOutputs && "structured output",
   ].filter(Boolean);
   const controls = model && { model, parameters, setParameters, disabled: negotiating || stream !== null };
+  const config = props.extraProperties;
+  const properties = model && config ? (typeof config === "function" ? config(model) : config) : [];
+  const fields = properties.flatMap(property => {
+    const options = choices(property, model?.contextWindowTokens ?? 0);
+    const selected = options.findIndex(option => option.value === parameters[property.key]);
+    return options.length ? [{ ...property, options, selected }] : [];
+  });
 
   return <Popover ref={panel} title={compact ? "Model for this chat" : "Choose a model"}
     align={compact ? "end" : "center"} open={open} onOpenChange={toggle}
@@ -107,6 +129,8 @@ function Picker(props: ModelSelectorProps) {
       {props.renderTrigger?.(model, open) ?? (ModelTrigger ? <ModelTrigger model={model} open={open} /> : <>
         {!compact && <SlidersHorizontal size={16} aria-hidden />}
         <span title={model?.id}>{(compact ? model?.displayName.split("/").at(-1) : model?.displayName) ?? "Select model"}</span>
+        {fields.map(field => field.showInTrigger && field.selected >= 0 &&
+          <small key={field.key}> {field.options[field.selected]?.label}</small>)}
         <ChevronDown size={16} aria-hidden />
       </>)}
     </button>}>
@@ -147,11 +171,28 @@ function Picker(props: ModelSelectorProps) {
               </>),
             };
           })} /></div>}
+        {fields.length > 0 && <div data-slot="oc-model-properties">
+          {fields.map(({ key, label, options, selected }) => <label key={key}>
+            {label}
+            <small aria-hidden>{options[selected]?.label ?? "Default"}</small>
+            <Select aria-label={label} value={selected} disabled={controls?.disabled}
+              onChange={event => {
+                const option = options[Number(event.currentTarget.value)];
+                if (option) setParameters({ [key]: option.value });
+              }}>
+              <option value={-1} disabled>Default</option>
+              {options.map((option, index) => <option key={index} value={index}>{option.label}</option>)}
+            </Select>
+            <ChevronRight size={15} aria-hidden />
+          </label>)}
+        </div>}
         {remote.result?.warning && <p role="status">{remote.result.warning}</p>}
         {negotiating && <p role="status">{stream ? "Switching after this reply…" : "Checking capabilities…"}</p>}
         {failed && <p role="alert">Could not switch models. Try again.</p>}
         {!compact && model && missing.length > 0 && <p role="status">Unavailable for {model.displayName}: {missing.join(", ")}.</p>}
-        {!compact && controls && (props.renderParameterControls?.(controls) ?? <ParameterControls className={names.parameterControls} key={controls.model.id} {...controls} />)}
+        {!compact && controls && (props.renderParameterControls?.(controls) ?? (ParameterControls ?
+          <ParameterControls className={names.parameterControls} key={controls.model.id} {...controls} /> :
+          <Parameters hidden={fields.map(field => field.key)} className={names.parameterControls} key={controls.model.id} {...controls} />))}
       </>}
     </m.div>
   </Popover>;

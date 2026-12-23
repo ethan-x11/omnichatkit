@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Button as BaseButton } from "@base-ui/react/button";
 import { MessageSquareText, SlidersHorizontal, TrainFront, UserRound } from "lucide-react";
 import { useState } from "react";
-import { ChatManager, ModelSelector, OmniChatProvider, useChatStore, useModelSelection, type OmniChatSlotComponents } from "omnichatkit";
-import { Button } from "omnichatkit/ui";
+import { ChatManager, ModelSelector, OmniChatProvider, useChatStore, useModelSelection, type ModelSelectorProps, type OmniChatSlotComponents } from "omnichatkit";
+import { Button, VoiceInput } from "omnichatkit/ui";
 import { createOmniChatStore, type ModelDefinition, type TransportAdapter } from "omnichatkit/core";
 import "omnichatkit/styles.css";
 import styles from "./chat.module.css";
@@ -26,7 +26,8 @@ const transport: TransportAdapter = {
       const response = await fetch("/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal,
         body: JSON.stringify({ model, messages: messages.map(({ role, content }) => ({ role, content })),
-          temperature: forwardedProps?.temperature, top_p: forwardedProps?.topP, max_tokens: forwardedProps?.maxOutputTokens }),
+          temperature: forwardedProps?.temperature, top_p: forwardedProps?.topP, max_tokens: forwardedProps?.maxOutputTokens,
+          reasoning_effort: forwardedProps?.reasoningEffort }),
       });
       if (!response.ok) throw new Error("LM Studio could not complete this reply.");
       yield { type: "text-delta", partId: "reply", delta: await response.text() };
@@ -78,6 +79,18 @@ function demoStore(long: boolean) {
 const Action: OmniChatSlotComponents["SendButton"] = props =>
   <Button asChild><BaseButton {...props} /></Button>;
 
+const selector: ModelSelectorProps = {
+  extraProperties: model => [
+    ...(model.id === "text" ? [] : [{
+      key: "reasoningEffort", label: "Thinking level", showInTrigger: true,
+      options: [{ label: "Low", value: "low" }, { label: "Medium", value: "medium" }, { label: "High", value: "high" }],
+    }]),
+    { key: "maxOutputTokens", label: "Response length", options: [
+      { label: "Short", value: 256 }, { label: "Standard", value: 1024 }, { label: "Long", value: 2048 },
+    ] },
+  ],
+};
+
 const chatSlots = {
   ChatHeader: ({ className }) => <div className={className}><TrainFront size={19} aria-hidden />Morning departures</div>,
   MessageAvatar: ({ message, className }) => {
@@ -92,26 +105,31 @@ function ModelTrigger() {
   return <><SlidersHorizontal size={16} aria-hidden />Model settings</>;
 }
 
-function Controls({ toggle, long }: { toggle: () => void; long: boolean }) {
+function Controls({ toggle, long, micLabel, toggleLabel }: {
+  toggle: () => void; long: boolean; micLabel: boolean; toggleLabel: () => void;
+}) {
   const { negotiating } = useModelSelection();
   const streaming = useChatStore(state => !!state.stream.activeMessageId);
   return <div className={styles.controls}>
     <button disabled={streaming || negotiating} aria-pressed={long} onClick={toggle}>
       {long ? "Short chat" : "500 messages"}
     </button>
+    <BaseButton aria-pressed={micLabel} onClick={toggleLabel}>Mic label</BaseButton>
     <ModelSelector components={{ ModelTrigger }} />
   </div>;
 }
 
 function Demo({ long, toggle }: { long: boolean; toggle: () => void }) {
   const [store] = useState(() => demoStore(long));
+  const [micLabel, setMicLabel] = useState(false);
   return <OmniChatProvider config={{ transport }} store={store}>
     <div className={styles.title}>
       <div><h1>Coastal rail guide</h1><p>Choose a sample profile or a local LM Studio model below.</p></div>
-      <Controls long={long} toggle={toggle} />
+      <Controls long={long} toggle={toggle} micLabel={micLabel} toggleLabel={() => { setMicLabel(value => !value); }} />
     </div>
     <div className={styles.panel}>
-      <ChatManager modelSelector acceptedFileTypes={["image/*", ".pdf", ".docx", ".xlsx", "text/plain"]}
+      <ChatManager attachments voiceInput={VoiceInput} showVoiceLabel={micLabel} modelSelector={selector}
+        acceptedFileTypes={["image/*", ".pdf", ".docx", ".xlsx", "text/plain"]}
         components={chatSlots}
         classNames={{ chatHeader: styles.heading, messageHeader: styles.author, messageAvatar: styles.avatar,
           sendButton: styles.send, stopButton: styles.stop }} />

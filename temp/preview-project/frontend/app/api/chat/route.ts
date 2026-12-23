@@ -11,9 +11,12 @@ export async function POST(request: Request) {
     return new Response(null, { status: 400 });
   }
   try {
-    const { model, messages, temperature, top_p, max_tokens } = body;
+    const { model, messages, temperature, top_p, max_tokens, reasoning_effort } = body;
+    if (reasoning_effort !== undefined && !["low", "medium", "high"].includes(reasoning_effort)) {
+      return new Response(null, { status: 400 });
+    }
     const response = await studio("/v1/chat/completions", request.signal,
-      { model, messages, temperature, top_p, max_tokens, stream: false });
+      { model, messages, temperature, top_p, max_tokens, reasoning_effort, stream: false });
     const text = response.choices?.[0]?.message?.content;
     if (typeof text === "string") return new Response(text, { headers: { "Content-Type": "text/plain" } });
     return new Response(null, { status: 502 });

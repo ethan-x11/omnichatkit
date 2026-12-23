@@ -155,6 +155,7 @@ test("discovery negotiates before the first turn and preserves the result when t
   const discovered = { ...pro, id: "local/chat" };
   await expect(controller.switchModel("wrong", { discovered })).rejects.toThrow(/model/);
   expect(await controller.switchModel(discovered.id, { discovered })).toBe("applied");
+  store.dispatch({ type: "model/parameters", parameters: { depth: "deep", cache: false } });
   const { models, modelSwitches } = store.getState();
   expect(modelSwitches).toEqual([]);
   expect(models.registry[discovered.id]).toEqual(discovered);
@@ -164,6 +165,7 @@ test("discovery negotiates before the first turn and preserves the result when t
     modelId: discovered.id, modelParameters: models.parameters,
   } });
   await store.selectSession("draft");
+  expect(store.getState().models.parameters).toMatchObject({ depth: "deep", cache: false });
   expect(store.getState().models.effective).toEqual(models.effective);
   expect(await controller.switchModel("basic", { discovered: { ...pro, id: "basic" } })).toBe("applied");
   expect(store.getState().models.registry.basic).toEqual(basic);

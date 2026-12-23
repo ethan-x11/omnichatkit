@@ -203,6 +203,15 @@ test("invalid options, unsafe paths, malformed responses and cross-session data 
   }
 });
 
+test("session model properties accept scalar values and reject nested objects", async () => {
+  const { adapter, fetch } = setup();
+  const session = { ...row, modelParameters: { custom: "deep", cache: false, weight: 0 } };
+  fetch.mockResolvedValueOnce(reply({ session, messages: [] }))
+    .mockResolvedValueOnce(reply({ session: { ...row, modelParameters: { nested: {} } }, messages: [] }));
+  expect((await adapter.get("s"))?.session.modelParameters).toEqual(session.modelParameters);
+  await expect(adapter.get("s")).rejects.toThrow(/invalid/i);
+});
+
 test("optional model metadata, parent references and unversioned appends round trip", async () => {
   const { adapter, fetch } = setup();
   const session = { ...row, modelId: "demo", modelParameters: { temperature: 0.4, reasoningEffort: "low" } };

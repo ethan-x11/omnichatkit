@@ -44,7 +44,7 @@ test("changing modalities rechecks files before send and Enter submits a multili
     name: "map.png", mimeType: "image/png", buffer: Buffer.from("sample"),
   });
   await expect(button("Remove map.png")).toBeVisible();
-  await button("Travel guide").click();
+  await button("Travel guide Medium").click();
   await page.getByRole("option", { name: /Text only/ }).click();
   await expect(page.getByText("Switched to Text only")).toBeVisible();
   await expect(button("Attach files")).toBeDisabled();
@@ -142,6 +142,94 @@ test("model search, parameters and negotiated limits work by keyboard", async ({
   await expect(page.getByText("Switched to Text only")).toHaveCount(1);
 });
 
+test("dictation distinguishes startup, recording, cancellation and denied access", async ({ page }) => {
+  await page.addInitScript(() => {
+    class Recognition {
+      onaudiostart?: () => void;
+      onerror?: () => void;
+      onend?: () => void;
+      start() {
+        window.addEventListener("mic-start", () => this.onaudiostart?.(), { once: true });
+        window.addEventListener("mic-error", () => this.onerror?.(), { once: true });
+      }
+      abort() { this.onend?.(); }
+    }
+    Object.defineProperty(window, "SpeechRecognition", { value: Recognition });
+  });
+  await page.goto(route);
+  const mic = page.getByRole("button", { name: "Dictate message" });
+  const cancel = page.getByRole("button", { name: /Listening · Cancel dictation/ });
+  const animations = () => cancel.evaluate(node => node.getAnimations({ subtree: true }).length);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const transitions = await mic.evaluateHandle(node => {
+    const started = new Set<string>();
+    node.addEventListener("transitionrun", event => {
+      if (event instanceof TransitionEvent) started.add(event.propertyName);
+    });
+    return started;
+  });
+  await mic.click();
+  await expect(page.getByRole("button", { name: /Starting microphone/ })).toBeVisible();
+  await expect(cancel).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("mic-start")));
+  await expect(cancel.locator('[data-slot="oc-voice-wave"]')).toBeVisible();
+  await expect(cancel.getByText("Listening")).toBeHidden();
+  await expect(cancel.locator("svg:visible")).toHaveCount(0);
+  await expect.poll(() => transitions.evaluate(set => set.has("opacity"))).toBe(true);
+  await expect(cancel).toHaveAttribute("aria-pressed", "true");
+  await cancel.hover();
+  await expect(cancel).toHaveCSS("background-color", "rgb(181, 29, 57)");
+  await expect.poll(animations).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Mic label" }).click();
+  await expect.poll(() => transitions.evaluate(set => set.has("width"))).toBe(true);
+  await expect(cancel.getByText("Listening")).toBeVisible();
+  await expect(cancel.getByText("Listening")).toHaveCSS("opacity", "1");
+  await expect(page.getByText("Listening", { exact: true })).toHaveCount(1);
+  await expect(cancel.locator('[data-slot="oc-voice-wave"]')).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(animations).toBe(0);
+  await expect(cancel).toBeVisible();
+  await cancel.click();
+  await expect(cancel).toHaveCount(0);
+  await expect(mic.locator("svg:visible")).toHaveCount(1);
+  await expect(mic.locator('[data-slot="oc-voice-wave"]')).toBeHidden();
+  await mic.click();
+  await page.evaluate(() => window.dispatchEvent(new Event("mic-error")));
+  await expect(page.getByText(/Could not dictate/)).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(mic).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
+});
+
+test("the composer adds dictated text only on request and shows Send for a draft", async ({ page }) => {
+  await page.addInitScript(() => {
+    class Recognition {
+      onresult?: (event: unknown) => void;
+      onend?: () => void;
+      start() {
+        queueMicrotask(() => {
+          this.onresult?.({ results: [[{ transcript: "Train times" }]] });
+          this.onend?.();
+        });
+      }
+    }
+    Object.defineProperty(window, "SpeechRecognition", { value: Recognition });
+  });
+  await page.goto(route);
+  const draft = page.getByLabel("Message", { exact: true });
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await expect(send).toHaveCount(0);
+  await page.getByRole("button", { name: "Dictate message" }).press("Enter");
+  await expect(draft).toHaveValue("Train times");
+  await expect(send).toBeEnabled();
+  const height = await draft.evaluate(el => el.clientHeight);
+  await draft.fill("Train times\nfor the weekend\nfrom Kyoto");
+  expect(await draft.evaluate(el => el.clientHeight)).toBeGreaterThan(height);
+  await draft.clear();
+  await expect(send).toHaveCount(0);
+});
+
 test("inline picker refreshes endpoint models without sending the draft and routes the next turn", async ({ page }) => {
   let loads = 0;
   const id = "local/research-model-with-a-long-name-9b";
@@ -156,28 +244,39 @@ test("inline picker refreshes endpoint models without sending the draft and rout
   await page.goto(route);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByLabel("Message", { exact: true }).fill("Next train?");
-  await button("Travel guide").click();
+  await button("Travel guide Medium").click();
   const menu = page.getByRole("dialog", { name: "Model for this chat" });
   await expect(menu.getByRole("option", { name: /Travel guide/ })).toContainText("Default");
   await button("Refresh models").click();
   const search = menu.getByRole("searchbox");
   await expect(search).toBeFocused();
   await search.fill("research");
-  await expect(menu.getByRole("option")).toContainText(id);
+  await expect(menu.getByRole("listbox").getByRole("option")).toContainText(id);
   await search.press("Enter");
   await expect(menu).toBeHidden();
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Next train?");
   const trigger = button("research-model-with-a-long-name-9b");
+  await trigger.click();
+  await menu.getByRole("combobox", { name: "Thinking level" }).selectOption({ label: "High" });
+  await menu.getByRole("combobox", { name: "Response length" }).selectOption({ label: "Short" });
+  // Measure the loaded options once the popover has finished fading in.
+  await expect(menu.getByRole("listbox")).toBeVisible();
+  await expect(menu.locator(":scope > div:has([data-slot=oc-model-properties])")).toHaveCSS("opacity", "1");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.press("Escape");
+  const configured = button("research-model-with-a-long-name-9b High");
   const send = button("Send");
   const center = (element: typeof send) => element.evaluate(node => {
     const rect = node.getBoundingClientRect();
     return rect.y + rect.height / 2;
   });
-  expect(Math.abs(await center(trigger) - await center(send))).toBeLessThan(2);
+  expect(Math.abs(await center(configured) - await center(send))).toBeLessThan(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  const posted = page.waitForRequest("**/api/chat");
   await send.click();
+  expect((await posted).postDataJSON()).toMatchObject({ model: id, reasoning_effort: "high", max_tokens: 256 });
   await expect(page.getByText("Using " + id)).toBeVisible();
-  expect(loads).toBe(2);
+  expect(loads).toBe(3);
 });
 
 test("a measured 500-message conversation follows the latest reply and allows reading older turns", async ({ page }) => {

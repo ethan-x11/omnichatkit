@@ -2,6 +2,7 @@ import type { ComponentPropsWithRef, ComponentType, ReactNode } from "react";
 import type { ModelControllerOptions } from "../core/models/controller";
 import type { CanonicalMessage, MessagePart, ModelDefinition, ModelParameters, SessionRecord } from "../core/state/types";
 import type { InputProps, TextareaProps } from "../ui/forms";
+import type { VoiceInputProps } from "../ui/voice-input";
 
 export interface ManagerCustomization {
   /** Components are mounted as React elements and can use hooks. Forward className and control props. */
@@ -10,10 +11,16 @@ export interface ManagerCustomization {
 }
 
 export interface ComposerProps extends ManagerCustomization {
+  /** Show the file picker. Defaults to enabled only when acceptedFileTypes is supplied. */
+  attachments?: boolean;
+  /** Pass VoiceInput from omnichatkit/ui or enable a custom components.VoiceInput slot with true. */
+  voiceInput?: boolean | ComponentType<VoiceInputProps>;
+  /** Include “Listening” beside the animated bars inside the active microphone button. */
+  showVoiceLabel?: boolean;
   /** Narrow model support with MIME types, wildcards or extensions, e.g. ["image/*", ".pdf"]. An empty list disables uploads. */
   acceptedFileTypes?: readonly string[] | string;
   /** Show a picker beside Send. True loads an OpenAI-compatible GET /api/models on open. */
-  modelSelector?: boolean | { modelsEndpoint: string };
+  modelSelector?: boolean | ModelSelectorProps;
 }
 
 export interface MessageItemProps extends ManagerCustomization {
@@ -27,7 +34,18 @@ export interface ModelControls {
   disabled: boolean;
 }
 
+export interface ModelProperty {
+  /** A session parameter forwarded under this key on the next turn. */
+  key: string;
+  label: string;
+  options: readonly { label: string; value: string | number | boolean }[];
+  /** Append the selected label to the default trigger. */
+  showInTrigger?: boolean;
+}
+
 export interface ModelSelectorProps extends ManagerCustomization, Pick<ModelControllerOptions, "switchPolicy"> {
+  /** Selectable parameters. Use a function to offer different choices per model. */
+  extraProperties?: readonly ModelProperty[] | ((model: ModelDefinition) => readonly ModelProperty[]);
   /** OpenAI-compatible model list. Registered definitions retain their capabilities. */
   modelsEndpoint?: string;
   /** Content callbacks take precedence over the corresponding component slots. */
@@ -59,6 +77,7 @@ export interface OmniChatSlotComponents {
   ComposerInput: ComponentType<TextareaProps>;
   ComposerToolbar: ComponentType<Container>;
   AttachButton: Action;
+  VoiceInput: ComponentType<VoiceInputProps>;
   SendButton: Action;
   StopButton: Action;
   SessionToolbar: ComponentType<Container>;

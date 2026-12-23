@@ -71,6 +71,30 @@ test("filters model metadata, intersects capabilities and renders a session-scop
   expect(screen.queryByText("Switched to Vision")).toBeNull();
 });
 
+test("custom options preserve scalar types, respect bounds and stay scoped to the selected session", () => {
+  const store = setup({ extraProperties: [
+    { key: "depth", label: "Thinking level", options: [{ label: "Deep", value: "extended" }], showInTrigger: true },
+    { key: "cache", label: "Use cache", options: [{ label: "No", value: false }] },
+    { key: "temperature", label: "Style", options: [{ label: "Exact", value: 0 }, { label: "Invalid", value: 20 }] },
+    { key: "modelId", label: "Routing", options: [{ label: "Override", value: "vision" }] },
+    { key: "maxOutputTokens", label: "Too long", options: [{ label: "Oversized", value: 9000 }] },
+  ] });
+  click("Basic");
+  expect(screen.queryByLabelText("Temperature")).toBeNull();
+  expect(screen.queryByText("Invalid")).toBeNull();
+  expect(screen.queryByText("Routing")).toBeNull();
+  expect(screen.queryByText("Too long")).toBeNull();
+  for (const name of ["Thinking level", "Use cache", "Style"]) {
+    fireEvent.change(screen.getByRole("combobox", { name }), { target: { value: "0" } });
+  }
+  click("Close");
+  expect(store.getState().sessionsById.a?.modelParameters).toEqual({ depth: "extended", cache: false, temperature: 0 });
+  expect(screen.getByRole("button", { name: /^Basic\s*Deep$/ })).toBeDefined();
+  act(() => { store.dispatch({ type: "session/select", sessionId: "b" }); });
+  expect(screen.getByRole("button", { name: "Basic" })).toBeDefined();
+  expect(store.getState().models.parameters).toEqual({});
+});
+
 test("parameters respect limits, stay per session and survive closing the selector", async () => {
   const store = setup();
   click("Basic");

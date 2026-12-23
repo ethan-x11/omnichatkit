@@ -99,6 +99,8 @@ export interface ModelCapabilities {
 }
 
 export interface ModelParameters {
+  /** Additional scalar options configured by a model provider. */
+  [key: string]: string | number | boolean | undefined;
   temperature?: number;
   maxOutputTokens?: number;
   reasoningEffort?: "low" | "medium" | "high";

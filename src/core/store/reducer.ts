@@ -213,6 +213,11 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
     }
     case "model/parameters":
       if (models.negotiating) throw new Error("Model negotiation pending");
+      // Endpoint-backed pickers can select a model before the first turn creates a session.
+      if (state.activeSessionId === null && models.activeModelId !== null) {
+        requireInactiveStream(state);
+        return { ...state, models: { ...models, parameters: { ...models.parameters, ...action.parameters } } };
+      }
       return updateModel(state, models.activeModelId, { ...models.parameters, ...action.parameters });
     case "model/negotiating":
       return { ...state, models: { ...models, negotiating: action.negotiating } };
