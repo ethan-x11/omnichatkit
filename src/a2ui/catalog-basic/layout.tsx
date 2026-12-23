@@ -1,8 +1,7 @@
 import { AnimatePresence, domMax, LayoutGroup, LazyMotion } from "motion/react";
 import * as m from "motion/react-m";
-import { isValidElement, useContext, useId, useState, type ReactNode } from "react";
-import { OmniMotionContext, useMotionPreference } from "../../motion/provider";
-import { createMotionTokens } from "../../motion/tokens";
+import { isValidElement, useId, useState, type ReactNode } from "react";
+import { useLayoutTokens } from "../../motion/provider";
 import { Tabs as UITabs } from "../../ui/navigation";
 import { Dialog } from "../../ui/overlays";
 import { Card as UICard, Separator } from "../../ui/surfaces";
@@ -17,12 +16,6 @@ export interface FlexProps extends ChildrenProps {
   justify?: keyof typeof justification;
   /** Pixel gap inherited by nested layouts. */
   gap?: number;
-}
-
-function useLayoutTokens() {
-  const motion = useContext(OmniMotionContext);
-  const reduced = useMotionPreference();
-  return motion?.tokens ?? createMotionTokens("fluid", reduced);
 }
 
 // Only these renderers need layout projection. The main motion provider stays on domAnimation.

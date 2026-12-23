@@ -26,7 +26,7 @@ export interface ChildrenProps extends LayoutProps {
   align?: "start" | "center" | "end" | "stretch";
 }
 
-function absolute(path: string, parent?: TemplateScope) {
+export function absolute(path: string, parent?: TemplateScope) {
   if (path.startsWith("/")) return path;
   if (!parent) throw new TypeError("Relative child path requires a list template");
   return (parent.path === "/" ? "" : parent.path) + "/" + String(parent.index) + (path ? "/" + path : "");

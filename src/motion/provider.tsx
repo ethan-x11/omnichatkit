@@ -18,10 +18,10 @@ export interface OmniMotionState {
   readonly reducedMotion: boolean;
 }
 
-export const OmniMotionContext = createContext<OmniMotionState | null>(null);
+const OmniMotionContext = createContext<OmniMotionState | null>(null);
 const serverPreference = () => false;
 
-export function useMotionPreference() {
+function useMotionPreference() {
   const media = useMemo(() => typeof window === "undefined" || typeof window.matchMedia !== "function"
     ? undefined
     : window.matchMedia("(prefers-reduced-motion: reduce)"), []);
@@ -31,6 +31,12 @@ export function useMotionPreference() {
   }, [media]);
 
   return useSyncExternalStore(subscribe, () => media?.matches ?? false, serverPreference);
+}
+
+export function useLayoutTokens() {
+  const motion = useContext(OmniMotionContext);
+  const reduced = useMotionPreference();
+  return motion?.tokens ?? createMotionTokens("fluid", reduced);
 }
 
 export function OmniMotionProvider({ children, instanceId, preset = "fluid" }: OmniMotionProviderProps) {

@@ -29,6 +29,7 @@ export default function CatalogLab() {
         <h1>Content and media</h1>
         <p>Basic Catalog · A2UI 1.0</p>
         <Link className={styles.back} href="/v2-a2ui-lab/layout">Explore layout and containers</Link>
+        <Link className={styles.back} href="/v2-a2ui-lab/controls">Explore interactive controls</Link>
         <div className={styles.toolbar}>
           <label>Image fit
             <select value={fit} onChange={event => { setFit(event.target.value as typeof fit); }}>
