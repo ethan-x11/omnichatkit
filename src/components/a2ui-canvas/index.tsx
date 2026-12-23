@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useLayoutTokens } from "../../motion/provider";
 import { Tabs } from "../../ui/navigation";
 import { Dialog, type DialogProps } from "../../ui/overlays";
+import { SurfaceErrorBoundary, SurfaceSkeleton } from "./recovery";
 import { SurfaceView, useWorkspace, type CanvasProcessor, type CanvasSurface } from "./surface";
 
 export type { CanvasSurface } from "./surface";
@@ -12,6 +13,8 @@ interface Common {
   /** Register basicCatalog and any custom catalogs with the processor before rendering. */
   processor: CanvasProcessor;
   title?: string;
+  /** Restore host-owned renderer state before a manual retry. */
+  onReloadSurface?: (surfaceId: string) => void | Promise<void>;
 }
 
 export type A2UICanvasProps = Common & (
@@ -97,7 +100,14 @@ export function A2UICanvas(props: A2UICanvasProps) {
     if (!surface) return [];
     return [{
       value: surfaceId, title: name,
-      content: <SurfaceView key={surfaceId} processor={processor} surfaceId={surfaceId} surface={surface} />,
+      content: (
+        <SurfaceErrorBoundary key={surfaceId} title={name} resetKey={surface}
+            onReload={() => props.onReloadSurface?.(surfaceId)}>
+          {surface.getComponent("root")
+            ? <SurfaceView processor={processor} surfaceId={surfaceId} surface={surface} />
+            : <SurfaceSkeleton title={name} />}
+        </SurfaceErrorBoundary>
+      ),
     }];
   });
   const current = items[0];

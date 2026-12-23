@@ -13,18 +13,24 @@ import common from "../lab.module.css";
 import styles from "./canvas.module.css";
 
 const modes = ["Inline", "Docked", "Modal", "Tabs"] as const;
+const ticket = { id: "root", component: "Column", children: ["route", "time", "rule", "name", "seat", "quiet"] };
+const simulation = {
+  catalogId: "urn:preview:train",
+  schema: { components: { TicketFailure: {} } },
+  components: { TicketFailure: () => { throw new TypeError("Simulated ticket renderer failure"); } },
+};
 const trips = [
   { surfaceId: "outbound", title: "Outbound", route: "Linden Valley to Summit Pass", time: "08:40", name: "Sam Rivera" },
   { surfaceId: "return", title: "Return", route: "Summit Pass to Linden Valley", time: "17:20", name: "Lin Chen" },
 ];
 
 function createWorkspace() {
-  const processor = new A2UIMessageProcessor({ registry: new CatalogRegistry([basicCatalog]) });
+  const processor = new A2UIMessageProcessor({ registry: new CatalogRegistry([basicCatalog, simulation]) });
   for (const { surfaceId, route, name, time } of trips) {
     const created = processor.process({ version: "1.0", createSurface: {
       surfaceId, dataModel: { name, quiet: false, seats: ["Window"], departure: time },
       components: [
-        { id: "root", component: "Column", children: ["route", "time", "rule", "name", "seat", "quiet"] },
+        ticket,
         { id: "route", component: "Text", text: "**" + route + "**" },
         { id: "time", component: "Text", text: { "@call": "formatString", args: { value: "Departure · ${/departure}" } },
           "@accessibility": { live: "polite" } },
@@ -44,7 +50,38 @@ export default function CanvasLab() {
   const [processor] = useState(createWorkspace);
   const [mode, setMode] = useState<typeof modes[number]>("Docked");
   const [later, setLater] = useState(false);
-  const shared = { processor, surfaceId: "outbound", title: "Outbound ticket" };
+  const [scenario, setScenario] = useState<"ready" | "loading" | "failed">("ready");
+  const surfaceId = "outbound";
+
+  function showTicket() {
+    if (!processor.process({ version: "1.0", updateComponents: { surfaceId, components: [ticket] } })) {
+      throw new Error("Could not restore the outbound ticket");
+    }
+    setScenario("ready");
+  }
+
+  function delayTicket() {
+    const current = processor.getSurface(surfaceId);
+    if (!current) throw new Error("Missing outbound ticket");
+    // Replay the preview's creation frame with the same edits, withholding only the root.
+    const dataModel = current.model.getSnapshot();
+    const components = ticket.children.map(id => current.getComponent(id));
+    if (!processor.process({ version: "1.0", deleteSurface: { surfaceId } }) ||
+        !processor.process({ version: "1.0", createSurface: { surfaceId, dataModel, components } })) {
+      throw new Error("Could not stage the outbound ticket");
+    }
+    setScenario("loading");
+  }
+
+  function failTicket() {
+    const broken = { id: "root", component: "TicketFailure", "@catalogId": simulation.catalogId };
+    if (!processor.process({ version: "1.0", updateComponents: { surfaceId, components: [broken] } })) {
+      throw new Error("Could not simulate a renderer failure");
+    }
+    setScenario("failed");
+  }
+
+  const shared = { processor, surfaceId, title: "Outbound ticket", onReloadSurface: showTicket };
   const message = (
     <div className={styles.conversation}>
       <h2><TrainFront size={21} aria-hidden /> Alpine Express</h2>
@@ -77,16 +114,24 @@ export default function CanvasLab() {
       <main className={common.main}>
         <h1>Surface canvas</h1>
         <p>Switch layouts and edit a ticket. Each trip keeps its own details.</p>
-        <div className={styles.modes} role="group" aria-label="Canvas layout">
-          {modes.map(option => <button type="button" key={option} aria-pressed={option === mode}
-            onClick={() => { setMode(option); }}>{option}</button>)}
+        <div className={styles.toolbar}>
+          <div className={styles.modes} role="group" aria-label="Canvas layout">
+            {modes.map(option => <button type="button" key={option} aria-pressed={option === mode}
+              onClick={() => { setMode(option); }}>{option}</button>)}
+          </div>
+          <div className={styles.simulate} role="group" aria-label="Outbound ticket simulation">
+            <button type="button" onClick={scenario === "loading" ? showTicket : delayTicket}>
+              {scenario === "loading" ? "Deliver ticket" : "Simulate loading"}
+            </button>
+            <button type="button" disabled={scenario === "failed"} onClick={failTicket}>Simulate error</button>
+          </div>
         </div>
         <OmniMotionProvider instanceId="canvas">
           <ThemeScope className={styles.workspace}>
             {mode === "Docked" ? (
               <A2UICanvas {...shared} mode="docked">{message}</A2UICanvas>
             ) : mode === "Tabs" ? (
-              <A2UICanvas mode="tabs" title="Train tickets" processor={processor} surfaces={trips} />
+              <A2UICanvas mode="tabs" title="Train tickets" processor={processor} surfaces={trips} onReloadSurface={showTicket} />
             ) : message}
           </ThemeScope>
         </OmniMotionProvider>

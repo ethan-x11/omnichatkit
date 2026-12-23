@@ -125,6 +125,23 @@
     opacity: .55;
   }
 
+  [data-omnichat-root] :is([data-slot="oc-surface-loading"], [data-slot="oc-surface-error"]) {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  [data-omnichat-root] [data-slot="oc-surface-error"] {
+    padding: 1rem;
+    border-inline-start: .25rem solid var(--oc-destructive);
+    border-radius: .5rem;
+    background: var(--oc-surface);
+  }
+  [data-omnichat-root] [data-slot="oc-surface-actions"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
   [data-omnichat-root] [data-slot="oc-canvas-dock"] {
     display: grid;
     min-width: 0;

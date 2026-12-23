@@ -1,5 +1,16 @@
-.modes {
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   margin: 24px 0 18px;
+}
+.simulate { display: flex; flex-wrap: wrap; gap: 8px; }
+.simulate button { background: white; color: #433cc3; border: 1px solid #d0d6ec; font-weight: 600; }
+.simulate button:hover { background: #edf0ff; }
+.simulate button:disabled { color: #596582; background: #e6eaf5; cursor: default; }
+.modes {
   display: inline-flex;
   max-width: 100%;
   gap: 2px;

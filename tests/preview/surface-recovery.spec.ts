@@ -1,0 +1,54 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("a delayed root keeps the conversation interactive and displays the latest ticket", async ({ page }) => {
+  await page.goto("/v2-a2ui-lab/canvas");
+  const passenger = page.getByRole("textbox", { name: "Passenger" });
+  await passenger.fill("Jordan");
+  await page.getByRole("button", { name: "Simulate loading" }).click();
+  const loading = page.getByRole("status", { name: "Loading Outbound ticket" });
+  await expect(loading).toBeVisible();
+  await expect(loading).toHaveAttribute("aria-busy", "true");
+  await expect(loading.locator('[data-slot="oc-skeleton"]').first()).toBeVisible();
+  await expect(passenger).toHaveCount(0);
+  await page.getByRole("button", { name: "Take a later train" }).click();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "Deliver ticket" }).click();
+  await expect(loading).toHaveCount(0);
+  await expect(passenger).toHaveValue("Jordan");
+  await expect(page.getByText("Departure · 10:10")).toBeVisible();
+});
+
+test("a failed custom renderer can be inspected and retried without losing edits or focus in the other tab", async ({ page }) => {
+  const uncaught: string[] = [];
+  page.on("pageerror", error => { uncaught.push(error.message); });
+  await page.goto("/v2-a2ui-lab/canvas");
+  await page.getByRole("button", { name: "Take a later train" }).click();
+  await page.getByRole("button", { name: "Tabs" }).click();
+  const passenger = page.getByRole("textbox", { name: "Passenger" });
+  await passenger.fill("Lee");
+  const outbound = page.getByRole("tab", { name: "Outbound" });
+  const other = page.getByRole("tab", { name: "Return" });
+  await other.click();
+  await passenger.fill("Pat");
+  await outbound.click();
+  await page.getByRole("button", { name: "Simulate error" }).click();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByRole("alert")).toContainText("Outbound");
+  const inspect = panel.getByRole("button", { name: "Inspect error" });
+  await inspect.press("Enter");
+  await expect(inspect).toHaveAttribute("aria-expanded", "true");
+  await expect(panel.getByText("TypeError")).toBeVisible();
+  await expect(panel).not.toContainText("Simulated ticket renderer failure");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await other.click();
+  await expect(other).toBeFocused();
+  await expect(passenger).toHaveValue("Pat");
+  await outbound.click();
+  await panel.getByRole("button", { name: "Reload surface" }).press("Space");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await expect(passenger).toHaveValue("Lee");
+  await expect(panel.getByText("Departure · 10:10")).toBeVisible();
+  expect(uncaught).toEqual([]);
+});
