@@ -54,8 +54,9 @@ test("search, pin, tag, archive and undo a confirmed deletion", async ({ page })
   await search.fill("No matches");
   await click("Clear search");
   const actions = "Actions for Osaka food tour";
-  await click(actions);
-  await click("Pin");
+  await button(page, "Osaka food tour").hover();
+  await click("Pin Osaka food tour");
+  await expect(button(page, "Unpin Osaka food tour")).toBeVisible();
   await click("Undo");
   await click(actions);
   await click("Tags");
@@ -76,6 +77,91 @@ test("search, pin, tag, archive and undo a confirmed deletion", async ({ page })
   await expect(button(page, "Osaka food tour")).toBeVisible();
   await click("Archived");
   await expect(button(page, "Lake Biwa")).toBeVisible();
+});
+
+test("inline actions reveal on hover and focus, and the popup leaves the list in place", async ({ page }) => {
+  await open(page);
+  const title = button(page, "Osaka food tour");
+  const pin = button(page, "Pin Osaka food tour");
+  const more = button(page, "Actions for Osaka food tour");
+  const menu = page.getByRole("dialog", { name: "Actions for Osaka food tour" });
+  await page.mouse.move(0, 0);
+  await expect(more).toHaveCSS("opacity", "0");
+  await title.hover();
+  await expect(more).toHaveCSS("opacity", "1");
+  await expect(pin).toHaveCSS("opacity", "1");
+  const top = () => page.getByRole("button", { name: /^Hakone hot springs/ }).evaluate(node => node.getBoundingClientRect().top);
+  const before = await top();
+  await more.click();
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  const trigger = await more.boundingBox();
+  const popup = await menu.boundingBox();
+  if (!trigger || !popup) throw new Error("Missing session menu bounds");
+  expect(Math.abs(trigger.x + trigger.width - popup.x - popup.width)).toBeLessThan(2);
+  const gap = popup.y > trigger.y ? popup.y - trigger.y - trigger.height : trigger.y - popup.y - popup.height;
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(12);
+  await expect(menu.getByRole("button")).toHaveText(["Rename", "Tags", "Archive", "Delete"]);
+  expect(await top()).toBe(before);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+  await page.mouse.move(0, 0);
+  await title.focus();
+  await page.keyboard.press("Tab");
+  await expect(pin).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu.getByRole("button", { name: "Rename" })).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // On short screens the menu opens upward over the center of the search field.
+  await page.getByRole("searchbox").click({ position: { x: 40, y: 20 } });
+  await expect(menu).toBeHidden();
+  await more.click();
+  await menu.getByRole("button", { name: "Delete" }).click();
+  await expect(menu).toBeHidden();
+  await button(page, "Cancel").click();
+  await expect(title).toBeFocused();
+});
+
+test("long session titles leave both controls accessible and preserve the complete name", async ({ page }) => {
+  await open(page);
+  const title = "Hakone hot springs and a weekend in the mountains near Lake Ashi";
+  const name = button(page, title);
+  await name.hover();
+  const text = name.locator("span");
+  await expect(text).toHaveCSS("text-overflow", "ellipsis");
+  await expect(text).toHaveAttribute("title", title);
+  expect(await text.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+  const pin = button(page, "Pin " + title);
+  const trigger = button(page, "Actions for " + title);
+  await expect(pin).toBeInViewport({ ratio: 1 });
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+  await trigger.click();
+  const menu = page.getByRole("dialog", { name: "Actions for " + title });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByText(title, { exact: true })).toBeVisible();
+  await menu.getByRole("button", { name: "Rename" }).click();
+  const input = page.getByLabel("Session title");
+  await expect(input).toHaveValue(title);
+  const unbroken = "Long".repeat(80);
+  await input.fill(unbroken);
+  await input.press("Enter");
+  const more = button(page, "Actions for " + unbroken);
+  const viewport = page.viewportSize();
+  if (viewport && viewport.width >= 768) {
+    // The full menu cannot fit on either side of a centered trigger in a short window.
+    await page.setViewportSize({ width: viewport.width, height: 360 });
+    await more.evaluate(node => { node.scrollIntoView({ block: "center" }); });
+  }
+  await more.click();
+  const popup = page.getByRole("dialog", { name: "Actions for " + unbroken });
+  await expect(popup).toBeInViewport({ ratio: 1 });
+  expect(await popup.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  await popup.getByRole("button", { name: "Rename" }).click();
+  await expect(input).toHaveValue(unbroken);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 
 test("resolve a stale revision without overwriting the remote session", async ({ page }) => {

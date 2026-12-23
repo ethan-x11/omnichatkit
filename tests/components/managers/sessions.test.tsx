@@ -107,8 +107,7 @@ test("cursor paging and retrying a failed update preserve the selected session",
   await waitFor(() => { expect(store.getState().activeSessionId).not.toBeNull(); });
   const id = store.getState().activeSessionId ?? "";
   const update = vi.spyOn(storage, "update").mockRejectedValueOnce(new Error("private"));
-  fireEvent.click(button("Actions for Trip 0"));
-  fireEvent.click(button("Pin"));
+  fireEvent.click(button("Pin Trip 0"));
   await screen.findByRole("alert");
   expect(store.getState().sessionsById[id]?.pinned).toBe(false);
   fireEvent.click(button("Retry"));

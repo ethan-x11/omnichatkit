@@ -19,7 +19,8 @@ const transport: TransportAdapter = {
 
 async function seed() {
   const storage = createMemorySessionAdapter({ now: () => 10 });
-  for (const [index, title] of ["Kyoto day trip", "Osaka food tour", "Hakone hot springs", "Tokyo by night", "Lake Biwa"].entries()) {
+  for (const [index, title] of ["Kyoto day trip", "Osaka food tour",
+    "Hakone hot springs and a weekend in the mountains near Lake Ashi", "Tokyo by night", "Lake Biwa"].entries()) {
     const session = await storage.create({
       title, tags: [["Rail"], ["Food", "Weekend"], ["Weekend"], [], ["Archive"]][index] ?? [],
       pinned: index === 0, archived: index === 4, modelId: null, modelParameters: {}, createdAtMs: 1, updatedAtMs: 1,

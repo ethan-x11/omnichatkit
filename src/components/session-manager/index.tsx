@@ -1,4 +1,4 @@
-import { Ellipsis, Pin, Plus, Search } from "lucide-react";
+import { EllipsisVertical, Folder, Pencil, Pin, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { SessionStorageAdapter } from "../../core/sessions/types";
 import type { SessionRecord } from "../../core/state/types";
@@ -17,10 +17,11 @@ export interface SessionManagerProps {
 }
 
 type Directory = ReturnType<typeof useDirectory>;
-type Mode = "rename" | "tags" | "actions" | "delete";
+type Mode = "rename" | "tags" | "delete";
 
 function Sessions({ data }: { data: Directory }) {
   const { rows, pending, activeSessionId } = data;
+  const prefix = useId();
   const [current, setCurrent] = useState<string>();
   const [mode, setMode] = useState<Mode>();
   const refs = useRef(new Map<string, HTMLButtonElement>());
@@ -48,6 +49,8 @@ function Sessions({ data }: { data: Directory }) {
       const chosen = cursor === row;
       const action = current === row.id && mode;
       const tags = action === "tags";
+      const menu = prefix + String(index);
+      const label = "Actions for " + row.title;
       return <div key={row.id} data-slot="oc-session-row" data-active={activeSessionId === row.id}>
         {action === "rename" || tags ?
           <form onSubmit={event => {
@@ -87,31 +90,38 @@ function Sessions({ data }: { data: Directory }) {
                 else return;
                 event.preventDefault();
               }}>
-              {row.pinned && <Pin size={14} aria-label="Pinned" />}
-              <span>{row.title}</span>
+              <span title={row.title}>{row.title}</span>
             </button>
-            <Button variant="borderless" disabled={pending} aria-label={"Actions for " + row.title}
-              aria-expanded={action === "actions"} tabIndex={chosen ? 0 : -1}
-              onClick={() => { if (action === "actions") focus(row); else edit(row, "actions"); }}>
-              <Ellipsis size={18} aria-hidden />
+            {!row.archived && <Button variant="borderless" disabled={pending} tabIndex={chosen ? 0 : -1}
+              aria-label={(row.pinned ? "Unpin " : "Pin ") + row.title} aria-pressed={row.pinned}
+              onClick={() => {
+                focus(row);
+                data.update(row, { pinned: !row.pinned }, { pinned: row.pinned });
+              }}><Pin size={16} aria-hidden /></Button>}
+            <Button variant="borderless" disabled={pending} aria-label={label} aria-haspopup="dialog"
+              popoverTarget={menu} tabIndex={chosen ? 0 : -1}>
+              <EllipsisVertical size={18} aria-hidden />
             </Button>
+            <div id={menu} popover="auto" role="dialog" aria-label={label} data-slot="oc-session-actions"
+              onToggle={event => {
+                if (event.newState === "open") event.currentTarget.querySelector("button")?.focus();
+              }}
+              onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }}
+              onClick={event => {
+                if (event.target instanceof Element && event.target.closest("button")) event.currentTarget.hidePopover();
+              }}>
+              <strong tabIndex={0}>{row.title}</strong>
+              {!row.archived && <>
+                <Button variant="borderless" onClick={() => { edit(row, "rename"); }}><Pencil size={16} aria-hidden />Rename</Button>
+                <Button variant="borderless" onClick={() => { edit(row, "tags"); }}><Tag size={16} aria-hidden />Tags</Button>
+              </>}
+              <Button variant="borderless" onClick={() => {
+                data.update(row, { archived: !row.archived }, { archived: row.archived });
+              }}><Folder size={16} aria-hidden />{row.archived ? "Restore" : "Archive"}</Button>
+              <Button variant="borderless" onClick={() => { edit(row, "delete"); }}><Trash2 size={16} aria-hidden />Delete</Button>
+            </div>
             {row.tags.length > 0 && <div data-slot="oc-session-tags">{row.tags.map(t => <span key={t}>{t}</span>)}</div>}
           </>}
-        {!pending && action === "actions" && <div data-slot="oc-session-actions">
-          {!row.archived && <>
-            <Button variant="borderless" onClick={() => { edit(row, "rename"); }}>Rename</Button>
-            <Button variant="borderless" onClick={() => {
-              focus(row);
-              data.update(row, { pinned: !row.pinned }, { pinned: row.pinned });
-            }}>{row.pinned ? "Unpin" : "Pin"}</Button>
-            <Button variant="borderless" onClick={() => { edit(row, "tags"); }}>Tags</Button>
-          </>}
-          <Button variant="borderless" onClick={() => {
-            setMode(undefined);
-            data.update(row, { archived: !row.archived }, { archived: row.archived });
-          }}>{row.archived ? "Restore" : "Archive"}</Button>
-          <Button variant="borderless" onClick={() => { edit(row, "delete"); }}>Delete</Button>
-        </div>}
         {action === "delete" && <Dialog open title="Delete this session?" description={row.title}
           trigger={<button type="button" hidden />} asChild onOpenChange={endEdit}>
           <Button variant="outline" onClick={endEdit}>Cancel</Button>
@@ -184,7 +194,7 @@ export function SessionManager({ storage, variant = "inline-drawer", slots, defa
     <div data-slot="oc-session-toolbar">
       <Button onClick={() => { data.select(); }} disabled={data.pending}><Plus size={16} aria-hidden />New chat</Button>
       <Button variant="outline" aria-pressed={data.archived}
-        onClick={() => { data.setArchived(!data.archived); }}>Archived</Button>
+        onClick={() => { data.setArchived(!data.archived); }}><Folder size={16} aria-hidden />Archived</Button>
     </div>
     <div data-slot="oc-session-search"><Search aria-hidden size={16} />
       <Input ref={input} type="search" placeholder="Search sessions" aria-label="Search sessions"
