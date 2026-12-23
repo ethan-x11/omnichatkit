@@ -10,7 +10,11 @@ import { checkResult, coerceDynamicBoolean, type ValidationResult } from "./coer
 
 type Value = ReturnType<SurfaceDataModel["read"]>;
 type Template = NonNullable<BasicOptions["template"]>;
-type Kinds = { string: string; number: number; boolean: boolean; stringList: string[] };
+export type Kinds = { string: string; number: number; boolean: boolean; stringList: string[] };
+
+export interface RoutedContext extends ExpressionContext {
+  route?(call: FunctionCall, resolve: (value: A2UIValue) => Promise<Value>, navigation?: BasicNavigation): Promise<Value>;
+}
 
 export interface ExpressionContext extends BasicOptions {
   model: SurfaceDataModel;
@@ -32,7 +36,7 @@ function absolutePath(path: string, template?: Template): string {
 }
 
 // Resolve expressions before unescaping literal keys. Never interpret data returned by a binding or call.
-async function resolve(input: A2UIValue, ctx: ExpressionContext, depth = 0): Promise<Value> {
+export async function resolve(input: A2UIValue, ctx: RoutedContext, depth = 0, navigation?: BasicNavigation): Promise<Value> {
   if (input === null || typeof input !== "object") return input;
   if (Array.isArray(input)) return Promise.all(input.map(async item => (await resolve(item, ctx, depth)) ?? null));
   if (typeof input["@path"] === "string") return ctx.model.read(absolutePath(input["@path"], ctx.template));
@@ -40,7 +44,9 @@ async function resolve(input: A2UIValue, ctx: ExpressionContext, depth = 0): Pro
     // Model-backed templates can recursively interpolate the same call.
     if (depth >= 32) throw new RangeError("Expression nesting limit");
     const call = input as FunctionCall;
-    if (isBasic(call)) return runBasic(call, ctx, item => resolve(item, ctx, depth + 1));
+    const nested = (item: A2UIValue) => resolve(item, ctx, depth + 1);
+    if (ctx.route) return ctx.route(call, nested, navigation);
+    if (isBasic(call)) return runBasic(call, ctx, nested);
     if (!ctx.call) throw new Error("Missing expression function handler");
     const response = await ctx.call({
       name: input["@call"],

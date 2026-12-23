@@ -2,6 +2,7 @@ export * from "./validation";
 export { readDataModel, updateDataModel, type DataModel, type DataModelLimits } from "./data-model/pointer";
 export { SurfaceDataModel, type SurfaceSnapshot } from "./data-model/surface";
 export { A2UIMessageProcessor, type A2UISurface, type ProcessorOptions } from "./processor";
+export type { RendererFunction } from "./processor/functions";
 export { coerceDynamicBoolean, type ValidationResult } from "./expressions/coercion";
 export { evaluateBasicFunction, evaluateCheckRule, evaluateDynamic, type ExpressionContext } from "./expressions/evaluate";
 export type { BasicNavigation, UrlPolicy } from "./functions/navigation";

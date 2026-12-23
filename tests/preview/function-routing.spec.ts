@@ -1,0 +1,35 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("function routing pairs replies and blocks renderer-only calls inside templates", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const panel = page.getByRole("region", { name: "Function routing" });
+  const button = (name: string) => panel.getByRole("button", { name });
+  const status = panel.getByRole("status");
+  const trace = panel.locator("pre");
+  await expect(button("Ask for fare")).toBeEnabled();
+  await button("Ask for fare").press("Enter");
+  await expect(status).toHaveText("Waiting for agent");
+  await expect(trace).toContainText("callAgentFunction");
+  await expect(trace).toContainText("Kyoto");
+  const first = await panel.locator("code").innerText();
+  await button("Reply $125").click();
+  await expect(status).toHaveText("Fare received · $125");
+  await expect(trace).toContainText("agentFunctionResponse");
+  await expect(panel.locator("code")).toHaveText(first);
+  await button("Ask for fare").click();
+  await expect(button("Reject request")).toBeVisible();
+  const second = await panel.locator("code").innerText();
+  expect(second).not.toBe(first);
+  await button("Reject request").click();
+  await expect(status).toHaveText("EXPRESSION_ERROR · Fare unavailable");
+  await expect(trace).toContainText(second);
+  await button("Call renderer").click();
+  await expect(status).toHaveText("Renderer replied · Kyoto");
+  await expect(trace).toContainText("rendererFunctionResponse");
+  await button("Try restricted call").click();
+  await expect(status).toHaveText("INVALID_FUNCTION_CALL");
+  await expect(panel.locator("code")).toHaveText("trip-preview");
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await new AxeBuilder({ page }).include("section[aria-labelledby=routing-title]").analyze()).violations).toEqual([]);
+});

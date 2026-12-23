@@ -79,6 +79,47 @@ validators.validateBasicCatalog = "basicCatalog";
 validators.validateBasicComponent = `${catalog.$id}#/$defs/anyComponent`;
 validators.validateBasicFunction = `${catalog.$id}#/$defs/anyFunction`;
 
+// Ajv sometimes keeps a whole schema alive for a single enum in a diagnostic.
+// Replace static reads of those JSON constants with their referenced values so
+// the bundler can discard unused schema objects. Leave dynamic reads intact.
+function inlineSchemaValues(code, body) {
+  const schemas = new Map();
+  const edits = [];
+  for (const statement of body) {
+    if (statement.type !== "VariableDeclaration" || statement.kind !== "const") continue;
+    for (const { id, init } of statement.declarations) {
+      if (/^schema\d+$/.test(id.name) && init.type === "ObjectExpression") {
+        schemas.set(id.name, JSON.parse(code.slice(init.start, init.end)));
+      }
+    }
+  }
+  function visit(node) {
+    if (node.type === "MemberExpression") {
+      const keys = [];
+      let root = node;
+      while (root.type === "MemberExpression" && (!root.computed || root.property.type === "Literal")) {
+        keys.unshift(root.computed ? root.property.value : root.property.name);
+        root = root.object;
+      }
+      if (root.type === "Identifier" && schemas.has(root.name)) {
+        const value = keys.reduce((object, key) => object[key], schemas.get(root.name));
+        if (value === undefined) throw new Error("Missing Ajv schema constant");
+        edits.push({ start: node.start, end: node.end, text: "(" + JSON.stringify(value) + ")" });
+        return;
+      }
+    }
+    for (const child of Object.values(node)) {
+      if (Array.isArray(child)) child.forEach(item => { if (item?.type) visit(item); });
+      else if (child?.type) visit(child);
+    }
+  }
+  body.forEach(visit);
+  for (const { start, end, text } of edits.sort((a, b) => b.start - a.start)) {
+    code = code.slice(0, start) + text + code.slice(end);
+  }
+  return code;
+}
+
 // Ajv still emits CommonJS references to format and equality helpers in ESM mode.
 // Bundle those helpers now so the browser needs no Ajv installation or loader.
 const source = standaloneCode(ajv, validators);
@@ -91,7 +132,7 @@ const result = await build({
     name: "a2ui-standalone",
     resolveId: id => id === entry ? id : null,
     async load(id) {
-      if (id === entry) return source;
+      if (id === entry) return inlineSchemaValues(source, this.parse(source).body);
       if (id !== formatsPath) return null;
       // The CommonJS export groups every format into one object, preventing
       // tree shaking. Keep the upstream definitions registered with Ajv.

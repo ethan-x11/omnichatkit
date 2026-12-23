@@ -72,6 +72,14 @@ test("standalone Basic Catalog retains full date, time, date-time and URI format
   check(validators.validateBasicFunction, open("https://example.org"), open("not a URI"));
 });
 
+test("standalone diagnostics retain enum data referenced inside nested schemas", () => {
+  const validate = validators.validateBasicComponent;
+  assert.equal(validate({ component: "Text", text: "Hello", variant: "bad" }), false);
+  const error = validate.errors.find(e => e.instancePath === "/variant" && e.keyword === "enum");
+  assert.deepEqual(error.params.allowedValues, catalog.components.Text.properties.variant.enum);
+  assert.equal(error.message, "must be equal to one of the allowed values");
+});
+
 test("shared definitions and Basic Catalog references validate real values", () => {
   check(validators.validateComponentId, "saveButton", "invalid id");
   check(validators.validateIndexSystemFunction, { "@call": "@index" }, { "@call": "index" });

@@ -1,12 +1,18 @@
 import type { DataModelLimits } from "../data-model/pointer";
 import { SurfaceDataModel } from "../data-model/surface";
-import { basicCatalogId } from "../functions/basic";
-import { validateAgentToRenderer, type A2UIRendererToAgentMessage, type Component } from "../validation";
+import { evaluateDynamic, resolve, type Kinds } from "../expressions/evaluate";
+import { checkResult, type ValidationResult } from "../expressions/coercion";
+import { basicCatalogId, type BasicOptions } from "../functions/basic";
+import type { BasicNavigation } from "../functions/navigation";
+import {
+  validateAgentToRenderer, validateCheckRule, validateFunctionCall,
+  type CheckRule, type Component, type Dynamic, type FunctionCall,
+} from "../validation";
+import { ExpressionError, FunctionRouter, type FunctionOptions } from "./functions";
 import { reconcile, SurfaceError } from "./graph";
 
-export interface ProcessorOptions extends DataModelLimits {
+export interface ProcessorOptions extends DataModelLimits, FunctionOptions {
   maxComponentsPerSurface?: number;
-  onMessage?: (message: A2UIRendererToAgentMessage) => void;
   onWarning?: (surfaceId: string, missingId: string) => void;
 }
 
@@ -28,16 +34,62 @@ export class A2UIMessageProcessor {
   readonly #states = new Map<string, State>();
   readonly #subscriptions = new Set<Subscription>();
   readonly #options: ProcessorOptions;
+  readonly #functions: FunctionRouter;
   readonly #limit: number;
 
   constructor(options: ProcessorOptions = {}) {
     this.#options = { ...options };
+    this.#functions = new FunctionRouter(this.#options);
     this.#limit = options.maxComponentsPerSurface ?? 2000;
     if (!Number.isSafeInteger(this.#limit) || this.#limit < 1) throw new RangeError("Invalid component limit");
   }
 
   getSurface(surfaceId: string): A2UISurface | undefined {
     return this.#states.get(surfaceId)?.surface;
+  }
+
+  #context(surfaceId: string, options?: BasicOptions) {
+    const surface = this.getSurface(surfaceId);
+    if (!surface) throw new Error("Unknown surface");
+    return this.#functions.context(surface, surfaceId, options);
+  }
+
+  #report(error: unknown) {
+    if (!(error instanceof ExpressionError)) throw error;
+    const { functionCallId, code, message } = error;
+    this.#options.onMessage?.({ version: "1.0", error: { functionCallId, code, message } });
+  }
+
+  async bind<K extends keyof Kinds>(surfaceId: string, kind: K, input: Dynamic<Kinds[K]>, options?: BasicOptions) {
+    try {
+      return await evaluateDynamic(kind, input, this.#context(surfaceId, options));
+    } catch (error) {
+      this.#report(error);
+      return null;
+    }
+  }
+
+  async check(surfaceId: string, rule: CheckRule, options?: BasicOptions): Promise<ValidationResult & { functionCallId?: string }> {
+    try {
+      if (!validateCheckRule(rule)) throw new TypeError("Invalid check rule");
+      return checkResult(await resolve(rule.condition, this.#context(surfaceId, options)), rule.message);
+    } catch (error) {
+      return {
+        valid: false, code: "EXPRESSION_ERROR", severity: "error",
+        message: error instanceof Error ? error.message : "Expression failed",
+        ...(error instanceof ExpressionError && { functionCallId: error.functionCallId }),
+      };
+    }
+  }
+
+  async runAction(surfaceId: string, call: FunctionCall, options?: BasicOptions, navigation?: BasicNavigation) {
+    if (!validateFunctionCall(call)) throw new TypeError("Invalid action call");
+    try {
+      return await resolve(call, this.#context(surfaceId, options), 0, navigation);
+    } catch (error) {
+      this.#report(error);
+      throw error;
+    }
   }
 
   /** Observe graph commits, optionally for one component. Data bindings subscribe to surface.model. */
@@ -85,6 +137,13 @@ export class A2UIMessageProcessor {
     if (!validateAgentToRenderer(input)) {
       // Only address a wire error when the malformed envelope identifies a surface.
       if (input && typeof input === "object") {
+        if ("version" in input && input.version === "1.0" && "callRendererFunction" in input) {
+          const request = input.callRendererFunction;
+          if (request && typeof request === "object" && "functionCallId" in request && typeof request.functionCallId === "string") {
+            this.#functions.invalid(request.functionCallId);
+          }
+          return false;
+        }
         for (const key of ["createSurface", "updateComponents", "updateDataModel", "deleteSurface"]) {
           const payload = (input as Record<string, unknown>)[key];
           if (payload && typeof payload === "object" && "surfaceId" in payload && typeof payload.surfaceId === "string") {
@@ -101,7 +160,13 @@ export class A2UIMessageProcessor {
       this.#remove(input.deleteSurface.surfaceId);
       return true;
     }
-    if ("callRendererFunction" in input || "agentFunctionResponse" in input) return false;
+    if ("agentFunctionResponse" in input) return this.#functions.receive(input.agentFunctionResponse);
+    if ("callRendererFunction" in input) {
+      const request = input.callRendererFunction;
+      const surface = request.surfaceId === undefined ? undefined : this.getSurface(request.surfaceId);
+      void this.#functions.render(request, surface);
+      return true;
+    }
 
     const payload = "createSurface" in input ? input.createSurface
       : "updateComponents" in input ? input.updateComponents : input.updateDataModel;
@@ -142,6 +207,7 @@ export class A2UIMessageProcessor {
   }
 
   dispose() {
+    this.#functions.dispose();
     const errors: unknown[] = [];
     for (const id of [...this.#states.keys()]) {
       try {
