@@ -11,10 +11,12 @@ const paths = ["/", "/trip", "/trip/city", "/trip/day"];
 function TripSurface({ name }: { name: string }) {
   const [model] = useState(() => new SurfaceDataModel(initial));
   const [counts, setCounts] = useState(() => paths.map(() => 0));
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const stops = paths.map((path, index) => model.subscribe(path, () => {
       setCounts(previous => previous.map((count, i) => i === index ? count + 1 : count));
     }));
+    setReady(true);
     return () => stops.forEach(stop => stop());
   }, [model]);
 
@@ -33,8 +35,8 @@ function TripSurface({ name }: { name: string }) {
         ))}</dl>
       </div>
       <div className={styles.action}>
-        <button onClick={() => model.update({ path: "/trip/city", value: nextCity })}>Change city</button>
-        <button onClick={() => model.update({ path: "/trip", value: { city: nextCity, day: day + 1 } })}>
+        <button disabled={!ready} onClick={() => model.update({ path: "/trip/city", value: nextCity })}>Change city</button>
+        <button disabled={!ready} onClick={() => model.update({ path: "/trip", value: { city: nextCity, day: day + 1 } })}>
           Replace trip
         </button>
       </div>
