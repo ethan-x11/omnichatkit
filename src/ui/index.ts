@@ -4,7 +4,13 @@ export {
   type ButtonProps, type CheckboxProps, type InputProps, type SelectProps,
   type SliderProps, type SwitchProps, type TextareaProps,
 } from "./forms";
+export {
+  Alert, Avatar, AvatarFallback, AvatarImage, Badge, Card, Separator, Skeleton,
+  type AlertProps, type AvatarProps, type AvatarFallbackProps, type AvatarImageProps,
+  type BadgeProps, type CardProps, type SeparatorProps, type SkeletonProps,
+} from "./surfaces";
 export { ThemeScope, type Theme, type ThemeScopeProps } from "./theme-scope";
+export { Toast, type ToastProps } from "./toast";
 
 /** @internal Entry name used by the package preview. */
 export const __entry = "omnichatkit/ui";

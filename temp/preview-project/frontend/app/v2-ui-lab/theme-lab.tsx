@@ -7,7 +7,16 @@ import {
 import { ThemeScope, type AccentSeed, type Theme } from "omnichatkit/ui";
 import { RailScene } from "./rail-scene";
 import { TripPreferences } from "./trip-preferences";
+import { TripUpdates } from "./trip-updates";
 import styles from "./lab.module.css";
+
+const examples = {
+  tickets: ["Theme playground", "Adjust the accent color to see how it looks across themes."],
+  forms: ["Form controls", "Try trip preferences in each theme. Changes stay in this preview."],
+  surfaces: ["Surfaces and feedback", "Preview a loading state or send a test notification in any theme."],
+} as const;
+
+export type LabExample = keyof typeof examples;
 
 const themes = [
   { id: "light", name: "Light", icon: Sun },
@@ -52,7 +61,7 @@ function CopyTheme({ theme, seed }: { theme: Theme; seed: AccentSeed }) {
   );
 }
 
-function Preview({ theme, seed, forms }: { theme: typeof themes[number]; seed: AccentSeed; forms: boolean }) {
+function Preview({ theme, seed, example }: { theme: typeof themes[number]; seed: AccentSeed; example: LabExample }) {
   const [expanded, setExpanded] = useState(false);
   const heading = useId();
   const details = useId();
@@ -63,7 +72,9 @@ function Preview({ theme, seed, forms }: { theme: typeof themes[number]; seed: A
         <h2 id={heading}><Icon size={19} />{theme.name}</h2>
         <CopyTheme theme={theme.id} seed={seed} />
       </div>
-      {forms ? <TripPreferences theme={theme.id} /> : <div className={styles.conversation}>
+      {example === "forms" && <TripPreferences theme={theme.id} />}
+      {example === "surfaces" && <TripUpdates theme={theme.id} />}
+      {example === "tickets" && <div className={styles.conversation}>
         <div className={styles.question}>Show my trip to Kyoto</div>
         <div className={styles.reply}>
           <span className={styles.avatar}><Sparkles size={16} /></span>
@@ -91,7 +102,8 @@ function Preview({ theme, seed, forms }: { theme: typeof themes[number]; seed: A
   );
 }
 
-export function ThemeLab({ forms }: { forms: boolean }) {
+export function ThemeLab({ example }: { example: LabExample }) {
+  const [title, description] = examples[example];
   const [seed, setSeed] = useState<AccentSeed>(swatches[0]);
   const [single, setSingle] = useState(false);
   const [selected, setSelected] = useState<Theme>("light");
@@ -100,8 +112,8 @@ export function ThemeLab({ forms }: { forms: boolean }) {
     <>
       <div className={styles.intro}>
         <div>
-          <h1>{forms ? "Form controls" : "Theme playground"}</h1>
-          <p>{forms ? "Try trip preferences in each theme. Changes stay in this preview." : "Adjust the accent color to see how it looks across themes."}</p>
+          <h1>{title}</h1>
+          <p>{description}</p>
         </div>
         <div className={styles.segment} role="group" aria-label="Preview layout">
           <button type="button" aria-pressed={!single} onClick={() => setSingle(false)}><Columns3 size={16} />Compare</button>
@@ -151,7 +163,7 @@ export function ThemeLab({ forms }: { forms: boolean }) {
       )}
       <div className={single ? styles.single : styles.comparison}>
         {themes.filter(theme => !single || theme.id === selected).map(theme => (
-          <Preview key={theme.id} theme={theme} seed={seed} forms={forms} />
+          <Preview key={theme.id} theme={theme} seed={seed} example={example} />
         ))}
       </div>
     </>

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { renderedContrast } from "./contrast";
 
 const route = "/v2-ui-lab/forms";
 
@@ -13,25 +14,7 @@ test("forms in all themes have distinct names and pass accessibility checks", as
     await expect(button.locator("span")).toHaveCSS("color", color);
     await expect(button.locator("svg")).toHaveCSS("color", color);
     await expect(button.locator("svg")).toHaveCSS("stroke", color);
-    const contrast = await button.evaluate(node => {
-      // Resolve both Lab and OKLCH through the browser's sRGB canvas.
-      const context = document.createElement("canvas").getContext("2d");
-      if (!context) throw new Error("Missing canvas context");
-      function luminance(css: string, ctx: CanvasRenderingContext2D) {
-        ctx.fillStyle = css;
-        ctx.fillRect(0, 0, 1, 1);
-        const [red, green, blue] = Array.from(ctx.getImageData(0, 0, 1, 1).data, byte => {
-          const value = byte / 255;
-          return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
-        });
-        if (red === undefined || green === undefined || blue === undefined) throw new Error("Missing RGB channels");
-        return .2126 * red + .7152 * green + .0722 * blue;
-      }
-      const style = getComputedStyle(node);
-      const fg = luminance(style.color, context);
-      const bg = luminance(style.backgroundColor, context);
-      return (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
-    });
+    const contrast = await renderedContrast(button);
     expect(contrast).toBeGreaterThanOrEqual(4.5);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

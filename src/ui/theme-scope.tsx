@@ -1,8 +1,10 @@
-import type { ComponentPropsWithRef, CSSProperties } from "react";
+import { createContext, type ComponentPropsWithRef, type CSSProperties } from "react";
 import { accentSeedStyle, type AccentSeed } from "./accent-seed";
 
 const themes = ["light", "dark", "high-contrast"] as const;
 export type Theme = typeof themes[number];
+
+export const CardDepth = createContext(0);
 
 export interface ThemeScopeProps extends ComponentPropsWithRef<"div"> {
   theme?: Theme;
@@ -16,11 +18,13 @@ export function ThemeScope({ theme = "light", seed, style, ...props }: ThemeScop
     throw new RangeError("Unsupported OmniChatKit theme");
   }
   return (
-    <div
-      {...props}
-      data-omnichat-root=""
-      data-theme={theme}
-      style={seed === undefined ? style : { ...style, ...accentSeedStyle(seed) }}
-    />
+    <CardDepth value={0}>
+      <div
+        {...props}
+        data-omnichat-root=""
+        data-theme={theme}
+        style={seed === undefined ? style : { ...style, ...accentSeedStyle(seed) }}
+      />
+    </CardDepth>
   );
 }

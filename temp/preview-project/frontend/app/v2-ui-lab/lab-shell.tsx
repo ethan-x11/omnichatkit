@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { ArrowLeft, MessagesSquare } from "lucide-react";
 import "omnichatkit/styles.css";
-import { ThemeLab } from "./theme-lab";
+import { ThemeLab, type LabExample } from "./theme-lab";
 import styles from "./lab.module.css";
 
-export function LabShell({ forms = false }: { forms?: boolean }) {
+export function LabShell({ example = "tickets" }: { example?: LabExample }) {
   return (
     <>
       <header>
@@ -14,14 +14,15 @@ export function LabShell({ forms = false }: { forms?: boolean }) {
           <span className={styles.divider}>/</span>
           <span className={styles.lab}>UI lab</span>
           <nav className={styles.examples} aria-label="UI examples">
-            <Link href="/v2-ui-lab" aria-current={forms ? undefined : "page"}>Tickets</Link>
-            <Link href="/v2-ui-lab/forms" aria-current={forms ? "page" : undefined}>Forms</Link>
+            <Link href="/v2-ui-lab" aria-current={example === "tickets" ? "page" : undefined}>Tickets</Link>
+            <Link href="/v2-ui-lab/forms" aria-current={example === "forms" ? "page" : undefined}>Forms</Link>
+            <Link href="/v2-ui-lab/surfaces" aria-current={example === "surfaces" ? "page" : undefined}>Surfaces</Link>
           </nav>
           <Link href="/"><ArrowLeft size={16} /> Package explorer</Link>
         </div>
       </header>
       <main className={styles.main}>
-        <ThemeLab forms={forms} />
+        <ThemeLab example={example} />
       </main>
     </>
   );
