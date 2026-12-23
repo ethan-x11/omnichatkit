@@ -78,11 +78,11 @@ export function createOmniChatStore(config: OmniChatStoreConfig) {
   function commit(action: OmniChatAction) {
     const state = store.getState();
     const next = reduceOmniChatState(state, action);
-    if (action.type === "message/append" && !rehydrate &&
-        state.hydratedSessionIds.some(id => !next.hydratedSessionIds.includes(id))) {
+    if ((action.type === "message/append" || action.type === "session/load") && !rehydrate &&
+        state.hydratedSessionIds.some(id => isEvicted(next, id))) {
       throw new Error("Configure rehydrate before evicting session history");
     }
-    if (action.type === "session/select") selection++;
+    if (action.type === "session/select" || action.type === "session/load" || action.type === "session/remove") selection++;
     if (action.type === "stream/finish" && state !== next) active = undefined;
     store.setState(next, true);
     if (action.type === "tool/transition") {

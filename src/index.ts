@@ -1,3 +1,4 @@
+export { SessionManager, type SessionManagerProps } from "./components/session-manager";
 export { ChatManager, MessageList, MessageItem, ReasoningBlock, Composer } from "./components/chat-manager";
 export { useToolAction, useToolCalls, useHITL, useInterrupts, type ToolActionDefinition } from "./hooks";
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- Preserve the v1 hook name during migration.

@@ -45,6 +45,32 @@ function synced(snapshot: SessionSnapshot, expectedId = snapshot.session.id): Se
   };
 }
 
+/** Reuse the same fork ID and message IDs when retrying a partially acknowledged write. */
+export function prepareSessionFork(adapter: SessionStorageAdapter, local: SessionSnapshot, now = Date.now, nanoid = randomId) {
+  const { id, title, pinned, tags, modelId, modelParameters } = local.session;
+  const time = now();
+  const input = { title, pinned, tags, modelId, modelParameters, createdAtMs: time, updatedAtMs: time, archived: false };
+  const key = "draft_" + nanoid();
+  const ids = new Map(local.messages.map(message => [message.id, "msg_" + nanoid()]));
+  function remap(messageId: string) {
+    const mapped = ids.get(messageId);
+    if (!mapped) throw new Error("Invalid fork message reference");
+    return mapped;
+  }
+  const copies = local.messages.map(message => ({
+    ...message, id: remap(message.id), parentId: message.parentId === null ? null : remap(message.parentId),
+  }));
+  let fork: SessionRecord | undefined;
+  return async () => {
+    const saved = fork ?? await adapter.create(input, key);
+    if (!saved.id.trim() || saved.id === id) throw new Error("Expected a new fork ID");
+    fork = saved;
+    const messages = copies.map(message => ({ ...message, sessionId: saved.id }));
+    const version = messages.length ? await adapter.appendMessages(saved.id, messages, saved.etag) : {};
+    return { ...local, session: { ...saved, ...version }, messages };
+  };
+}
+
 export function createSessionController({
   adapter, generateTitle = defaultSessionTitle, nanoid = randomId, now = Date.now,
 }: SessionControllerOptions) {
@@ -109,29 +135,9 @@ export function createSessionController({
     const local = conflicted;
     if (!local?.session) throw new Error("Missing session conflict");
     if (resolution === "reload") return switchSession(local.session.id);
-    const { id, title, pinned, tags, modelId, modelParameters } = local.session;
-    const time = now();
-    const input = { title, pinned, tags, modelId, modelParameters, createdAtMs: time, updatedAtMs: time, archived: false };
-    const key = "draft_" + nanoid();
-    const ids = new Map(local.messages.map(message => [message.id, "msg_" + nanoid()]));
-    function remap(messageId: string) {
-      const mapped = ids.get(messageId);
-      if (!mapped) throw new Error("Invalid fork message reference");
-      return mapped;
-    }
-    const copies = local.messages.map(message => ({
-      ...message, id: remap(message.id), parentId: message.parentId === null ? null : remap(message.parentId),
-    }));
-    let fork: SessionRecord | undefined;
+    const fork = prepareSessionFork(adapter, { session: local.session, messages: local.messages, surfaces: local.surfaces }, now, nanoid);
     beginSelection();
-    await sync(() => ({ ...local, status: "OPTIMISTIC_DIRTY" }), async () => {
-      const saved = fork ?? await adapter.create(input, key);
-      if (!saved.id.trim() || saved.id === id) throw new Error("Expected a new fork ID");
-      fork = saved;
-      const messages = copies.map(message => ({ ...message, sessionId: saved.id }));
-      const version = messages.length ? await adapter.appendMessages(saved.id, messages, saved.etag) : {};
-      return synced({ session: { ...saved, ...version }, messages, surfaces: local.surfaces });
-    });
+    await sync(() => ({ ...local, status: "OPTIMISTIC_DIRTY" }), async () => synced(await fork()));
   }
 
   async function switchSession(id: string) {

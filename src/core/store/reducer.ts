@@ -1,6 +1,8 @@
 import { appendMessage, editMessage, regenerateFrom, switchBranch, type BranchDraft } from "../branching/branches";
 import { lookup, requireInactiveStream } from "../state/guards";
 import { requireHydrated, touchSession } from "./session-cache";
+import { loadThread, removeSession } from "./session-snapshot";
+import type { SessionSnapshot } from "../sessions/types";
 import { reduceToolState, type ToolAction } from "../tools/store";
 import type {
   CanonicalMessage, MessagePart, ModelCapabilities, ModelParameters, OmniChatError, OmniChatState, SessionRecord,
@@ -9,6 +11,8 @@ import type {
 export type OmniChatAction =
   | ToolAction
   | { type: "session/upsert"; session: SessionRecord }
+  | { type: "session/load"; snapshot: SessionSnapshot }
+  | { type: "session/remove"; sessionId: string }
   | { type: "session/select"; sessionId: string | null }
   | { type: "message/append"; message: CanonicalMessage }
   | { type: "message/edit" | "message/regenerate"; messageId: string; draft: BranchDraft }
@@ -99,6 +103,18 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
       return reduceToolState(state, action);
     case "session/upsert":
       return upsertSession(state, action.session);
+    case "session/load": {
+      requireInactiveStream(state);
+      const { snapshot } = action;
+      const id = snapshot.session.id;
+      const next = upsertSession(removeSession(state, id), snapshot.session);
+      return activateHydrated(loadThread(next, snapshot), id);
+    }
+    case "session/remove": {
+      if (state.activeSessionId !== action.sessionId) return removeSession(state, action.sessionId);
+      requireInactiveStream(state);
+      return activate(removeSession(state, action.sessionId), null);
+    }
     case "session/select":
       if (action.sessionId === state.activeSessionId) return state;
       if (action.sessionId !== null) {
