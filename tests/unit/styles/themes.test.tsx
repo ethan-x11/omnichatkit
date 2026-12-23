@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { accentSeedStyle } from "../../../src/ui";
 
 const sheet = new CSSStyleSheet();
 sheet.replaceSync(readFileSync("src/styles/tokens.css", "utf8"));
@@ -21,6 +22,23 @@ function declarations(theme: string) {
 
 const light = declarations("light");
 const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+
+test("an accent seed sets only the local numeric CSS properties, including zero", () => {
+  expect(accentSeedStyle({ accentHue: 285, accentChroma: 0.18 })).toEqual({
+    "--oc-seed-h": "285", "--oc-seed-c": "0.18",
+  });
+  expect(accentSeedStyle({ accentHue: 0, accentChroma: 0 })).toEqual({
+    "--oc-seed-h": "0", "--oc-seed-c": "0",
+  });
+});
+
+test("rejects invalid hue and chroma before producing CSS", () => {
+  for (const invalid of [NaN, Infinity, -Infinity]) {
+    expect(() => accentSeedStyle({ accentHue: invalid, accentChroma: 0.1 })).toThrow(RangeError);
+    expect(() => accentSeedStyle({ accentHue: 30, accentChroma: invalid })).toThrow(RangeError);
+  }
+  expect(() => accentSeedStyle({ accentHue: 90, accentChroma: -0.01 })).toThrow(RangeError);
+});
 
 test.each(["neutral", "accent", "destructive", "warning", "success"])("%s has an ordered OKLCH scale", name => {
   let previous = 1;

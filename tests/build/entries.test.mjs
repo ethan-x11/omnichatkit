@@ -40,6 +40,53 @@ for (const [subpath, targets] of Object.entries(pkg.exports)) {
   });
 }
 
+test("both CSS exports ship scoped sRGB fallbacks, including alpha and out-of-gamut channels", async () => {
+  const { JSDOM } = await import("jsdom");
+  const { window } = new JSDOM();
+  try {
+    for (const filename of ["tokens.css", "styles.css"]) {
+      const sheet = new window.CSSStyleSheet();
+      sheet.replaceSync(await readFile(new URL("dist/" + filename, root), "utf8"));
+      const rules = Array.from(sheet.cssRules).flatMap(layer => {
+        assert.equal(layer.name, "omnichat");
+        return Array.from(layer.cssRules);
+      });
+      const bySelector = condition => {
+        const block = rules.find(rule => rule.conditionText?.replace(/\s+/gu, "") === condition);
+        assert.ok(block, filename + " missing " + condition);
+        return new Map(Array.from(block.cssRules, rule => [rule.selectorText, rule.style]));
+      };
+      const basic = bySelector("not(color:oklch(000))");
+      const relative = bySelector("not(color:oklch(fromredlch))");
+      const expected = [
+        ["#6daaf8", "#5e9ae7", "#528ed9"],
+        ["#004ead", "#003f9c", "#00328f"],
+        ["#005864", "#004a55", "#003f4a"],
+      ];
+      const themes = rules.filter(rule => rule.selectorText);
+      const accents = themes.filter(rule => rule.style.getPropertyValue("--oc-accent"));
+      assert.equal(accents.length, 3);
+      for (const [index, rule] of accents.entries()) {
+        const fallback = basic.get(rule.selectorText);
+        const states = relative.get(rule.selectorText);
+        for (const name of Array.from(rule.style)) {
+          const value = rule.style.getPropertyValue(name);
+          if (value.startsWith("oklch(") && !value.startsWith("oklch(from")) {
+            assert.match(fallback.getPropertyValue(name), /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/iu, name);
+          }
+        }
+        const [accent, hover, active] = expected[index];
+        assert.equal(fallback.getPropertyValue("--oc-accent"), accent);
+        assert.equal(states.getPropertyValue("--oc-accent-hover"), hover);
+        assert.equal(states.getPropertyValue("--oc-accent-active"), active);
+        assert.equal(states.getPropertyValue("--oc-accent-subtle"), accent + "1f");
+      }
+    }
+  } finally {
+    window.close();
+  }
+});
+
 test("all eight gzip budgets measure the corresponding published files", async () => {
   const limits = JSON.parse(await readFile(new URL(".size-limit.json", root), "utf8"));
   const budgets = {

@@ -34,6 +34,67 @@ test("the linked stylesheet is standalone, scoped and overridable by earlier hos
   await expect(page.locator(".override span")).toHaveCSS("color", "rgb(0, 0, 128)");
 });
 
+test("changing a seed updates all accent states and leaves nested chats independent", async ({ page }) => {
+  await page.setContent(`
+    <div data-omnichat-root id="outer">
+      <div data-omnichat-root id="nested"></div>
+    </div>
+  `);
+  await page.addStyleTag({ content: library });
+  for (const [theme, lightness] of [["light", 0.73], ["dark", 0.44], ["high-contrast", 0.42]] as const) {
+    const result = await page.evaluate(({ theme, lightness }) => {
+      const outer = document.getElementById("outer");
+      const nested = document.getElementById("nested");
+      if (!outer || !nested) throw new Error("Missing seed fixtures");
+      const ctx = document.createElement("canvas").getContext("2d");
+      if (!ctx) throw new Error("Missing canvas");
+      const pixel = (value: string) => {
+        if (!CSS.supports("color", value)) throw new Error("Invalid accent color " + value);
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = value;
+        ctx.fillRect(0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+      };
+      const colors = (node: HTMLElement) => ["", "-hover", "-active", "-subtle"].map(suffix =>
+        pixel(getComputedStyle(node).getPropertyValue("--oc-accent" + suffix)));
+      outer.dataset.theme = theme;
+      const before = colors(outer);
+      const local = colors(nested);
+      outer.style.setProperty("--oc-seed-h", "285");
+      outer.style.setProperty("--oc-seed-c", "0.18");
+      const seeded = colors(outer);
+      const child = colors(nested);
+      outer.style.removeProperty("--oc-seed-h");
+      outer.style.removeProperty("--oc-seed-c");
+      const expected = [0, 0.05, 0.09, 0].map((delta, i) =>
+        pixel("oklch(" + String(lightness - delta) + " 0.18 285" + (i === 3 ? " / 0.12)" : ")")));
+      return { local, child, before, seeded, expected, restored: colors(outer) };
+    }, { theme, lightness });
+    expect(result.seeded).toEqual(result.expected);
+    expect(result.seeded).not.toEqual(result.before);
+    expect(result.restored).toEqual(result.before);
+    expect(result.child).toEqual(result.local);
+  }
+});
+
+test("fallback branches resolve the default accent, state colors and aliases", async ({ page }) => {
+  for (const basic of [true, false]) {
+    await page.setContent('<div data-omnichat-root data-theme="dark" id="chat"></div>');
+    // Force the generated feature queries in Chromium to exercise both older browser paths.
+    await page.addStyleTag({ content: library.replace(
+      /@supports not \(color:\s*oklch\((from red l c h|0 0 0)\)\)/gu,
+      (_, syntax: string) => syntax.startsWith("from") || !basic ? "@supports (color: red)" : "@supports not (color: red)",
+    ) });
+    const values = await page.locator("#chat").evaluate(node =>
+      ["accent", "accent-hover", "accent-active", "accent-subtle", "bubble-user-bg", "ring"].map(name =>
+        getComputedStyle(node).getPropertyValue("--oc-" + name).trim()));
+    expect(values[0]).toMatch(basic ? /^oklch\(/u : /^#004ead$/u);
+    expect(values.slice(1, 4)).toEqual(["#003f9c", "#00328f", "#004ead1f"]);
+    expect(values[4]).toMatch(basic ? /^oklch\(/u : /^#[a-f\d]{6}$/u);
+    expect(values[5]).toMatch(basic ? /^oklch\(/u : /^#[a-f\d]{8}$/u);
+  }
+});
+
 type RGB = [number, number, number];
 
 function luminance(rgb: RGB) {

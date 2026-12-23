@@ -69,7 +69,12 @@
     --oc-fg-muted: var(--oc-neutral-700);
     --oc-border: var(--oc-neutral-500);
     /* The accent fill must contrast with both regular text and the button label. */
-    --oc-accent: var(--oc-accent-300);
+    --oc-seed-h: 255;
+    --oc-seed-c: 0.130;
+    --oc-accent: oklch(0.73 var(--oc-seed-c) var(--oc-seed-h));
+    --oc-accent-hover: oklch(from var(--oc-accent) calc(l - 0.05) c h);
+    --oc-accent-active: oklch(from var(--oc-accent) calc(l - 0.09) c h);
+    --oc-accent-subtle: oklch(from var(--oc-accent) l c h / 0.12);
     --oc-accent-fg: oklch(0.13 0.010 255);
     --oc-destructive: var(--oc-destructive-500);
     --oc-warning: var(--oc-warning-600);
@@ -91,7 +96,9 @@
     --oc-fg: oklch(0.95 0.005 260);
     --oc-fg-muted: var(--oc-neutral-400);
     --oc-border: var(--oc-neutral-600);
-    --oc-accent: var(--oc-accent-700);
+    --oc-seed-h: 255;
+    --oc-seed-c: 0.170;
+    --oc-accent: oklch(0.44 var(--oc-seed-c) var(--oc-seed-h));
     --oc-accent-fg: oklch(0.99 0.002 255);
     --oc-destructive: var(--oc-destructive-400);
     --oc-warning: var(--oc-warning-300);
@@ -107,7 +114,9 @@
     --oc-fg: oklch(1 0 0);
     --oc-fg-muted: oklch(0.88 0 0);
     --oc-border: oklch(0.75 0 0);
-    --oc-accent: oklch(0.42 0.075 210);
+    --oc-seed-h: 210;
+    --oc-seed-c: 0.075;
+    --oc-accent: oklch(0.42 var(--oc-seed-c) var(--oc-seed-h));
     --oc-accent-fg: var(--oc-fg);
     --oc-destructive: var(--oc-destructive-300);
     --oc-warning: oklch(0.86 0.170 85);
@@ -125,6 +134,9 @@
     --color-oc-fg-muted: var(--oc-fg-muted);
     --color-oc-border: var(--oc-border);
     --color-oc-accent: var(--oc-accent);
+    --color-oc-accent-hover: var(--oc-accent-hover);
+    --color-oc-accent-active: var(--oc-accent-active);
+    --color-oc-accent-subtle: var(--oc-accent-subtle);
     --color-oc-accent-fg: var(--oc-accent-fg);
     --color-oc-destructive: var(--oc-destructive);
     --color-oc-warning: var(--oc-warning);
