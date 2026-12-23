@@ -125,6 +125,51 @@
     opacity: .55;
   }
 
+  [data-omnichat-root] [data-slot="oc-canvas-dock"] {
+    display: grid;
+    min-width: 0;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: clip;
+    height: 100%;
+  }
+  [data-omnichat-root] [data-slot="oc-canvas-dock"][data-stacked="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    height: min(42rem, 80dvh);
+  }
+  [data-omnichat-root] :is([data-slot="oc-canvas-host"], [data-slot="oc-canvas-pane"]) {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  [data-omnichat-root] [data-slot="oc-canvas-handle"] {
+    display: grid;
+    place-items: center;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+    border-radius: .5rem;
+  }
+  [data-omnichat-root] [data-slot="oc-canvas-handle"]::after {
+    content: "";
+    background: var(--oc-border);
+    border-radius: 1rem;
+    width: 4px;
+    height: 2.5rem;
+  }
+  [data-omnichat-root] [data-slot="oc-canvas-handle"][aria-orientation="horizontal"] { cursor: row-resize; }
+  [data-omnichat-root] [data-slot="oc-canvas-handle"][aria-orientation="horizontal"]::after {
+    width: 2.5rem;
+    height: 4px;
+  }
+  [data-omnichat-root] [data-slot="oc-canvas-handle"]:is(:hover, :focus-visible, :active)::after {
+    background: var(--oc-accent);
+  }
+  [data-omnichat-root] [data-slot="oc-canvas-handle"]:focus-visible {
+    outline: 2px solid var(--oc-accent);
+    outline-offset: -2px;
+  }
+
   [data-omnichat-root] [data-slot="oc-field"] {
     min-width: 0;
     display: grid;

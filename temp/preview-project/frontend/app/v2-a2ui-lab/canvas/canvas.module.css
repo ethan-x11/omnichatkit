@@ -1,0 +1,60 @@
+.modes {
+  margin: 24px 0 18px;
+  display: inline-flex;
+  max-width: 100%;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #e6eaf5;
+}
+.modes button { color: #465371; justify-content: center; padding: 9px clamp(8px, 2vw, 22px); font-weight: 600; }
+.modes button[aria-pressed="true"] { color: white; background: #484bc6; }
+.workspace {
+  --inset: clamp(16px, 2.5vw, 28px);
+  background: transparent;
+  min-width: 0;
+}
+.workspace :is(input, label, label span, button) { all: revert-layer; box-sizing: border-box; }
+.workspace [data-slot="oc-canvas-dock"][data-stacked="true"] { height: 50rem; }
+.workspace :is([data-slot="oc-canvas-host"], [data-slot="oc-canvas-pane"], [data-slot="oc-tabs"]),
+.workspace > .conversation {
+  border: 1px solid #dce2ed;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 3px 12px #1b2e5506;
+}
+.workspace :is([data-slot="oc-canvas-pane"], [data-slot="oc-tabs"]), .conversation { padding: var(--inset); }
+.workspace > .conversation, .workspace [data-slot="oc-tabs"] { max-width: 640px; margin: auto; }
+.workspace [data-slot="oc-tab-panel"] { padding-top: 20px; }
+.workspace [data-slot="oc-canvas-inline"] { padding-top: 20px; border-top: 1px solid #dce2ed; }
+.workspace [data-slot="oc-markdown-view"] { overflow-wrap: anywhere; }
+.conversation { display: flex; flex-direction: column; gap: 16px; }
+.conversation h2, .times { display: flex; align-items: center; gap: 10px; margin: 0; }
+.conversation h2 svg { color: #484bc6; }
+.question {
+  border-radius: 16px 16px 4px;
+  align-self: end;
+  padding: 12px 16px;
+  background: #edf0ff;
+  color: #293166;
+  max-width: 85%;
+}
+.conversation p { color: #3e4b69; }
+.times { font-weight: 650; color: #126451; font-variant-numeric: tabular-nums; }
+.workspace .change, .workspace [data-slot="oc-dialog-trigger"] {
+  cursor: pointer;
+  align-self: start;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #484bc6;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid #484bc6;
+}
+.workspace .change { background: white; color: #433cc3; }
+.workspace .change:hover { background: #edf0ff; }
+@media (max-width: 400px) {
+  .modes { width: 100%; }
+  .modes button { padding-inline: 4px; flex: 1; }
+}

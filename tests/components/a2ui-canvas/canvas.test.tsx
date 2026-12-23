@@ -1,0 +1,167 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test, vi } from "vitest";
+import { A2UICanvas } from "../../../src";
+import { A2UIMessageProcessor, CatalogRegistry } from "../../../src/a2ui";
+import { basicCatalog } from "../../../src/a2ui/catalog-basic";
+import { mockTopLayer } from "../ui/top-layer";
+
+mockTopLayer();
+
+const stops = [{ surfaceId: "out", title: "Outbound" }, { surfaceId: "back", title: "Return" }];
+function setup() {
+  const onMessage = vi.fn();
+  const processor = new A2UIMessageProcessor({ registry: new CatalogRegistry([basicCatalog]), onMessage });
+  for (const { surfaceId, title } of stops) {
+    expect(processor.process({ version: "1.0", createSurface: {
+      surfaceId, dataModel: { name: title }, components: [
+        { id: "root", component: "Column", children: ["title", "field", "late"] },
+        { id: "title", component: "Text", text: { "@path": "/name" } },
+        { id: "field", component: "TextField", label: "Passenger", value: { "@path": "/name" } },
+      ],
+    } })).toBe(true);
+  }
+  return { processor, onMessage };
+}
+
+test("inline renders the live root, deferred children, edits and deletion", () => {
+  const { processor } = setup();
+  const view = <A2UICanvas processor={processor} surfaceId="out" />;
+  expect(renderToStaticMarkup(view)).toContain("Outbound");
+  const { container } = render(view);
+  expect(screen.getByText("Outbound")).toBeTruthy();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Alex" } });
+  expect(screen.getByText("Alex")).toBeTruthy();
+  act(() => { processor.process({ version: "1.0", updateComponents: {
+    surfaceId: "out", components: [{ id: "late", component: "Text", text: "Arrived" }],
+  } }); });
+  expect(screen.getByText("Arrived")).toBeTruthy();
+  act(() => { processor.process({ version: "1.0", deleteSurface: { surfaceId: "out" } }); });
+  expect(container.textContent).toBe("");
+});
+
+test("tabs preserve independent edits, support arrow keys and remove deleted surfaces", () => {
+  const { processor } = setup();
+  render(<A2UICanvas mode="tabs" processor={processor} surfaces={stops} />);
+  const tab = screen.getByRole("tab", { name: "Outbound" });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Alex" } });
+  fireEvent.keyDown(tab, { key: "ArrowRight" });
+  expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("Return");
+  fireEvent.click(tab);
+  expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("Alex");
+  act(() => { processor.process({ version: "1.0", deleteSurface: { surfaceId: "out" } }); });
+  expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Return");
+  act(() => { processor.dispose(); });
+  expect(screen.queryByRole("tablist")).toBeNull();
+});
+
+test("modal opens on demand, closes on Escape and restores focus", () => {
+  const { processor } = setup();
+  const changed = vi.fn();
+  render(<A2UICanvas mode="modal" title="Ticket" processor={processor} surfaceId="out" onOpenChange={changed} />);
+  const trigger = screen.getByRole("button", { name: "Ticket" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(trigger);
+  const dialog = screen.getByRole("dialog", { name: "Ticket" });
+  expect(within(dialog).getByRole("textbox")).toBeTruthy();
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(changed.mock.calls).toEqual([[true], [false]]);
+  expect(document.activeElement).toBe(trigger);
+});
+
+test("docked layout keeps the host mounted and clamps keyboard resizing", () => {
+  const { processor } = setup();
+  render(<A2UICanvas mode="docked" title="Ticket" processor={processor} surfaceId="out">
+    <input aria-label="Message" />
+  </A2UICanvas>);
+  const handle = screen.getByRole("separator", { name: "Resize Ticket" });
+  const host = screen.getByLabelText("Message");
+  expect(handle.getAttribute("aria-valuenow")).toBe("45");
+  for (const [key, expected] of [["ArrowLeft", "50"], ["Home", "25"], ["ArrowRight", "25"], ["End", "75"]]) {
+    fireEvent.keyDown(handle, { key });
+    expect(handle.getAttribute("aria-valuenow")).toBe(expected);
+  }
+  expect(screen.getByLabelText("Message")).toBe(host);
+  fireEvent.change(host, { target: { value: "Unsent draft" } });
+  act(() => { processor.process({ version: "1.0", deleteSurface: { surfaceId: "out" } }); });
+  expect(screen.queryByRole("separator")).toBeNull();
+  expect(screen.getByLabelText<HTMLInputElement>("Message").value).toBe("Unsent draft");
+});
+
+test("late surfaces render in a mounted canvas and duplicate tab identities are rejected", () => {
+  const { processor } = setup();
+  render(<A2UICanvas processor={processor} surfaceId="future" />);
+  act(() => { processor.process({ version: "1.0", createSurface: {
+    surfaceId: "future", components: [{ id: "root", component: "Text", text: "Ready" }],
+  } }); });
+  expect(screen.getByText("Ready")).toBeTruthy();
+  expect(() => render(<A2UICanvas processor={processor} mode="tabs" surfaces={[...stops, ...stops]} />)).toThrow(/duplicate/i);
+});
+
+test("nested templates resolve scoped labels and calls and write to the selected row", async () => {
+  const { processor } = setup();
+  const surfaceId = "group";
+  expect(processor.process({ version: "1.0", createSurface: {
+    surfaceId, dataModel: { people: [{ name: "Alex" }, { name: "Lee" }] }, components: [
+      { id: "root", component: "List", children: { componentId: "row", path: "/people" } },
+      { id: "row", component: "Column", children: ["name", "seat"] },
+      { id: "name", component: "Text", text: { "@call": "@index" } },
+      { id: "seat", component: "TextField", label: { "@path": "name" }, value: { "@path": "seat" } },
+    ],
+  } })).toBe(true);
+  render(<A2UICanvas processor={processor} surfaceId={surfaceId} />);
+  await screen.findByText("1");
+  fireEvent.change(screen.getByLabelText("Lee"), { target: { value: "34A" } });
+  expect(processor.getSurface(surfaceId)?.model.read("/people/1/seat")).toBe("34A");
+  expect(screen.getByLabelText<HTMLInputElement>("Alex").value).toBe("");
+  await screen.findByText("0");
+});
+
+test("a catalog button inside a surface opens its own modal and dispatches one event", async () => {
+  const { processor, onMessage } = setup();
+  const surfaceId = "out";
+  expect(processor.process({ version: "1.0", updateComponents: { surfaceId, components: [
+    { id: "root", component: "Modal", trigger: "show", content: "title" },
+    { id: "show", component: "Button", action: { event: { name: "view" } }, child: "label" },
+    { id: "label", component: "Text", text: "Open ticket" },
+  ] } })).toBe(true);
+  render(<A2UICanvas processor={processor} surfaceId={surfaceId} />);
+  fireEvent.click(screen.getByRole("button", { name: "Open ticket" }));
+  expect(within(screen.getByRole("dialog")).getByText("Outbound")).toBeTruthy();
+  await waitFor(() => { expect(onMessage).toHaveBeenCalledOnce(); });
+});
+
+test("dynamic tab titles and options update without changing choice values or the wire record", () => {
+  const { processor } = setup();
+  const surfaceId = "out";
+  const label = { "@path": "/name" };
+  expect(processor.process({ version: "1.0", updateComponents: { surfaceId, components: [
+    { id: "root", component: "Tabs", tabs: [{ title: label, child: "choices" }] },
+    { id: "choices", component: "ChoicePicker", options: [{ label, value: "a" }, { label: "Other", value: "b" }],
+      value: { "@path": "/choice" } },
+  ] } })).toBe(true);
+  render(<A2UICanvas processor={processor} surfaceId={surfaceId} />);
+  const model = processor.getSurface(surfaceId)?.model;
+  act(() => { model?.update({ path: "/name", value: "Jordan" }); });
+  expect(screen.getByRole("tab").textContent).toBe("Jordan");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Jordan" }));
+  expect(model?.read("/choice")).toEqual(["a"]);
+  expect(processor.getSurface(surfaceId)?.root?.tabs).toEqual([{ title: label, child: "choices" }]);
+});
+
+test("a late computed label cannot overwrite a newer reply", async () => {
+  const { processor } = setup();
+  const surfaceId = "out";
+  let finish!: (text: string) => void;
+  const stale = new Promise<string>(resolve => { finish = resolve; });
+  const bind = vi.spyOn(processor, "bind").mockReturnValueOnce(stale).mockResolvedValueOnce("Current");
+  expect(processor.process({ version: "1.0", updateComponents: { surfaceId, components: [
+    { id: "root", component: "Text", text: { "@call": "lookup" } },
+  ] } })).toBe(true);
+  render(<A2UICanvas processor={processor} surfaceId={surfaceId} />);
+  act(() => { processor.getSurface(surfaceId)?.model.update({ path: "/name", value: "New" }); });
+  await screen.findByText("Current");
+  await act(async () => { finish("Old"); await stale; });
+  expect(screen.queryByText("Old")).toBeNull();
+  expect(bind).toHaveBeenCalledTimes(2);
+});
