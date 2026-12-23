@@ -100,13 +100,15 @@
 .sample + .action button:disabled { cursor: default; }
 .sample + .action button:not(:first-child, [type="submit"]):disabled { opacity: .6; }
 .toolHeader strong { overflow-wrap: anywhere; }
-.transcript {
+.transcript, .message {
   margin: 14px 0 0;
   padding: 12px;
   border-radius: 9px;
   background: white;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.transcript {
   max-height: 240px;
   overflow-y: auto;
 }

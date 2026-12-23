@@ -12,7 +12,8 @@ test.describe("without JavaScript", () => {
       "omnichatkit/adapters/ag-ui", "omnichatkit/adapters/a2a", "omnichatkit/adapters/mcp", "omnichatkit/adapters/classic",
     ]);
     await expect(page.getByRole("button", { name: "Test interaction" })).toBeDisabled();
-    await expect(page.getByRole("status")).toHaveText("Waiting for JavaScript");
+    const client = page.getByRole("region", { name: "Client component" });
+    await expect(client.getByRole("status")).toHaveText("Waiting for JavaScript");
   });
 });
 
@@ -33,12 +34,12 @@ test("the client imports hydrate and the package stylesheet loads", async ({ pag
   ))).toBe(true);
   const button = page.getByRole("button", { name: "Test interaction" });
   await expect(button).toBeEnabled();
-  await expect(page.getByRole("status")).toHaveText("Ready to test");
+  await expect(client.getByRole("status")).toHaveText("Ready to test");
   await button.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toHaveText("1 interaction confirmed");
+  await expect(client.getByRole("status")).toHaveText("1 interaction confirmed");
   await button.click();
-  await expect(page.getByRole("status")).toHaveText("2 interactions confirmed");
+  await expect(client.getByRole("status")).toHaveText("2 interactions confirmed");
   const first = page.getByRole("group", { name: "Store A" });
   const second = page.getByRole("group", { name: "Store B" });
   await first.getByRole("button", { name: "Add session" }).click();

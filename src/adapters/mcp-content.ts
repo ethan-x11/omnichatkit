@@ -1,4 +1,4 @@
-import { validateAgentToRenderer } from "../a2ui/schemas/generated/validators";
+import { validateAgentToRenderer } from "../a2ui/validation";
 import type { A2UIAgentToRendererMessage as Message } from "../core/transport";
 import { parseJSON } from "./sse";
 
@@ -38,10 +38,10 @@ export function metadata(source: Dict) {
 }
 
 function messages(value: unknown): Message[] {
-  if (!Array.isArray(value) || !value.every(item => validateAgentToRenderer(item))) {
+  if (!Array.isArray(value) || !value.every(validateAgentToRenderer)) {
     throw new Error("Invalid MCP A2UI message list");
   }
-  return value as Message[];
+  return value;
 }
 
 function resource(data: Dict) {

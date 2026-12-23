@@ -148,6 +148,11 @@ test("rejects malformed or truncated streams and oversized raw frames before dis
     frame({ type: "TOOL_CALL_START", toolCallId: "x" }), frame({ type: "STATE_DELTA", delta: {} }),
     frame({ type: "TOOL_CALL_ARGS", toolCallId: "x", delta: null }),
     frame({ type: "CUSTOM", name: "a2ui", value: { version: "v1.0" } }),
+    frame({ type: "CUSTOM", name: "a2ui", value: {
+      version: "1.0", updateComponents: {
+        surfaceId: "trip", components: [{ id: "root", component: "Text", text: { "@unknown": true } }],
+      },
+    } }),
     frame(start) + frame(text), "",
   ]) {
     fetch.mockResolvedValueOnce(stream(data, 10));

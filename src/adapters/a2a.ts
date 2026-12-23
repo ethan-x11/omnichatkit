@@ -1,6 +1,6 @@
 import {
   validateAgentToRenderer, validateRendererCapabilities, validateRendererDataModel, validateRendererToAgent,
-} from "../a2ui/schemas/generated/validators";
+} from "../a2ui/validation";
 import type { JsonValue } from "../core/state/types";
 import type { NormalizedStreamEvent } from "../core/stream/frames";
 import type { A2UIAgentToRendererMessage, A2UIOutboundMetadata, TransportAdapter } from "../core/transport";
@@ -38,7 +38,7 @@ function required(value: unknown): string {
 function capabilities(options: A2AAdapterOptions) {
   const supplied = options.rendererCapabilities ?? { "1.0": { supportedCatalogIds: [basicCatalog] } };
   if (!validateRendererCapabilities(supplied)) throw new Error("Invalid A2UI renderer capabilities");
-  const version = { ...supplied["1.0"] as Record<string, JsonValue> };
+  const version = { ...supplied["1.0"] };
   if (!options.includeInlineCatalogs) delete version.inlineCatalogs;
   return { "1.0": version };
 }
@@ -64,10 +64,10 @@ function parts(source: unknown, fallback: string): Content[] {
   for (const part of source.parts as unknown[]) {
     if (!record(part)) throw new Error("Invalid A2A part");
     if (record(part.metadata) && part.metadata.mimeType === mimeType) {
-      if (!Array.isArray(part.data) || !part.data.every(item => validateAgentToRenderer(item))) {
+      if (!Array.isArray(part.data) || !part.data.every(validateAgentToRenderer)) {
         throw new Error("Invalid A2UI DataPart");
       }
-      for (const payload of part.data as A2UIAgentToRendererMessage[]) events.push({ type: "a2ui", payload });
+      for (const payload of part.data) events.push({ type: "a2ui", payload });
     } else if (typeof part.text === "string") {
       events.push({ type: "text-delta", partId, delta: part.text });
     }

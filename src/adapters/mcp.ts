@@ -1,6 +1,6 @@
 import {
   validateAgentCapabilities, validateRendererCapabilities, validateRendererDataModel, validateRendererToAgent,
-} from "../a2ui/schemas/generated/validators";
+} from "../a2ui/validation";
 import type { JsonValue } from "../core/state/types";
 import type {
   A2UIAgentToRendererMessage, A2UIOutboundMetadata, TransportAdapter, TransportSendRequest, TransportSignal,
@@ -36,7 +36,7 @@ interface Session {
 
 function modelFor(session: Session, value: unknown) {
   if (value === undefined) return;
-  if (!validateRendererDataModel(value) || !record(value) || !record(value.surfaces)) {
+  if (!validateRendererDataModel(value)) {
     throw new Error("Invalid MCP renderer data model");
   }
   const entries = Object.entries(value.surfaces).filter(([id]) => session.surfaces.get(id));
@@ -45,7 +45,7 @@ function modelFor(session: Session, value: unknown) {
 
 function renderer(input: A2UIOutboundMetadata, inline: boolean) {
   if (!validateRendererCapabilities(input)) throw new Error("Invalid MCP renderer capabilities");
-  const config = { ...input["1.0"] as Record<string, JsonValue> };
+  const config = { ...input["1.0"] };
   if (!inline) delete config.inlineCatalogs;
   return { "1.0": config };
 }
@@ -138,12 +138,10 @@ export function createMCPAdapter(options: MCPAdapterOptions): MCPAdapter {
       const settings = record(extensions) ? extensions[extension] : undefined;
       const agent = record(settings) ? settings.agentCapabilities : undefined;
       if (agent !== undefined && !validateAgentCapabilities(agent)) throw new Error("Invalid MCP agent capabilities");
-      const summary = agent as A2UIOutboundMetadata | undefined;
-      const version = summary?.["1.0"];
       if (current === negotiation) {
-        capabilities = renderer(input, inline || (record(version) && version.acceptsInlineCatalogs === true));
+        capabilities = renderer(input, inline || agent?.["1.0"].acceptsInlineCatalogs === true);
       }
-      return summary ?? null;
+      return agent ?? null;
     },
     async *send(request) {
       const threadId = required(request.threadId);
@@ -173,7 +171,7 @@ export function createMCPAdapter(options: MCPAdapterOptions): MCPAdapter {
         : "error" in envelope ? ["a2ui_error", envelope.error] as const
         : "callAgentFunction" in envelope ? ["a2ui_call_function", envelope.callAgentFunction] as const
         : ["a2ui_function_response", envelope.rendererFunctionResponse] as const;
-      if (!session || (args.surfaceId !== undefined && !session.surfaces.has(required(args.surfaceId)))) {
+      if (!session || ("surfaceId" in args && !session.surfaces.has(required(args.surfaceId)))) {
         throw new Error("Unknown MCP surface owner");
       }
       if (name === "a2ui_function_response" && !session.calls.has(required(args.functionCallId))) {

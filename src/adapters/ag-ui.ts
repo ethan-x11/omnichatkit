@@ -1,4 +1,4 @@
-import { validateAgentToRenderer, validateRendererToAgent } from "../a2ui/schemas/generated/validators";
+import { validateAgentToRenderer, validateRendererToAgent } from "../a2ui/validation";
 import type { JsonValue } from "../core/state/types";
 import type { NormalizedStreamEvent } from "../core/stream/frames";
 import type { A2UIAgentToRendererMessage, TransportAdapter } from "../core/transport";
@@ -22,8 +22,8 @@ function required(value: unknown): string {
 
 function agentMessages(value: unknown): A2UIAgentToRendererMessage[] {
   const messages: unknown[] = Array.isArray(value) ? value : [value];
-  if (!messages.every(message => validateAgentToRenderer(message))) throw new Error("Invalid agent A2UI message");
-  return messages as A2UIAgentToRendererMessage[];
+  if (!messages.every(validateAgentToRenderer)) throw new Error("Invalid agent A2UI message");
+  return messages;
 }
 
 function normalize(value: unknown, name: string): NormalizedStreamEvent[] {

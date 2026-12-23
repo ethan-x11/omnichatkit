@@ -1,4 +1,4 @@
-import { validateAgentToRenderer } from "../a2ui/schemas/generated/validators";
+import { validateAgentToRenderer } from "../a2ui/validation";
 import type { JsonValue } from "../core/state/types";
 import type { NormalizedStreamEvent } from "../core/stream/frames";
 import { fields, identifier, string } from "./classic-schema";
@@ -41,7 +41,7 @@ export function uiFrame(value: unknown): NormalizedStreamEvent[] {
     case "data-a2ui": {
       const messages = Array.isArray(frame.data) ? frame.data : [frame.data];
       return messages.map(payload => {
-        if (payload === undefined || !validateAgentToRenderer(payload)) throw new Error("Invalid Classic A2UI message");
+        if (!validateAgentToRenderer(payload)) throw new Error("Invalid Classic A2UI message");
         return { type: "a2ui", payload };
       });
     }

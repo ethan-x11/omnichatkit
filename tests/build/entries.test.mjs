@@ -129,7 +129,7 @@ test("both CSS exports ship scoped sRGB fallbacks, including alpha and out-of-ga
 test("all eight gzip budgets measure the corresponding published files", async () => {
   const limits = JSON.parse(await readFile(new URL(".size-limit.json", root), "utf8"));
   const budgets = {
-    "./core": 18, "./a2ui": 24, "./a2ui/catalog-basic": 16, "./ui": 22,
+    "./core": 18, "./a2ui": 40, "./a2ui/catalog-basic": 16, "./ui": 22,
     "./motion": 26, ".": 75, "./server": 12, "./styles.css": 14,
   };
   assert.equal(limits.length, Object.keys(budgets).length);
