@@ -326,6 +326,29 @@ test("HTTP conflict recovery reloads the server or saves the rejected edit in a 
   }
 });
 
+test("MCP resolves standard and legacy layouts and sends a seat action", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const demo = page.getByRole("region", { name: "MCP transport" });
+  const button = (name: string) => demo.getByRole("button", { name, exact: true });
+  for (const legacy of [false, true]) {
+    await button(legacy ? "Legacy link" : "Standard link").click();
+    const read = page.waitForRequest(req => req.url().endsWith("/v2-smoke/mcp") &&
+      req.headers()["mcp-method"] === "resources/read");
+    await button("Load layout").click();
+    expect((await read).postDataJSON()).toMatchObject({ params: { uri: legacy ? "a2ui://legacy-seats" : "a2ui://seats" } });
+    await expect(demo).toContainText("Window and aisle available");
+    const call = page.waitForRequest(req => req.url().endsWith("/v2-smoke/mcp") &&
+      req.headers()["mcp-name"] === "a2ui_action");
+    await button("Choose window").click();
+    expect((await call).postDataJSON()).toMatchObject({ params: {
+      name: "a2ui_action", arguments: { surfaceId: "seats", name: "window" },
+    } });
+    await expect(demo).toContainText("Window seat 12A");
+    await button("Reset seats").click();
+    await expect(demo).toContainText("Ready");
+  }
+});
+
 test("AG-UI streams live events, stops cleanly and sends a separate A2UI action", async ({ page }) => {
   await page.goto("/v2-smoke");
   const demo = page.getByRole("region", { name: "AG-UI transport" });

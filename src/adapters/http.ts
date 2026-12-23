@@ -48,10 +48,17 @@ async function release(reader: Reader, signal: TransportSignal) {
   }
 }
 
-/** Per-request controller and deadlines. The consumer controls backpressure between reads. */
 export async function* post(
   protocol: "AG-UI" | "A2A", options: HttpOptions, payload: unknown, signal: TransportSignal | undefined, stream: boolean,
 ): AsyncGenerator<Uint8Array> {
+  for await (const { chunks } of openPost(protocol, options, payload, signal, stream)) yield* chunks;
+}
+
+/** Keep the reader alive until the consumer finishes decoding the negotiated response. */
+export async function* openPost(
+  protocol: "AG-UI" | "A2A" | "MCP", options: HttpOptions, payload: unknown,
+  signal: TransportSignal | undefined, stream: boolean | "auto",
+) {
   const controller = new host.AbortController();
   const abort = () => { controller.abort(); };
   const { timeoutMs = 30000 } = options;
@@ -80,26 +87,33 @@ export async function* post(
   let reader: Reader | undefined;
   try {
     const { url } = options;
+    const accept = stream === "auto" ? "application/json, text/event-stream" : stream ? "text/event-stream" : "application/json";
     const init = {
       method: "POST", redirect: "error", body: JSON.stringify(payload), signal: controller.signal,
-      headers: { ...options.headers, "Content-Type": "application/json", Accept: stream ? "text/event-stream" : "application/json" },
+      headers: { ...options.headers, "Content-Type": "application/json", Accept: accept },
     } as const;
     const response = await wait(() => options.fetch ? options.fetch(url, init) : host.fetch(url, init));
     if (response.status < 200 || response.status >= 300) {
       throw new Error(protocol + " request failed (HTTP " + String(response.status) + ")");
     }
     if (!stream && response.status === 204) return;
-    if (stream && response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "text/event-stream") {
+    const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    const sse = type === "text/event-stream";
+    if (stream === "auto" && !sse && type !== "application/json") throw new Error("Invalid MCP content type");
+    if (stream === true && !sse) {
       throw new Error("Expected text/event-stream from " + protocol);
     }
     if (!response.body) throw new Error("Missing " + protocol + " response body");
     const source = response.body.getReader();
     reader = source;
-    for (;;) {
-      const chunk = await wait(() => source.read());
-      if (chunk.done) break;
-      yield chunk.value;
+    async function* chunks() {
+      for (;;) {
+        const chunk = await wait(() => source.read());
+        if (chunk.done) break;
+        yield chunk.value;
+      }
     }
+    yield { sse, chunks: chunks() };
   } finally {
     signal?.removeEventListener("abort", abort);
     try {
