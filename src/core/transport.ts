@@ -29,6 +29,8 @@ export interface TransportSendRequest {
   tools?: readonly Fields[];
   context?: readonly Fields[];
   forwardedProps?: Fields;
+  /** Per-turn renderer metadata, including any opted-in surface data. */
+  metadata?: A2UIOutboundMetadata;
   signal?: TransportSignal;
 }
 

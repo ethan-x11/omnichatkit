@@ -15,6 +15,7 @@ import { ReconnectProbe } from "./reconnect-probe";
 import { SessionProbe } from "./session-probe";
 import { ConflictProbe } from "./conflict-probe";
 import { AGUIProbe } from "./ag-ui-probe";
+import { A2AProbe } from "./a2a-probe";
 import styles from "./smoke.module.css";
 
 export const metadata = { title: "Import smoke test · OmniChatKit" };
@@ -56,6 +57,7 @@ export default function SmokePage() {
           <SessionProbe />
           <ConflictProbe />
           <AGUIProbe />
+          <A2AProbe />
         </div>
       </main>
     </>

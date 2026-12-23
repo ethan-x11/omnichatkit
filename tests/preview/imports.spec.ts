@@ -209,6 +209,28 @@ test("stream recovery preserves text and the completed tool across retries, stop
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test("A2A sends the renderer model only for an opted-in surface", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const demo = page.getByRole("region", { name: "A2A transport" });
+  const button = (name: string) => demo.getByRole("button", { name, exact: true });
+  for (const sync of [false, true]) {
+    await button(sync ? "Sync on" : "Sync off").click();
+    const turn = page.waitForRequest(req => req.url().endsWith("/v2-smoke/a2a"));
+    await button("Load pass").click();
+    expect((await turn).headers()["x-a2a-extensions"]).toBe("https://a2ui.org/a2a-extension/a2ui/v1.0");
+    await expect(demo).toContainText("Kyoto day pass");
+    const action = page.waitForRequest(req => req.url().endsWith("/v2-smoke/a2a"));
+    await button("Check fare").click();
+    const payload: unknown = (await action).postDataJSON();
+    expect(payload).toMatchObject({ method: "SendMessage", params: { message: { parts: [{
+      metadata: { mimeType: "application/a2ui+json" }, data: [{ version: "1.0", action: { name: "fare" } }],
+    }] } } });
+    expect(JSON.stringify(payload).includes("a2uiRendererDataModel")).toBe(sync);
+    await expect(demo).toContainText(sync ? "2 passengers · ¥2,200" : "Passenger count stayed local");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
 test("session drafts save on first prompt and export the same transcript in both formats", async ({ page }) => {
   await page.goto("/v2-smoke");
   const demo = page.getByRole("region", { name: "Session lifecycle" });
