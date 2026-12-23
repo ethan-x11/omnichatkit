@@ -1,0 +1,34 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("renderer failures stay local, report one metric each and recover in place", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => { errors.push(error.message); });
+  await page.goto("/v2-preview");
+  const lab = page.getByRole("region", { name: "Renderer recovery" });
+  const day = page.getByRole("region", { name: "Day service" });
+  await day.getByRole("button", { name: "Test blocked request" }).click();
+  await expect(day).toContainText("Request blocked");
+  await lab.getByRole("button", { name: "Fail message" }).click();
+  await expect(lab.getByRole("alert")).toContainText("Could not display this message");
+  await lab.getByRole("button", { name: "Fail tool" }).click();
+  await expect(lab.getByText("Standard view · 4 seats available")).toBeVisible();
+  await lab.getByRole("button", { name: "Fail surface" }).click();
+  await expect(lab.getByRole("alert")).toHaveCount(2);
+  await lab.getByRole("button", { name: "Inspect error" }).press("Enter");
+  await expect(lab.getByText("TypeError")).toBeVisible();
+  await expect(lab).not.toContainText("Simulated failure");
+  await expect(lab.getByRole("status")).toHaveText("3 errors recorded");
+  await expect(day).toContainText("Request blocked");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await lab.getByRole("button", { name: "Retry message" }).press("Enter");
+  await lab.getByRole("button", { name: "Reload surface" }).press("Space");
+  await expect(lab.getByText("Your reservation is confirmed.")).toBeVisible();
+  await expect(lab.getByText("Car 2 · Seat 12A")).toBeVisible();
+  await expect(lab.getByRole("alert")).toHaveCount(0);
+  await lab.getByRole("button", { name: "Restore tool" }).click();
+  await expect(lab.getByText("Custom view · 4 seats available")).toBeVisible();
+  await expect(lab.getByRole("status")).toHaveText("3 errors recorded");
+  expect(errors).toEqual([]);
+});

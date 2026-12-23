@@ -1,4 +1,5 @@
-import { Component, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { category, TrackedBoundary } from "../provider/render-telemetry";
 import { Button } from "../../ui/forms";
 import { Skeleton } from "../../ui/skeleton";
 
@@ -21,15 +22,6 @@ export interface SurfaceErrorBoundaryProps {
   resetKey?: unknown;
   /** Restore host-owned resources before retrying this surface. */
   onReload?: () => void | Promise<void>;
-}
-
-// Catalog exceptions can contain user data, URLs or credentials. Never echo their messages or stacks.
-function category(error: unknown) {
-  if (error instanceof TypeError) return "TypeError";
-  if (error instanceof RangeError) return "RangeError";
-  if (error instanceof ReferenceError) return "ReferenceError";
-  if (error instanceof SyntaxError) return "SyntaxError";
-  return "Render error";
 }
 
 type Reload = "idle" | "pending" | "failed";
@@ -56,7 +48,8 @@ function Failure({ title, error, reload, retry }: { title: string; error: string
 
 type State = { resetKey: unknown; error: string | null; reload: Reload };
 
-export class SurfaceErrorBoundary extends Component<SurfaceErrorBoundaryProps, State> {
+export class SurfaceErrorBoundary extends TrackedBoundary<SurfaceErrorBoundaryProps, State> {
+  protected readonly boundary = "surface";
   state: State = { resetKey: this.props.resetKey, error: null, reload: "idle" };
 
   static getDerivedStateFromProps(props: SurfaceErrorBoundaryProps, state: State) {
@@ -74,6 +67,11 @@ export class SurfaceErrorBoundary extends Component<SurfaceErrorBoundaryProps, S
         ? { error, reload: error ? "failed" : "idle" }
         : null);
     };
+    const failed = (error: unknown) => {
+      if (!Object.is(this.props.resetKey, resetKey)) return;
+      this.report(error, "reload");
+      finish(category(error));
+    };
     try {
       const pending = onReload?.();
       if (!pending) {
@@ -81,9 +79,9 @@ export class SurfaceErrorBoundary extends Component<SurfaceErrorBoundaryProps, S
         return;
       }
       this.setState({ reload: "pending" });
-      void pending.then(() => { finish(null); }, (error: unknown) => { finish(category(error)); });
+      void pending.then(() => { finish(null); }, failed);
     } catch (error) {
-      finish(category(error));
+      failed(error);
     }
   };
 

@@ -13,3 +13,10 @@
 .panel dl { margin: auto 0 0; border-top: 1px solid var(--oc-border); padding-top: 16px; display: flex; justify-content: space-between; }
 .panel dt { font-size: clamp(12px, 2.5vw, 14px); color: var(--oc-fg-muted); }
 .panel dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.recovery { margin-bottom: 32px; }
+.recovery output { font-size: 14px; font-weight: 500; color: var(--oc-fg-muted); }
+.recovery h2 { justify-content: space-between; flex-wrap: wrap; }
+.examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 16px; }
+.examples article { display: grid; align-content: start; gap: 12px; padding: 16px; border-radius: 12px; background: var(--oc-surface); }
+.examples h3 { margin: 0; color: #433cc3; font-size: 14px; }
+.sample { display: grid; gap: 16px; justify-items: start; font-size: 15px; }

@@ -11,6 +11,7 @@ import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
 import { basicCatalogId } from "omnichatkit/a2ui";
 import type { ModelDefinition } from "omnichatkit/core";
 import { Button } from "omnichatkit/ui";
+import { RecoveryLab } from "./recovery-lab";
 import "omnichatkit/styles.css";
 import styles from "./provider.module.css";
 
@@ -128,6 +129,7 @@ export default function ProviderPreview() {
         <h1>Two independent chats</h1>
         <p>Load a journey or block a request. Only the selected chat should change.</p>
         <div className={styles.pair}><Service /><Service night /></div>
+        <RecoveryLab transport={transport} />
       </main>
     </>
   );

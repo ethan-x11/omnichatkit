@@ -9,6 +9,7 @@ import { OmniChatContext, type OmniChatRuntime } from "../../hooks/use-omni-chat
 import { OmniMotionProvider, type OmniMotionProviderProps } from "../../motion/provider";
 import { ThemeScope, type ThemeScopeProps } from "../../ui/theme-scope";
 import { withMiddleware, type OmniChatMiddleware } from "./middleware";
+import { RenderTelemetry } from "./render-telemetry";
 
 export type { OmniChatMiddleware } from "./middleware";
 
@@ -93,7 +94,9 @@ export function OmniChatProvider({ config, store, children }: OmniChatProviderPr
   return (
     <ThemeScope theme={config.theme ?? "light"} {...(config.seed && { seed: config.seed })}>
       <OmniMotionProvider instanceId={instanceId} preset={config.motionPreset ?? "fluid"}>
-        <CatalogRegistryProvider store={store} config={config}>{children}</CatalogRegistryProvider>
+        <RenderTelemetry value={config.telemetry}>
+          <CatalogRegistryProvider store={store} config={config}>{children}</CatalogRegistryProvider>
+        </RenderTelemetry>
       </OmniMotionProvider>
     </ThemeScope>
   );

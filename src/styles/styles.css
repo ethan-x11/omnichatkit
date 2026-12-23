@@ -131,7 +131,14 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  [data-omnichat-root] [data-slot="oc-surface-error"] {
+  [data-omnichat-root] [data-slot="oc-message-error"] {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .75rem;
+    overflow-wrap: anywhere;
+  }
+  [data-omnichat-root] :is([data-slot="oc-message-error"], [data-slot="oc-surface-error"]) {
     padding: 1rem;
     border-inline-start: .25rem solid var(--oc-destructive);
     border-radius: .5rem;
