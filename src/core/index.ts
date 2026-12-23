@@ -11,6 +11,7 @@ export {
   type SessionTitleUpdate,
 } from "./sessions/controller";
 export { exportSession } from "./sessions/export";
+export { createDisabledSessionAdapter, createMemorySessionAdapter } from "./sessions/local-adapters";
 export type {
   SessionCreateInput, SessionPage, SessionPatchInput, SessionSnapshot, SessionState, SessionStatus, SessionStorageAdapter,
 } from "./sessions/types";

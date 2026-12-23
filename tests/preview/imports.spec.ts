@@ -212,7 +212,7 @@ test("stream recovery preserves text and the completed tool across retries, stop
 test("session drafts save on first prompt and export the same transcript in both formats", async ({ page }) => {
   await page.goto("/v2-smoke");
   const demo = page.getByRole("region", { name: "Session lifecycle" });
-  const button = (name: string) => demo.getByRole("button", { name });
+  const button = (name: string) => demo.getByRole("button", { name, exact: true });
   const prompt = demo.getByRole("textbox", { name: "Session prompt" });
   const preview = demo.locator("pre");
   await expect(demo).toContainText("UNINITIALIZED");
@@ -228,13 +228,55 @@ test("session drafts save on first prompt and export the same transcript in both
   await button("Send prompt").click();
   await expect(demo).toContainText("Sessions created · 1 Messages · 2");
   await button("Show JSON").click();
-  await expect(preview).toContainText('"sessionId": "sample_1"');
+  await expect(preview).toContainText('"sessionId": "memory_1"');
   await button("Archive").click();
   await expect(demo).toContainText("ARCHIVED");
+  await expect(button("Pin")).toBeDisabled();
   await expect(prompt).toHaveCount(0);
   await button("Restore").click();
   await button("Show Markdown").click();
   await expect(preview).toContainText("By train");
   await expect(prompt).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("local adapters page and restore memory sessions and isolate disabled threads", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const demo = page.getByRole("region", { name: "Session lifecycle" });
+  const button = (name: string) => demo.getByRole("button", { name, exact: true });
+  const history = demo.getByRole("group", { name: "Session history" });
+  const search = history.getByRole("searchbox");
+  const preview = demo.locator("pre");
+  async function start(title: string) {
+    await button("New draft").click();
+    await demo.getByRole("textbox", { name: "Session prompt" }).fill(title);
+    await button("Send prompt").click();
+    await expect(preview).toContainText(title);
+  }
+  await start("Kyoto trains");
+  await button("Pin").click();
+  await start("Osaka hotels");
+  await start("Tokyo food");
+  await expect(history.getByRole("button", { name: "Kyoto trains" })).toBeVisible();
+  await expect(button("Osaka hotels")).toHaveCount(0);
+  await button("Next page").click();
+  await button("Osaka hotels").click();
+  await expect(preview).toContainText("Osaka hotels");
+  await search.fill("KYOTO");
+  await button("Kyoto trains").click();
+  await expect(preview).toContainText("Kyoto trains");
+  await button("Archive").click();
+  await expect(history).toContainText("No matching sessions");
+  await button("Archived").click();
+  await expect(button("Kyoto trains")).toBeVisible();
+  await button("Disabled").click();
+  await expect(history).toHaveCount(0);
+  await start("Temporary note");
+  await start("Separate note");
+  await expect(preview).not.toContainText("Temporary note");
+  await expect(demo).toContainText("Messages · 1");
+  await button("Memory").click();
+  await expect(history).toBeVisible();
+  await expect(demo).not.toContainText("Separate note");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

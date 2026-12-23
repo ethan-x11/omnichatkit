@@ -88,6 +88,17 @@
 .sample + .action button:not(:first-child, [type="submit"]) { background: white; color: #433cc3; border: 1px solid #c5c8ed; }
 .sample + .action button:not(:first-child, [type="submit"]):hover { background: #f4f5ff; }
 .prompt { flex: 1 1 210px; min-width: 0; margin: 0; color: #18233b; min-height: 44px; }
+.modes, .history > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.modes { margin: 18px 0 12px; background: #eef0f7; padding: 4px; border-radius: 11px; width: fit-content; }
+.modes button, .history button { min-height: 44px; color: #433cc3; }
+.modes button[aria-pressed="true"], .history button[aria-pressed="true"] { background: #484bc6; color: white; }
+.history { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.history button { border: 1px solid #dce2ed; overflow-wrap: anywhere; text-align: left; }
+.history button[aria-current="true"] { border-color: #797bed; background: #f4f5ff; }
+.history button svg { flex-shrink: 0; }
+.history p { font-size: 14px; }
+.sample + .action button:disabled { cursor: default; }
+.sample + .action button:not(:first-child, [type="submit"]):disabled { opacity: .6; }
 .toolHeader strong { overflow-wrap: anywhere; }
 .transcript {
   margin: 14px 0 0;
