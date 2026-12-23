@@ -1,8 +1,6 @@
 import { domAnimation, LayoutGroup, LazyMotion, MotionConfig } from "motion/react";
 import { createContext, useCallback, useContext, useId, useMemo, useSyncExternalStore, type ReactNode } from "react";
-
-const presets = ["fluid", "snappy", "minimal", "none"] as const;
-export type MotionPreset = typeof presets[number];
+import { createMotionTokens, type MotionPreset, type MotionTokens } from "./tokens";
 
 export interface OmniMotionProviderProps {
   /** Stable layout namespace. Changing the ID remounts this instance's layout group. */
@@ -15,6 +13,7 @@ export interface OmniMotionProviderProps {
 export interface OmniMotionState {
   readonly instanceId: string;
   readonly preset: MotionPreset;
+  readonly tokens: MotionTokens;
   /** Current system preference, independent of the selected preset. */
   readonly reducedMotion: boolean;
 }
@@ -38,10 +37,11 @@ export function OmniMotionProvider({ children, instanceId, preset = "fluid" }: O
   const generatedId = useId();
   const id = instanceId ?? generatedId;
   const prefersReduced = useMotionPreference();
-  const state = useMemo(() => ({ instanceId: id, preset, reducedMotion: prefersReduced }), [id, preset, prefersReduced]);
+  const state = useMemo(() => ({
+    instanceId: id, preset, reducedMotion: prefersReduced, tokens: createMotionTokens(preset, prefersReduced),
+  }), [id, preset, prefersReduced]);
 
   if (typeof id !== "string" || !id.trim()) throw new TypeError("OmniMotionProvider requires a nonempty instanceId");
-  if (!presets.includes(preset)) throw new RangeError("Unsupported OmniMotionProvider preset");
 
   return (
     <LazyMotion features={domAnimation} strict>

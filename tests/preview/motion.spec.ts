@@ -53,3 +53,36 @@ test("a live reduced-motion change moves the next marker without travel", async 
   await expect(page.getByText("Standard motion")).toHaveCount(3);
   await expect(light.getByRole("status")).toContainText("Nagoya");
 });
+
+test("presets are scoped and control the interruptible stop details panel", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(route);
+  const trip = page.getByRole("region", { name: "Light", exact: true });
+  const toggle = trip.getByRole("button", { name: "Stop details" });
+  const panel = trip.locator('[data-slot="oc-motion-accordion"]');
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toHaveCSS("grid-template-rows", "0px");
+  await expect(panel).toHaveCSS("transition-property", "grid-template-rows, opacity");
+  await toggle.press("Enter");
+  await toggle.press("Space");
+  await toggle.press("Enter");
+  await expect(panel).toHaveCSS("opacity", "1");
+  await expect(panel).toContainText("platform 6");
+  await expect(toggle).toBeFocused();
+  await trip.getByRole("button", { name: "Snappy" }).click();
+  await expect(page.getByRole("button", { name: "Fluid", pressed: true })).toHaveCount(2);
+  await expect(panel).toHaveCSS("transition-duration", "0.22s, 0.22s");
+  await trip.getByRole("button", { name: "Minimal" }).click();
+  await expect(panel).toHaveCSS("transition-property", "opacity");
+  await expect(panel).toHaveCSS("transition-duration", "0.12s");
+  await trip.getByRole("button", { name: "None" }).click();
+  await expect(panel).toHaveCSS("transition-property", "none");
+  await toggle.click();
+  await expect(panel).toHaveAttribute("inert", "");
+  await expect(panel).toHaveCSS("grid-template-rows", "0px");
+  await trip.getByRole("button", { name: "Next stop" }).click();
+  await expect.poll(() => markerOffset(trip)).toBeLessThan(2);
+  await toggle.click();
+  await expect(panel).toContainText("31 minutes");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(item => item.id)).toEqual([]);
+});
