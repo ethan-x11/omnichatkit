@@ -18,10 +18,10 @@ export interface OmniMotionState {
   readonly reducedMotion: boolean;
 }
 
-const OmniMotionContext = createContext<OmniMotionState | null>(null);
+export const OmniMotionContext = createContext<OmniMotionState | null>(null);
 const serverPreference = () => false;
 
-function useMotionPreference() {
+export function useMotionPreference() {
   const media = useMemo(() => typeof window === "undefined" || typeof window.matchMedia !== "function"
     ? undefined
     : window.matchMedia("(prefers-reduced-motion: reduce)"), []);

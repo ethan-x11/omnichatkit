@@ -1,0 +1,18 @@
+.title { font-size: 18px; }
+.service, .stop { display: flex; align-items: center; gap: 10px; }
+.service { color: #3739a8; font-weight: 650; margin-top: 18px; }
+.station { display: grid; gap: 4px; font-size: 14px; overflow-wrap: anywhere; }
+.station strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.ticket { width: 100%; justify-content: center; color: white; background: #484bc6; min-height: 44px; }
+.ticket:hover { background: #3739a8; }
+.terms { display: grid; gap: 16px; }
+.terms a { color: #433cc3; }
+.preference { display: grid; color: #303d5c; margin-top: 16px; }
+.preference input { background: white; border: 1px solid #a3aec3; border-radius: 6px; padding: 10px; }
+.preference input:focus-visible { outline: 2px solid #484bc6; }
+.stop { min-width: 155px; justify-content: space-between; border-radius: 10px; padding: 14px; background: #f2f4fc; font-size: 14px; }
+.stop span { color: #4c5581; font-variant-numeric: tabular-nums; }
+.hint { margin: 0; font-size: 14px; }
+@media (max-width: 420px) {
+  .station strong { font-size: 17px; }
+}
