@@ -1,12 +1,15 @@
-import { ArrowUp, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, Paperclip, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { useOmniChat } from "../../hooks/use-omni-chat";
 import { Button, Textarea } from "../../ui/forms";
 import { ModelSelector } from "../model-selector";
+import { AttachmentCard } from "./attachment";
 import { accepts, inputModalities, startTurn, type Attachment } from "./turn";
 
 export interface ComposerProps {
+  /** Narrow model support with MIME types, wildcards or extensions, e.g. ["image/*", ".pdf"]. An empty list disables uploads. */
+  acceptedFileTypes?: readonly string[] | string;
   /** Show a picker beside Send. True loads an OpenAI-compatible GET /api/models on open. */
   modelSelector?: boolean | { modelsEndpoint: string };
 }
@@ -26,12 +29,33 @@ function readFile(file: File, signal: AbortSignal) {
   });
 }
 
-function Draft({ modelSelector }: ComposerProps) {
+// The picker only knows extensions. Check the browser-reported MIME type again on selection.
+const mediaExtensions = {
+  image: /^\.(png|jpe?g|gif|bmp|webp|avif|heic|heif|svg|ico|tiff?)$/,
+  audio: /^\.(mp3|wav|m4a|ogg|flac|aac|opus|weba)$/,
+  video: /^\.(mp4|webm|mov|avi|mkv|m4v|ogv|mpeg)$/,
+};
+
+function Draft({ modelSelector, acceptedFileTypes }: ComposerProps) {
   const runtime = useOmniChat();
   const models = useChatStore(state => state.models);
   const streaming = useChatStore(state => !!state.stream.activeMessageId);
   const error = useChatStore(state => state.stream.lastError);
   const modalities = inputModalities(models, runtime.transport.protocol);
+  const rules = acceptedFileTypes === undefined ? undefined :
+    String(acceptedFileTypes).toLowerCase().split(",").map(rule => rule.trim()).filter(rule => {
+      if (!rule.startsWith(".")) return rule.includes("/") && accepts(modalities, rule);
+      return rule.length > 1 && modalities.some(kind =>
+        kind === "file" || (kind !== "text" && mediaExtensions[kind].test(rule)));
+    });
+  const accept = rules?.join(",") ?? (modalities.includes("file") ? undefined :
+    modalities.filter(m => m !== "text").map(m => m + "/*").join(","));
+  const canAttach = modalities.some(m => m !== "text") && accept !== "";
+  function allowed(name: string, type: string) {
+    return accepts(modalities, type) && (!rules || rules.some(rule => rule.startsWith(".")
+      ? name.toLowerCase().endsWith(rule)
+      : rule === type || (rule.endsWith("/*") && type.startsWith(rule.slice(0, -1)))));
+  }
   const textEnabled = modalities.includes("text");
   const picker = useRef<HTMLInputElement>(null);
   const reading = useRef<AbortController | null>(null);
@@ -40,12 +64,13 @@ function Draft({ modelSelector }: ComposerProps) {
   const [files, setFiles] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
-  const incompatible = files.some(file => !accepts(modalities, file.mimeType)) || (!textEnabled && !!text.trim());
+  const incompatible = files.some(file => !allowed(file.name, file.mimeType)) || (!textEnabled && !!text.trim());
   const disabled = incompatible || streaming || loading || models.negotiating || (!text.trim() && !files.length);
 
   async function attach(selection: File[]) {
-    if (selection.some(file => !accepts(modalities, file.type))) {
-      setNotice("This model does not support the selected file type.");
+    if (selection.some(file => !allowed(file.name, file.type))) {
+      setNotice(rules && accept ? "Supported files: " + accept.split(",").join(", ") :
+        "This model does not support the selected file type.");
       return;
     }
     const controller = new AbortController();
@@ -77,8 +102,10 @@ function Draft({ modelSelector }: ComposerProps) {
     {(incompatible || notice || error) && <div role="alert">
       {incompatible ? "Remove unsupported attachments or text to send." : notice || error?.message}
     </div>}
-    {files.map(file => <Button key={file.id} variant="outline" aria-label={"Remove " + file.name}
-      onClick={() => { setFiles(files.filter(item => item !== file)); }}>{file.name}<X size={14} aria-hidden /></Button>)}
+    {files.length > 0 && <div data-slot="oc-attachments">
+      {files.map(file => <AttachmentCard key={file.id} file={file}
+        remove={() => { setFiles(current => current.filter(item => item !== file)); }} />)}
+    </div>}
     <Textarea rows={2} aria-label="Message" placeholder={textEnabled ? "Write a message…" : "Attach a file"}
       readOnly={!textEnabled && !text} value={text} onChange={event => { setText(event.target.value); }}
       onKeyDown={event => {
@@ -89,12 +116,12 @@ function Draft({ modelSelector }: ComposerProps) {
       }} />
     <div data-slot="oc-composer-actions">
       <input hidden multiple type="file" aria-label="Choose attachments" ref={picker}
-        accept={modalities.includes("file") ? undefined : modalities.filter(m => m !== "text").map(m => m + "/*").join(",")}
+        disabled={loading || !canAttach} accept={accept}
         onChange={event => {
           void attach(Array.from(event.target.files ?? []));
           event.target.value = "";
         }} />
-      <Button variant="borderless" disabled={loading || !modalities.some(m => m !== "text")}
+      <Button variant="borderless" disabled={loading || !canAttach} title={canAttach && accept ? accept : undefined}
         onClick={() => { picker.current?.click(); }} aria-label="Attach files">
         <Paperclip size={16} aria-hidden /><span>{loading ? "Reading…" : "Attach"}</span>
       </Button>

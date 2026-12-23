@@ -61,10 +61,10 @@ export function MessageList() {
 
 export type ChatManagerProps = ComposerProps;
 
-export function ChatManager({ modelSelector = false }: ChatManagerProps = {}) {
+export function ChatManager(props: ChatManagerProps = {}) {
   return <div data-slot="oc-chat-manager">
     <MessageList />
     <HITLInterruptBar />
-    <Composer modelSelector={modelSelector} />
+    <Composer {...props} />
   </div>;
 }

@@ -9,6 +9,7 @@ import { Button, Textarea } from "../../ui/forms";
 import { MarkdownView } from "../../ui/markdown-view";
 import { A2UICanvas } from "../a2ui-canvas";
 import { ToolCallGroup } from "../tools/group";
+import { AttachmentCard } from "./attachment";
 import { startTurn, textOf } from "./turn";
 
 type Reasoning = Extract<MessagePart, { type: "reasoning" }>;
@@ -60,7 +61,7 @@ export function MessageItem({ messageId }: { messageId: string }) {
             <Suspense key={part.id} fallback={<div data-slot="oc-message-text">{part.text}</div>}>
               <MarkdownView streaming={part.isStreaming}>{part.text}</MarkdownView>
             </Suspense> : <div key={part.id} data-slot="oc-message-text">{part.text}</div>;
-          case "attachment": return <div key={part.id}>{part.name}</div>;
+          case "attachment": return <AttachmentCard key={part.id} file={part} />;
           case "tool-call": return part === group && <ToolCallGroup key={part.id} calls={calls} />;
           case "a2ui-surface": return part.placement === "inline" &&
             <A2UICanvas key={part.id} processor={runtime.processor} surfaceId={part.surfaceId} />;

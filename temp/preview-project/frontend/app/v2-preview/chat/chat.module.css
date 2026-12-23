@@ -1,6 +1,7 @@
 .main { max-width: 820px; margin-bottom: 28px; }
 .main [data-omnichat-root] { background: transparent; }
 .main [data-slot="oc-chat-manager"] :is(button, textarea, p) { all: revert-layer; box-sizing: border-box; }
+.main [data-slot="oc-attachment"] :is(h2, img) { all: revert-layer; }
 .link { margin-left: auto; font-size: 14px; color: #433cc3; font-weight: 600; }
 .title { margin-block: 24px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
 .title h1 { margin: 0 0 4px; font-size: clamp(24px, 4vw, 32px); }

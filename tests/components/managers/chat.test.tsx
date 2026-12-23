@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { ChatManager, OmniChatProvider } from "../../../src";
+import { ChatManager, OmniChatProvider, type ChatManagerProps } from "../../../src";
 import { createOmniChatStore, getActiveThread, type ModelDefinition, type TransportAdapter, type TransportSendRequest } from "../../../src/core";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -27,8 +27,11 @@ function setup(send?: TransportAdapter["send"], count = 0) {
       parts: [{ id: "t", type: "text", text: "Message " + String(i), isStreaming: false }],
     } });
   }
-  const view = render(<OmniChatProvider store={store} config={{ transport }}><ChatManager /></OmniChatProvider>);
-  return { store, requests, view, thread: () => getActiveThread(store.getState()) };
+  const chat = (props: ChatManagerProps = {}) =>
+    <OmniChatProvider store={store} config={{ transport }}><ChatManager {...props} /></OmniChatProvider>;
+  const view = render(chat());
+  const restrict = (acceptedFileTypes: readonly string[] | string) => { view.rerender(chat({ acceptedFileTypes })); };
+  return { store, requests, view, restrict, thread: () => getActiveThread(store.getState()) };
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -94,6 +97,31 @@ test("the active model gates uploads and rejects mismatched files even if the pi
   expect(JSON.stringify(requests[0]?.messages.at(-1))).toContain("YWJj");
   act(() => { store.dispatch({ type: "session/select", sessionId: null }); });
   expect((button("Attach files") as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("the picker intersects file rules with the model and rechecks queued attachments", async () => {
+  const { restrict, requests } = setup(undefined, 1);
+  const input = screen.getByLabelText<HTMLInputElement>("Choose attachments");
+  restrict(["image/png", "application/pdf", " .WebP "]);
+  expect(input.accept).toBe("image/png,.webp");
+  const choose = (name: string, type: string) =>
+    fireEvent.change(input, { target: { files: [new File(["abc"], name, { type })] } });
+  choose("denied.jpg", "image/jpeg");
+  expect(screen.getByRole("alert").textContent).toContain("image/png");
+  choose("bad.webp", "audio/wav");
+  expect(screen.getByRole("alert")).toBeDefined();
+  choose("Map.WEBP", "image/webp");
+  await screen.findByRole("button", { name: "Remove Map.WEBP" });
+  restrict(".pdf,application/pdf");
+  expect(input.disabled).toBe(true);
+  submit("Test");
+  expect(requests).toHaveLength(0);
+  restrict("image/*");
+  expect(input.accept).toBe("image/*");
+  fireEvent.click(button("Remove Map.WEBP"));
+  expect(screen.getByDisplayValue("Test")).toBeDefined();
+  restrict([]);
+  expect(input.disabled).toBe(true);
 });
 
 test("a text-only model never receives files from earlier turns", async () => {

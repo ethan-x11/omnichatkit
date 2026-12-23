@@ -93,7 +93,7 @@ function Demo({ long, toggle }: { long: boolean; toggle: () => void }) {
     </div>
     <div className={styles.panel}>
       <div className={styles.heading}><TrainFront size={19} aria-hidden />Morning departures</div>
-      <ChatManager modelSelector />
+      <ChatManager modelSelector acceptedFileTypes={["image/*", ".pdf", ".docx", ".xlsx", "text/plain"]} />
     </div>
   </OmniChatProvider>;
 }

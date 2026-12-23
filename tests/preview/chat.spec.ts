@@ -63,6 +63,44 @@ test("changing modalities rechecks files before send and Enter submits a multili
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+test("attachment previews keep the draft, expand images and remove only the chosen file", async ({ page }) => {
+  await page.goto(route);
+  const input = page.locator("input[type=file]");
+  const draft = page.getByLabel("Message", { exact: true });
+  await draft.fill("Check this route");
+  await expect(input).toHaveAttribute("accept", "image/*,.pdf,.docx,.xlsx,text/plain");
+  await input.setInputFiles({ name: "script.js", mimeType: "text/javascript", buffer: Buffer.from("sample") });
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("Supported files");
+  const name = "coastal-rail-route-".repeat(6) + "diagram.png";
+  const png = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1] ?? "");
+  await input.setInputFiles([
+    { name, mimeType: "image/png", buffer: Buffer.from(png, "base64") },
+    { name: "timetable.PDF", mimeType: "application/pdf", buffer: Buffer.alloc(1536) },
+  ]);
+  const preview = page.getByRole("button", { name: "Preview " + name });
+  await expect(preview).toBeVisible();
+  await expect(page.getByText("1.5 KB", { exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expect(alert).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await preview.press("Enter");
+  const dialog = page.getByRole("dialog", { name });
+  await expect(dialog.getByRole("img", { name })).toBeVisible();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeFocused();
+  await page.getByRole("button", { name: "Remove timetable.PDF" }).click();
+  await expect(draft).toHaveValue("Check this route");
+  await page.getByRole("button", { name: "Send" }).click();
+  const messages = page.getByRole("region", { name: "Messages" });
+  await expect(messages.getByRole("button", { name: "Preview " + name })).toBeVisible();
+  await expect(messages).not.toContainText("timetable.PDF");
+  await expect(messages).toContainText("Attachment received");
+  await expect(page.getByRole("button", { name: "Remove " + name })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
 test("model search, parameters and negotiated limits work by keyboard", async ({ page }) => {
   await page.goto(route);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
