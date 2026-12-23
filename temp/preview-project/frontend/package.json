@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "lucide-react": "^1.41.0",
+    "motion": "^12.0.0",
     "next": "16.5.3",
     "omnichatkit": "file:.yalc/omnichatkit",
     "react": "^19.2.0",

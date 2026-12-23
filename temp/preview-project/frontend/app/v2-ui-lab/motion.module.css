@@ -1,0 +1,35 @@
+.trip { padding: clamp(12px, 1.5vw, 20px); }
+.scene { overflow: hidden; border-radius: 12px; }
+.summary, .track, .route ol, .footer { display: flex; align-items: center; justify-content: space-between; }
+.summary { margin: 16px 0 20px; }
+.summary strong { font-size: 20px; letter-spacing: -.5px; }
+.summary span { font-variant-numeric: tabular-nums; font-size: 16px; }
+.route { padding: 0 24px; overflow: clip; }
+.track { position: relative; height: 34px; }
+.track::before { content: ""; position: absolute; inset-inline: 0; height: 2px; background: var(--oc-border); }
+.track > span {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  margin-inline: -5px;
+  border: 2px solid var(--oc-border);
+  border-radius: 50%;
+  background: var(--oc-bg);
+}
+.marker { position: absolute; width: 100%; pointer-events: none; }
+.marker svg {
+  display: block;
+  box-sizing: content-box;
+  margin-left: -16.5px;
+  padding: 8px;
+  border-radius: 50%;
+  color: var(--oc-accent-fg);
+  background: var(--oc-accent);
+}
+.route ol { list-style: none; margin: 6px -30px 18px; padding: 0; }
+.route li { width: 60px; text-align: center; font-size: 13px; color: var(--oc-fg-muted); }
+.route li[aria-current] { color: var(--oc-fg); font-weight: 650; }
+.footer { border-top: 1px solid var(--edge); padding-top: 14px; gap: 6px; }
+.footer span { color: var(--oc-fg-muted); font-size: 13px; }
+.footer button { all: revert-layer; }
+.footer button[data-slot] { gap: 6px; padding-inline: 12px; white-space: nowrap; }

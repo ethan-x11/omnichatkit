@@ -3,3 +3,7 @@ packages:
 
 # Keep the optional A2UI SDK external. React peers are installed as dev dependencies.
 autoInstallPeers: false
+
+# csstype 3.2.4 adds a CSS pathLength that conflicts with Motion 12.43's numeric SVG pathLength.
+overrides:
+  "@types/react>csstype": "3.2.3"

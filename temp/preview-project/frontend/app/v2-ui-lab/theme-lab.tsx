@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Check, Columns3, Contrast, Copy, Moon, RotateCcw, Sparkles, Square, Sun, Ticket, TrainFront,
 } from "lucide-react";
@@ -14,6 +15,8 @@ import { MarkdownPlayer, type MarkdownFrame } from "./markdown-player";
 import markdown from "./markdown.module.css";
 import styles from "./lab.module.css";
 
+const MotionTrip = dynamic(() => import("./motion-trip"));
+
 const examples = {
   tickets: ["Theme playground", "Adjust the accent color to see how it looks across themes."],
   forms: ["Form controls", "Try trip preferences in each theme. Changes stay in this preview."],
@@ -21,6 +24,7 @@ const examples = {
   overlays: ["Overlays", "Open a travel tool or hover over Tooltip. Press Escape to dismiss."],
   navigation: ["Navigation and commands", "Find a stop or use the trip menu to explore the route."],
   markdown: ["Streaming Markdown", "Edit the source or replay the sample to watch it render across themes."],
+  motion: ["Motion playground", "Advance each train independently. The marker follows your device’s motion preference."],
 } as const;
 
 export type LabExample = keyof typeof examples;
@@ -85,6 +89,7 @@ function Preview({ theme, seed, example, frame }: {
       {example === "surfaces" && <TripUpdates theme={theme.id} />}
       {example === "overlays" && <TripOverlays theme={theme.id} />}
       {example === "navigation" && <TripNavigation theme={theme.id} />}
+      {example === "motion" && <MotionTrip theme={theme.id} />}
       {frame && <div className={markdown.message}>
         <div className={markdown.scene}><RailScene theme={theme.id} /></div>
         <MarkdownView streaming={frame.streaming} aria-busy={frame.streaming}>{frame.text}</MarkdownView>
