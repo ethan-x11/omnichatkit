@@ -22,7 +22,7 @@ export interface SessionStorageAdapter {
   get(sessionId: string): Promise<SessionSnapshot | null>;
   create(session: SessionCreateInput, idempotencyKey: string): Promise<SessionRecord>;
   update(sessionId: string, patch: SessionPatchInput, etag?: string): Promise<SessionRecord>;
-  delete(sessionId: string): Promise<void>;
+  delete(sessionId: string, etag?: string): Promise<void>;
   appendMessages(sessionId: string, messages: CanonicalMessage[], etag?: string): Promise<{ etag?: string }>;
 }
 

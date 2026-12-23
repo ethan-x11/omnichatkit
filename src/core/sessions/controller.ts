@@ -54,6 +54,7 @@ export function createSessionController({
   let revision = 0;
   let retryTask: (() => Promise<void>) | undefined;
   let pendingTitle: SessionTitleUpdate | undefined;
+  let conflicted: SessionState | undefined;
 
   function requireSession(...allowed: SessionStatus[]): SessionRecord {
     const { session, status } = store.getState();
@@ -66,6 +67,7 @@ export function createSessionController({
     ++revision;
     retryTask = undefined;
     pendingTitle = undefined;
+    conflicted = undefined;
   }
 
   function commit(next: SessionState) {
@@ -88,9 +90,10 @@ export function createSessionController({
     } catch (cause) {
       if (revision !== operation) return;
       const conflict = typeof cause === "object" && cause !== null && "status" in cause && cause.status === 412;
-      if (!conflict) retryTask = () => sync(pending, run);
+      if (conflict) conflicted = store.getState();
+      else retryTask = () => sync(pending, run);
       store.setState({ ...stable, status: conflict ? "CONFLICT_PAUSED" : "SYNC_ERROR" }, true);
-      throw new Error(conflict ? "Session conflict. Reload to continue." : "Session sync failed", { cause });
+      throw new Error(conflict ? "Session conflict. Reload or fork to continue." : "Session sync failed", { cause });
     }
     if (revision !== operation) return;
     commit(next);
@@ -99,6 +102,36 @@ export function createSessionController({
   async function retry() {
     if (!retryTask) throw new Error("No retryable operation");
     await retryTask();
+  }
+
+  /** Reload discards the rejected edit. Fork copies it and the local transcript into a new session. */
+  async function resolveConflict(resolution: "reload" | "fork") {
+    const local = conflicted;
+    if (!local?.session) throw new Error("Missing session conflict");
+    if (resolution === "reload") return switchSession(local.session.id);
+    const { id, title, pinned, tags, modelId, modelParameters } = local.session;
+    const time = now();
+    const input = { title, pinned, tags, modelId, modelParameters, createdAtMs: time, updatedAtMs: time, archived: false };
+    const key = "draft_" + nanoid();
+    const ids = new Map(local.messages.map(message => [message.id, "msg_" + nanoid()]));
+    function remap(messageId: string) {
+      const mapped = ids.get(messageId);
+      if (!mapped) throw new Error("Invalid fork message reference");
+      return mapped;
+    }
+    const copies = local.messages.map(message => ({
+      ...message, id: remap(message.id), parentId: message.parentId === null ? null : remap(message.parentId),
+    }));
+    let fork: SessionRecord | undefined;
+    beginSelection();
+    await sync(() => ({ ...local, status: "OPTIMISTIC_DIRTY" }), async () => {
+      const saved = fork ?? await adapter.create(input, key);
+      if (!saved.id.trim() || saved.id === id) throw new Error("Expected a new fork ID");
+      fork = saved;
+      const messages = copies.map(message => ({ ...message, sessionId: saved.id }));
+      const version = messages.length ? await adapter.appendMessages(saved.id, messages, saved.etag) : {};
+      return synced({ session: { ...saved, ...version }, messages, surfaces: local.surfaces });
+    });
   }
 
   async function switchSession(id: string) {
@@ -181,7 +214,8 @@ export function createSessionController({
       return;
     }
     await sync(() => ({ ...stable, status: "OPTIMISTIC_DIRTY" }), async () => {
-      await adapter.delete(session.id);
+      if (adapter.mode === "api") await adapter.delete(session.id, session.etag);
+      else await adapter.delete(session.id);
       return deleted;
     });
   }
@@ -197,7 +231,7 @@ export function createSessionController({
 
   return {
     getState: store.getState, getInitialState: store.getInitialState, subscribe: store.subscribe,
-    createSession, switchSession, submitPrompt, updateSession, deleteSession, applyTitleUpdate, retry,
+    createSession, switchSession, submitPrompt, updateSession, deleteSession, applyTitleUpdate, retry, resolveConflict,
   };
 }
 

@@ -113,6 +113,18 @@ test("a 412 rolls back optimistic changes and pauses writes until a reload", asy
   expect(c.getState().status).toBe("ACTIVE_SYNCED");
 });
 
+test("fork rejects an incomplete custom transcript before writing any rows", async () => {
+  const c = fixture();
+  c.adapter.get.mockResolvedValueOnce({ session: session("s"), messages: [
+    { id: "m", sessionId: "s", parentId: "missing", role: "user", parts: [], createdAtMs: 1 },
+  ] });
+  await c.switchSession("s");
+  c.adapter.update.mockRejectedValueOnce({ status: 412 });
+  await expect(c.updateSession({ pinned: true })).rejects.toThrow();
+  await expect(c.resolveConflict("fork")).rejects.toThrow(/reference/);
+  expect(c.adapter.create).not.toHaveBeenCalled();
+});
+
 test("archive, unarchive and delete enforce allowed states and remove deleted content", async () => {
   const c = fixture();
   await expect(c.submitPrompt("No")).rejects.toThrow();

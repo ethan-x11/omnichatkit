@@ -280,3 +280,26 @@ test("local adapters page and restore memory sessions and isolate disabled threa
   await expect(demo).not.toContainText("Separate note");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("HTTP conflict recovery reloads the server or saves the rejected edit in a separate session", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const demo = page.getByRole("region", { name: "Session conflict" });
+  const button = (name: string) => demo.getByRole("button", { name, exact: true });
+  for (const action of ["Reload", "Fork"]) {
+    const rejected = page.waitForResponse(response =>
+      response.url().endsWith("/v2-smoke/sessions/trip") && response.request().method() === "PATCH");
+    await button("Simulate conflict").click();
+    const response = await rejected;
+    expect(response.status()).toBe(412);
+    expect(response.request().headers()["if-match"]).toBe('"2"');
+    await expect(demo).toContainText("CONFLICT_PAUSED");
+    await expect(demo.getByRole("alert")).toContainText("Kyoto by night");
+    await button(action).click();
+    await expect(demo).toContainText("ACTIVE_SYNCED");
+    await expect(demo.getByRole("alert")).toHaveCount(0);
+    await expect(demo).toContainText(action === "Fork" ? "Kyoto by night" : "Kyoto in spring");
+    await expect(demo).toContainText(action === "Fork" ? "Session · copy" : "Session · trip");
+    await expect(demo).toContainText("Messages · 1");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});

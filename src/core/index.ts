@@ -12,6 +12,7 @@ export {
 } from "./sessions/controller";
 export { exportSession } from "./sessions/export";
 export { createDisabledSessionAdapter, createMemorySessionAdapter } from "./sessions/local-adapters";
+export { createApiSessionAdapter, type ApiSessionAdapterOptions } from "./sessions/api";
 export type {
   SessionCreateInput, SessionPage, SessionPatchInput, SessionSnapshot, SessionState, SessionStatus, SessionStorageAdapter,
 } from "./sessions/types";

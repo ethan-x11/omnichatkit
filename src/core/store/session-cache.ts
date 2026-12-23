@@ -31,7 +31,7 @@ export function touchSession(state: OmniChatState, sessionId: string): OmniChatS
   return { ...state, messagesById, hydratedSessionIds: ids.filter(id => id !== victim) };
 }
 
-function validPart(part: MessagePart): boolean {
+export function validPart(part: MessagePart): boolean {
   switch (part.type) {
     case "text":
       return typeof part.text === "string" && typeof part.isStreaming === "boolean";
