@@ -8,6 +8,7 @@ const styles = readFileSync("src/styles/styles.css", "utf8");
 const colors = [
   "bg", "surface", "surface-raised", "fg", "fg-muted", "border",
   "accent", "accent-fg", "destructive", "warning", "success", "ring",
+  "bubble-user-bg", "bubble-assistant-bg", "tool-surface", "reasoning-surface", "a2ui-card-bg", "a2ui-card-nested-bg",
 ];
 
 test.each([["tokens.css", tokens], ["styles.css", styles]])("%s keeps every selector inside the library layer and root", (filename, css) => {

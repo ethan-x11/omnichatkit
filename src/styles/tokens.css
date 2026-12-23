@@ -1,17 +1,119 @@
 @layer omnichat {
   [data-omnichat-root] {
-    --oc-bg: oklch(0.99 0.002 260);
-    --oc-surface: oklch(0.97 0.004 260);
+    /* Primitive scales run from the lightest shade to the darkest. */
+    --oc-neutral-50: oklch(0.99 0.002 260);
+    --oc-neutral-100: oklch(0.97 0.004 260);
+    --oc-neutral-200: oklch(0.88 0.008 260);
+    --oc-neutral-300: oklch(0.79 0.010 260);
+    --oc-neutral-400: oklch(0.71 0.012 260);
+    --oc-neutral-500: oklch(0.615 0.014 260);
+    --oc-neutral-600: oklch(0.53 0.012 260);
+    --oc-neutral-700: oklch(0.46 0.014 260);
+    --oc-neutral-800: oklch(0.32 0.012 260);
+    --oc-neutral-900: oklch(0.18 0.010 260);
+    --oc-neutral-950: oklch(0.08 0.004 260);
+
+    --oc-accent-50: oklch(0.965 0.016 255);
+    --oc-accent-100: oklch(0.91 0.040 255);
+    --oc-accent-200: oklch(0.82 0.085 255);
+    --oc-accent-300: oklch(0.73 0.130 255);
+    --oc-accent-400: oklch(0.68 0.175 255);
+    --oc-accent-500: oklch(0.59 0.190 255);
+    --oc-accent-600: oklch(0.52 0.190 255);
+    --oc-accent-700: oklch(0.44 0.170 255);
+    --oc-accent-800: oklch(0.33 0.120 255);
+    --oc-accent-900: oklch(0.205 0.045 255);
+    --oc-accent-950: oklch(0.12 0.025 255);
+
+    --oc-destructive-50: oklch(0.98 0.010 25);
+    --oc-destructive-100: oklch(0.93 0.035 25);
+    --oc-destructive-200: oklch(0.86 0.085 25);
+    --oc-destructive-300: oklch(0.76 0.200 25);
+    --oc-destructive-400: oklch(0.65 0.200 25);
+    --oc-destructive-500: oklch(0.55 0.210 25);
+    --oc-destructive-600: oklch(0.48 0.180 25);
+    --oc-destructive-700: oklch(0.39 0.150 25);
+    --oc-destructive-800: oklch(0.3 0.110 25);
+    --oc-destructive-900: oklch(0.21 0.070 25);
+    --oc-destructive-950: oklch(0.12 0.030 25);
+
+    --oc-warning-50: oklch(0.98 0.015 75);
+    --oc-warning-100: oklch(0.93 0.050 75);
+    --oc-warning-200: oklch(0.86 0.120 75);
+    --oc-warning-300: oklch(0.76 0.155 75);
+    --oc-warning-400: oklch(0.66 0.165 75);
+    --oc-warning-500: oklch(0.58 0.130 75);
+    --oc-warning-600: oklch(0.53 0.120 75);
+    --oc-warning-700: oklch(0.42 0.090 75);
+    --oc-warning-800: oklch(0.32 0.070 75);
+    --oc-warning-900: oklch(0.22 0.045 75);
+    --oc-warning-950: oklch(0.12 0.020 75);
+
+    --oc-success-50: oklch(0.98 0.014 150);
+    --oc-success-100: oklch(0.93 0.045 150);
+    --oc-success-200: oklch(0.84 0.095 150);
+    --oc-success-300: oklch(0.76 0.135 150);
+    --oc-success-400: oklch(0.68 0.150 150);
+    --oc-success-500: oklch(0.59 0.160 150);
+    --oc-success-600: oklch(0.51 0.134 150);
+    --oc-success-700: oklch(0.43 0.105 150);
+    --oc-success-800: oklch(0.33 0.080 150);
+    --oc-success-900: oklch(0.23 0.050 150);
+    --oc-success-950: oklch(0.13 0.025 150);
+
+    /* Light also resets inherited colors when nested inside another theme. */
+    --oc-bg: var(--oc-neutral-50);
+    --oc-surface: var(--oc-neutral-100);
     --oc-surface-raised: oklch(1 0 0);
-    --oc-fg: oklch(0.18 0.010 260);
-    --oc-fg-muted: oklch(0.46 0.014 260);
-    --oc-border: oklch(0.88 0.008 260);
-    --oc-accent: oklch(0.54 0.190 255);
+    --oc-fg: var(--oc-neutral-900);
+    --oc-fg-muted: var(--oc-neutral-700);
+    --oc-border: var(--oc-neutral-500);
+    /* The accent fill must contrast with both regular text and the button label. */
+    --oc-accent: var(--oc-accent-300);
+    --oc-accent-fg: oklch(0.13 0.010 255);
+    --oc-destructive: var(--oc-destructive-500);
+    --oc-warning: var(--oc-warning-600);
+    --oc-success: var(--oc-success-600);
+    --oc-ring: oklch(0.48 0.160 255 / 0.8);
+
+    --oc-bubble-user-bg: var(--oc-accent-50);
+    --oc-bubble-assistant-bg: var(--oc-surface);
+    --oc-tool-surface: var(--oc-surface-raised);
+    --oc-reasoning-surface: var(--oc-surface);
+    --oc-a2ui-card-bg: var(--oc-surface);
+    --oc-a2ui-card-nested-bg: var(--oc-surface-raised);
+  }
+
+  [data-omnichat-root][data-theme="dark"] {
+    --oc-bg: oklch(0.14 0.006 260);
+    --oc-surface: oklch(0.18 0.008 260);
+    --oc-surface-raised: oklch(0.22 0.010 260);
+    --oc-fg: oklch(0.95 0.005 260);
+    --oc-fg-muted: var(--oc-neutral-400);
+    --oc-border: var(--oc-neutral-600);
+    --oc-accent: var(--oc-accent-700);
     --oc-accent-fg: oklch(0.99 0.002 255);
-    --oc-destructive: oklch(0.55 0.210 25);
-    --oc-warning: oklch(0.66 0.165 75);
-    --oc-success: oklch(0.55 0.155 150);
-    --oc-ring: oklch(0.58 0.180 255 / 0.65);
+    --oc-destructive: var(--oc-destructive-400);
+    --oc-warning: var(--oc-warning-300);
+    --oc-success: var(--oc-success-400);
+    --oc-ring: oklch(0.72 0.170 255 / 0.7);
+    --oc-bubble-user-bg: var(--oc-accent-900);
+  }
+
+  [data-omnichat-root][data-theme="high-contrast"] {
+    --oc-bg: oklch(0.06 0 0);
+    --oc-surface: oklch(0.12 0 0);
+    --oc-surface-raised: oklch(0.18 0 0);
+    --oc-fg: oklch(1 0 0);
+    --oc-fg-muted: oklch(0.88 0 0);
+    --oc-border: oklch(0.75 0 0);
+    --oc-accent: oklch(0.42 0.075 210);
+    --oc-accent-fg: var(--oc-fg);
+    --oc-destructive: var(--oc-destructive-300);
+    --oc-warning: oklch(0.86 0.170 85);
+    --oc-success: oklch(0.82 0.170 145);
+    --oc-ring: oklch(0.95 0.180 95);
+    --oc-bubble-user-bg: var(--oc-surface-raised);
   }
 
   /* Resolve utilities at the point of use so nested chat roots can supply their own values. */
@@ -28,5 +130,11 @@
     --color-oc-warning: var(--oc-warning);
     --color-oc-success: var(--oc-success);
     --color-oc-ring: var(--oc-ring);
+    --color-oc-bubble-user-bg: var(--oc-bubble-user-bg);
+    --color-oc-bubble-assistant-bg: var(--oc-bubble-assistant-bg);
+    --color-oc-tool-surface: var(--oc-tool-surface);
+    --color-oc-reasoning-surface: var(--oc-reasoning-surface);
+    --color-oc-a2ui-card-bg: var(--oc-a2ui-card-bg);
+    --color-oc-a2ui-card-nested-bg: var(--oc-a2ui-card-nested-bg);
   }
 }
