@@ -7,7 +7,7 @@ import { basicCatalogId, type BasicOptions } from "../functions/basic";
 import type { BasicNavigation } from "../functions/navigation";
 import {
   validateAction, validateAgentToRenderer, validateCheckRule, validateFunctionCall,
-  validateRendererDataModel, validateRendererToAgent, type Action,
+  validateRendererDataModel, validateRendererToAgent, type Action, type A2UIRendererToAgentMessage,
   type CheckRule, type Component, type Dynamic, type FunctionCall,
 } from "../validation";
 import { ExpressionError, FunctionRouter, type ActionMetadata, type FunctionOptions } from "./functions";
@@ -16,6 +16,10 @@ import { reconcile, SurfaceError } from "./graph";
 export interface ProcessorOptions extends DataModelLimits, FunctionOptions, CapabilityOptions {
   /** Supplying a registry restricts custom component and function lookup to its definitions. */
   registry?: CatalogRegistry;
+  /** TransportAdapter's optional action channel. Takes precedence over onMessage for events. */
+  transport?: {
+    sendProtocolEnvelope?(message: A2UIRendererToAgentMessage, metadata: ActionMetadata, signal: AbortSignal): Promise<unknown>;
+  };
   maxComponentsPerSurface?: number;
   onWarning?: (surfaceId: string, missingId: string) => void;
 }
@@ -119,8 +123,9 @@ export class A2UIMessageProcessor {
     const source = surface?.getComponent(sourceComponentId);
     if (!surface || !source || !validateAction(action)) throw new TypeError("Invalid action or source");
     if ("functionCall" in action) return this.runAction(surfaceId, action.functionCall, options, navigation);
-    const send = this.#options.onMessage;
-    if (!send) throw new Error("Missing action transport");
+    const { transport, onMessage } = this.#options;
+    const send = transport?.sendProtocolEnvelope?.bind(transport);
+    if (!send && !onMessage) throw new Error("Missing action transport");
     const { name, context = {}, userMessage } = action.event;
     const catalogId = source["@catalogId"] ?? surface.catalogId;
     const ctx = this.#functions.context(surface, surfaceId, options);
@@ -139,7 +144,19 @@ export class A2UIMessageProcessor {
         if (!validateRendererDataModel(model)) throw new TypeError("Invalid renderer data model");
         metadata.a2uiRendererDataModel = model;
       }
-      send(message, metadata);
+      if (!send) {
+        onMessage?.(message, metadata);
+        return;
+      }
+      const replies = await this.trackCall(surfaceId, send(message, metadata, surface.signal));
+      surface.signal.throwIfAborted();
+      if (replies === undefined) return;
+      if (!Array.isArray(replies) || !replies.every(validateAgentToRenderer)) {
+        throw new TypeError("Invalid action reply");
+      }
+      for (const reply of replies) {
+        if (!this.process(reply)) throw new Error("Rejected action reply");
+      }
     } catch (error) {
       this.#report(error);
       throw error;

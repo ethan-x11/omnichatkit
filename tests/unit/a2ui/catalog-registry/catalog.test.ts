@@ -16,6 +16,20 @@ const trip = {
   components: { Badge: () => "Trip" }, functions: { label: { execute: () => "Kyoto" } },
 } satisfies CatalogDefinition;
 
+test("registration notifies only current subscribers and isolates listener failures", () => {
+  const registry = new CatalogRegistry();
+  const ignored = vi.fn();
+  const registered = vi.fn(() => registry.get(catalogId));
+  registry.subscribe(basicCatalogId, ignored);
+  const off = registry.subscribe(catalogId, ignored);
+  off();
+  registry.subscribe(catalogId, () => { throw new Error("Failed observer"); });
+  registry.subscribe(catalogId, registered);
+  expect(() => { registry.register(trip); }).toThrow(AggregateError);
+  expect(registered).toHaveReturnedWith(registry.get(catalogId));
+  expect(ignored).not.toHaveBeenCalled();
+});
+
 test("reports IDs by default and only transmits detached catalog schemas on opt-in", () => {
   const registry = new CatalogRegistry();
   const processor = new A2UIMessageProcessor({ registry });

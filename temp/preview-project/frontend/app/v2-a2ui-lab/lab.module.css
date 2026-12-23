@@ -10,6 +10,13 @@
 .main .grid { background: transparent; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 .card { display: flex; flex-direction: column; gap: 14px; padding: clamp(16px, 3vw, 26px); }
 .card h2 { margin: 0; letter-spacing: -.025em; }
+.board, .service { display: flex; align-items: center; gap: 16px; }
+.board { grid-column: 1 / -1; flex-wrap: wrap; padding: clamp(16px, 3vw, 24px); }
+.service { margin-right: auto; }
+.service svg { flex-shrink: 0; color: #433cc3; }
+.service h2 { margin: 2px 0 0; }
+.board strong { color: #126451; }
+.board button { all: revert-layer; box-sizing: border-box; }
 .tag { color: #433cc3; font-size: 14px; font-weight: 650; }
 .frame {
   display: grid;

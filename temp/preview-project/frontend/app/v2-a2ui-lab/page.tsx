@@ -2,8 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, Layers } from "lucide-react";
-import { AudioPlayer, Icon, Image, Text, Video, type ImageProps } from "omnichatkit/a2ui/catalog-basic";
+import { ArrowLeft, Layers, TrainFront } from "lucide-react";
+import { A2UICanvas, useA2UICatalog, useA2UISurface } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import { A2UIMessageProcessor, CatalogRegistry } from "omnichatkit/a2ui";
+import { AudioPlayer, basicCatalog, Icon, Image, Text, Video, type ImageProps } from "omnichatkit/a2ui/catalog-basic";
+import { OmniMotionProvider } from "omnichatkit/motion";
 import { ThemeScope } from "omnichatkit/ui";
 import "omnichatkit/styles.css";
 import styles from "./lab.module.css";
@@ -11,6 +15,47 @@ import styles from "./lab.module.css";
 const fits = ["cover", "contain", "fill", "none", "scaleDown"] as const;
 const variants = ["largeFeature", "mediumFeature", "smallFeature", "header", "avatar", "icon"] as const;
 const label = (value: string) => ({ "@accessibility": { label: value } });
+
+function createBoard() {
+  const registry = new CatalogRegistry([basicCatalog]);
+  const transport = createAGUIAdapter({ url: "/v2-smoke/ag-ui" });
+  const processor = new A2UIMessageProcessor({ registry, transport });
+  const created = processor.process({ version: "1.0", createSurface: {
+    surfaceId: "trip",
+    dataModel: { train: "Alpine Express", departure: "08:40", question: "Which platform for the Alpine Express?" },
+    components: [
+      { id: "root", component: "Button", child: "label", variant: "primary", action: { event: {
+        name: "checkPlatform", userMessage: { "@path": "/question" },
+        context: { train: { "@path": "/train" }, departure: { "@path": "/departure" } },
+      } } },
+      { id: "label", component: "Text", text: "Check platform" },
+    ],
+  } });
+  if (!created) throw new Error("Could not initialize departure board");
+  return { processor, registry };
+}
+
+function DepartureBoard() {
+  const [{ processor, registry }] = useState(createBoard);
+  const trip = useA2UISurface(processor, "trip");
+  const catalog = useA2UICatalog(registry, trip?.surface.catalogId);
+  const { train, departure, platform } = trip?.dataModel ?? {};
+  return (
+    <section className={styles.board} aria-label="Departure board">
+      <div className={styles.service}>
+        <TrainFront aria-hidden />
+        <div>
+          <span className={styles.tag}>{catalog?.catalogId === basicCatalog.catalogId && "Basic Catalog · "}AG-UI</span>
+          <h2>{typeof departure === "string" && departure} · {typeof train === "string" && train}</h2>
+        </div>
+      </div>
+      <strong aria-live="polite">{typeof platform === "string" ? platform : "Awaiting platform"}</strong>
+      <OmniMotionProvider instanceId="departures">
+        <A2UICanvas processor={processor} surfaceId="trip" title="Platform lookup" />
+      </OmniMotionProvider>
+    </section>
+  );
+}
 
 export default function CatalogLab() {
   const [fit, setFit] = useState<NonNullable<ImageProps["fit"]>>("cover");
@@ -46,6 +91,7 @@ export default function CatalogLab() {
           <output>{blocked ? "Unsafe sources blocked" : "Local samples"}</output>
         </div>
         <ThemeScope className={styles.grid}>
+          <DepartureBoard />
           <section className={styles.card}>
             <span className={styles.tag}>Image · Text · Icon</span>
             <div className={styles.frame}>

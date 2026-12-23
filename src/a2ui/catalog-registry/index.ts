@@ -50,6 +50,7 @@ export function defineCatalog(def: CatalogDefinition): CatalogDefinition & { rea
 
 export class CatalogRegistry {
   readonly #catalogs = new Map<string, ReturnType<typeof defineCatalog>>();
+  readonly #subscriptions = new Set<{ catalogId: string; notify: () => void }>();
 
   constructor(catalogs: readonly CatalogDefinition[] = []) {
     for (const catalog of catalogs) this.register(catalog);
@@ -59,6 +60,22 @@ export class CatalogRegistry {
     if (this.#catalogs.has(def.catalogId)) throw new TypeError("Duplicate catalog");
     const catalog = defineCatalog(def);
     this.#catalogs.set(catalog.catalogId, catalog);
+    const errors: unknown[] = [];
+    for (const sub of [...this.#subscriptions]) {
+      if (sub.catalogId !== catalog.catalogId) continue;
+      try {
+        sub.notify();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length) throw new AggregateError(errors, "Catalog listener failed");
+  }
+
+  subscribe(catalogId: string, notify: () => void) {
+    const subscription = { catalogId, notify };
+    this.#subscriptions.add(subscription);
+    return () => { this.#subscriptions.delete(subscription); };
   }
 
   get(catalogId: string) {
