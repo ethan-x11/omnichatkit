@@ -40,7 +40,7 @@ function Copy({ text }: { text: string }) {
     onClick={() => { void copy(); }}>{status?.text === text ? status.label : "Copy"}</button>;
 }
 
-export function Arguments({ args, text }: { args: JsonValue | undefined; text: string }) {
+export function Arguments({ args, text, role }: { args: JsonValue | undefined; text: string; role: "region" | "group" }) {
   const [expanded, setExpanded] = useState(false);
   const bytes = new TextEncoder().encode(text);
   const truncated = !expanded && bytes.length > limit;
@@ -49,7 +49,7 @@ export function Arguments({ args, text }: { args: JsonValue | undefined; text: s
     ? new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes.subarray(0, limit), { stream: true })
     : text;
   return (
-    <div role="region" aria-label="Arguments" data-slot="oc-tool-section">
+    <div role={role} aria-label="Arguments" data-slot="oc-tool-section">
       <div data-slot="oc-tool-label">Arguments<Copy text={text} /></div>
       <div data-slot="oc-tool-code" tabIndex={truncated || args === undefined ? 0 : undefined}>
         {truncated || args === undefined ? <pre>{preview}</pre> : <JsonTree value={args} />}

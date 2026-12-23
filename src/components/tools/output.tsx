@@ -26,7 +26,7 @@ function flatRows(rows: JsonValue[]): rows is FlatRow[] {
 function Table({ rows }: { rows: FlatRow[] }) {
   const keys = Object.keys(rows[0] ?? {});
   return (
-    <div data-slot="oc-tool-table" tabIndex={0} role="region" aria-label="Table results">
+    <div data-slot="oc-tool-table" tabIndex={0} role="group" aria-label="Table results">
       <table>
         <thead><tr>{keys.map(key => <th scope="col" key={key}>{key}</th>)}</tr></thead>
         <tbody>{rows.map((row, index) => (

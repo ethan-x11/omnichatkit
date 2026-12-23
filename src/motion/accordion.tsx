@@ -1,5 +1,5 @@
 import type { ComponentPropsWithRef } from "react";
-import { useOmniMotion } from "./provider";
+import { useLayoutTokens } from "./provider";
 
 export interface MotionAccordionProps extends ComponentPropsWithRef<"div"> {
   open: boolean;
@@ -8,7 +8,7 @@ export interface MotionAccordionProps extends ComponentPropsWithRef<"div"> {
 /** Controlled panel. Connect a trigger with aria-controls and aria-expanded.
  * Content stays mounted during reversals and leaves the tab order immediately on close. */
 export function MotionAccordion({ open, children, style, ...props }: MotionAccordionProps) {
-  const { tokens } = useOmniMotion();
+  const tokens = useLayoutTokens();
   return (
     <div {...props} data-slot="oc-motion-accordion" inert={!open} aria-hidden={!open}
       style={{ ...style, display: "grid", gridTemplateRows: open ? "1fr" : "0fr",

@@ -22,23 +22,28 @@ const states = {
   "output-error": ["Failed", CircleAlert],
 } as const;
 
-function View({ call, title, defaultExpanded = true, ...options }: ToolCallViewProps) {
+export function ToolCallPanel({ call, title, defaultExpanded = true, grouped, ...options }: ToolCallViewProps & {
+  grouped?: boolean;
+}) {
   const [open, setOpen] = useState(defaultExpanded);
   const id = useId();
   const [status, Icon] = states[call.status];
+  // Repeated arguments and results within a group should not become duplicate page landmarks.
+  const sectionRole = grouped ? "group" : "region";
   return (
     <div data-slot="oc-tool" data-state={call.status}>
       <button type="button" data-slot="oc-tool-header" aria-expanded={open} aria-controls={id}
         onClick={() => { setOpen(!open); }}>
         {Icon ? <Icon size={18} aria-hidden /> : <span data-slot="oc-action-spinner" aria-hidden />}
-        <strong>{title ?? call.toolName}</strong>
+        <strong title={grouped ? title ?? call.toolName : undefined}>{title ?? call.toolName}</strong>
         <span aria-live="polite">{status}</span>
         {call.durationMs !== undefined && <span data-slot="oc-tool-duration">{Math.round(call.durationMs)}ms</span>}
         <ChevronDown size={16} aria-hidden />
       </button>
-      <div id={id} hidden={!open}>
-        <Arguments args={call.args} text={call.status === "input-streaming" ? call.argsText : JSON.stringify(call.args)} />
-        {call.status === "output-available" && <div role="region" data-slot="oc-tool-section" aria-label="Result">
+      <div id={id} hidden={!open} role={grouped ? "group" : undefined} aria-label={grouped ? title ?? call.toolName : undefined}>
+        <Arguments role={sectionRole} args={call.args}
+          text={call.status === "input-streaming" ? call.argsText : JSON.stringify(call.args)} />
+        {call.status === "output-available" && <div role={sectionRole} data-slot="oc-tool-section" aria-label="Result">
           <div data-slot="oc-tool-label">Result</div>
           <ToolOutput value={call.output} {...options} />
         </div>}
@@ -52,5 +57,5 @@ function View({ call, title, defaultExpanded = true, ...options }: ToolCallViewP
 
 /** Render one canonical tool call. Reset disclosure and payload state when its identity changes. */
 export function ToolCallView(props: ToolCallViewProps) {
-  return <View key={props.call.id} {...props} />;
+  return <ToolCallPanel key={props.call.id} {...props} />;
 }

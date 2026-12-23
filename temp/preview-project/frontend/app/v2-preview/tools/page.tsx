@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Wrench } from "lucide-react";
 import { useState } from "react";
-import { ToolCallView } from "omnichatkit";
+import { ToolCallGroup, ToolCallView } from "omnichatkit";
 import type { JsonValue, ToolCallRecord } from "omnichatkit/core";
 import { ThemeScope } from "omnichatkit/ui";
 import "omnichatkit/styles.css";
@@ -26,8 +26,22 @@ const results: Record<string, JsonValue> = {
     ] } },
   ],
 };
-const states = ["Streaming", "Large payload", "Approval", "Error"];
+const states = ["Streaming", "Parallel tools", "Large payload", "Approval", "Error"];
 const args = { from: "Central", to: "Harbour", passengers: 2 };
+
+function parallelCalls(finished: boolean): ToolCallRecord[] {
+  const trip = { messageId: "trip", args };
+  const fares = { ...trip, toolName: "Fares", id: "fares", startedAtMs: 25 };
+  return [
+    { ...trip, id: "trains", toolName: "Trains", status: "output-available",
+      startedAtMs: 0, durationMs: 340, output: results.Table },
+    finished ? { ...fares, status: "output-available", durationMs: 620, output: [
+      { Ticket: "Standard", Total: "$32" }, { Ticket: "Flexible", Total: "$48" },
+    ] } : { ...fares, status: "executing" },
+    { ...trip, id: "seats", toolName: "Seats", status: "output-available",
+      startedAtMs: 40, durationMs: 205, output: results.A2UI },
+  ];
+}
 
 function sample(name: string, step: number): ToolCallRecord {
   const base = { id: name, messageId: "trip", toolName: "find_departures" };
@@ -70,7 +84,12 @@ export default function ToolLab() {
             ))}
           </div>
           <div className={styles.viewer}>
-            <ThemeScope><ToolCallView title="Find departures" call={sample(name, step)} /></ThemeScope>
+            <ThemeScope>
+              {name === "Parallel tools" ? <ToolCallGroup calls={parallelCalls(step === 1)} />
+                : <ToolCallView title="Find departures" call={sample(name, step)} />}
+            </ThemeScope>
+            {name === "Parallel tools" && <button type="button" className={styles.next}
+              onClick={() => { setStep(1 - step); }}>{step ? "Replay fare search" : "Finish fare search"}</button>}
             {name === "Streaming" && <button type="button" className={styles.next}
               onClick={() => { setStep((step + 1) % 5); }}>{step === 4 ? "Replay" : "Next chunk"}</button>}
           </div>
