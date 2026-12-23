@@ -6,6 +6,8 @@
 .result { background: var(--oc-surface); padding: 16px; border-radius: 12px; min-height: 92px; }
 .result svg { flex: none; }
 .result strong { display: block; margin-top: 4px; }
+.summary { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--oc-fg-muted); margin-bottom: 4px; }
+.summary span { font-weight: 600; color: var(--oc-fg); }
 .actions { flex-wrap: wrap; }
 .panel button { all: revert-layer; box-sizing: border-box; font-size: 14px; }
 .panel dl { margin: auto 0 0; border-top: 1px solid var(--oc-border); padding-top: 16px; display: flex; justify-content: space-between; }

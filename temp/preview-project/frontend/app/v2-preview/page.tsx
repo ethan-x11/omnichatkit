@@ -2,38 +2,50 @@
 
 import Link from "next/link";
 import { Layers, Moon, Sun, TrainFront } from "lucide-react";
-import { useContext, useState, useSyncExternalStore } from "react";
+import { memo, useState } from "react";
 import {
-  A2UICanvas, OmniChatContext, OmniChatProvider, useA2UISurface, type OmniChatMiddleware,
+  A2UICanvas, OmniChatProvider, useA2UISurface, useChatStore, useModelSelection, useOmniChat, useSessions,
+  type OmniChatMiddleware,
 } from "omnichatkit";
 import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import { basicCatalogId } from "omnichatkit/a2ui";
+import type { ModelDefinition } from "omnichatkit/core";
 import { Button } from "omnichatkit/ui";
 import "omnichatkit/styles.css";
 import styles from "./provider.module.css";
 
 const transport = createAGUIAdapter({ url: "/v2-smoke/ag-ui" });
+const models: ModelDefinition[] = [{
+  id: "timetable", provider: "Local fixture", displayName: "Timetable demo", contextWindowTokens: 4096, modalities: ["text"],
+  capabilities: { reasoning: false, structuredOutputs: false, toolCalling: true, a2uiCatalogIds: [basicCatalogId] },
+}];
 const initial = { Sends: 0, Chunks: 0, Tools: 0, Actions: 0, Errors: 0 };
 
-function Journey() {
-  const runtime = useContext(OmniChatContext);
-  if (!runtime) throw new Error("Missing journey provider");
-  const { store, processor, startStream } = runtime;
-  const state = useSyncExternalStore(store.subscribe, store.getState, store.getInitialState);
+function Reply({ status }: { status: string }) {
+  const part = useChatStore(state => state.messagesById.reply?.parts[0]);
+  return part?.type === "text" ? part.text : status;
+}
+
+const Journey = memo(function Journey() {
+  const { store, processor, startStream } = useOmniChat();
+  const { activeSession } = useSessions();
+  const { activeModel, switchModel } = useModelSelection();
+  const streaming = useChatStore(state => state.stream.status === "streaming");
   const platform = useA2UISurface(processor, "trip")?.dataModel.platform;
   const [status, setStatus] = useState("Ready to load");
   const [busy, setBusy] = useState(false);
-  const part = state.messagesById.reply?.parts[0];
 
   async function load(block: boolean) {
     setBusy(true);
     setStatus("Looking up the journey…");
     try {
-      if (!state.activeSessionId) {
+      if (!activeSession) {
         store.dispatch({ type: "session/upsert", session: { id: "demo", title: "Kyoto", pinned: false, archived: false,
           tags: [], createdAtMs: 1, updatedAtMs: 1, modelId: null, modelParameters: {} } });
         store.dispatch({ type: "message/append", message: { id: "reply", sessionId: "demo", parentId: null,
           createdAtMs: 1, role: "assistant", parts: [] } });
       }
+      if (!activeModel) await switchModel("timetable");
       const result = await startStream("reply", { threadId: "demo", runId: crypto.randomUUID(), messages: [],
         forwardedProps: { block } }).done;
       if (result !== "complete") {
@@ -56,7 +68,11 @@ function Journey() {
     <>
       <div className={styles.result} aria-live="polite">
         <TrainFront size={22} aria-hidden />
-        <div>{part?.type === "text" ? part.text : status}
+        <div>
+          {activeSession && activeModel && <div className={styles.summary}>
+            {activeSession.title} · {activeModel.displayName}{streaming && <span>Streaming</span>}
+          </div>}
+          <Reply status={status} />
           {typeof platform === "string" && <strong>{platform}</strong>}
         </div>
       </div>
@@ -68,7 +84,7 @@ function Journey() {
       </div>
     </>
   );
-}
+});
 
 function Service({ night = false }: { night?: boolean }) {
   const [counts, setCounts] = useState(initial);
@@ -89,7 +105,7 @@ function Service({ night = false }: { night?: boolean }) {
   const Icon = night ? Moon : Sun;
   return (
     <section className={styles.panel} aria-label={title}>
-      <OmniChatProvider config={{ transport, middleware, theme: night ? "dark" : "light", motionPreset: night ? "minimal" : "fluid" }}>
+      <OmniChatProvider config={{ transport, models, middleware, theme: night ? "dark" : "light", motionPreset: night ? "minimal" : "fluid" }}>
         <h2><Icon size={20} aria-hidden />{title}</h2>
         <Journey />
         <dl aria-label="Middleware counts">

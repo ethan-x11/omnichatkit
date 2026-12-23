@@ -11,11 +11,15 @@ test("providers isolate middleware, stream results, themes and surface actions",
   page.on("request", req => { if (req.method() === "POST") requests.push(req.url()); });
   await day.getByRole("button", { name: "Test blocked request" }).click();
   await expect(day).toContainText("Request blocked");
+  await expect(day).toContainText("Kyoto · Timetable demo");
+  await expect(night).not.toContainText("Timetable demo");
   expect(requests).toHaveLength(0);
   await day.getByRole("button", { name: "Load journey" }).press("Enter");
+  await expect(day.getByText("Streaming", { exact: true })).toBeVisible();
   await expect(day).toContainText("Your train to Kyoto leaves at 09:00.");
   await day.getByRole("button", { name: "Check platform" }).click();
   await expect(day).toContainText("Platform 4");
+  await expect(day.getByText("Streaming", { exact: true })).toHaveCount(0);
   await expect(day.getByLabel("Middleware counts")).toHaveText(/Sends2Chunks[1-9]\d*Tools1Actions1Errors1/u);
   await expect(night.getByLabel("Middleware counts")).toHaveText("Sends0Chunks0Tools0Actions0Errors0");
   await night.getByRole("button", { name: "Load journey" }).click();

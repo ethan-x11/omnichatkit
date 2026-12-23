@@ -1,10 +1,11 @@
-import { createContext, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { basicCatalog } from "../../a2ui/catalog-basic/catalog";
 import { CatalogRegistry, type CatalogDefinition } from "../../a2ui/catalog-registry";
 import { A2UIMessageProcessor } from "../../a2ui/processor";
 import { createOmniChatStore, type OmniChatStore, type OmniChatStoreConfig } from "../../core/store/create-store";
-import type { StreamHandle, StreamOptions } from "../../core/stream/lifecycle";
-import type { TransportAdapter, TransportSendRequest } from "../../core/transport";
+import type { StreamHandle } from "../../core/stream/lifecycle";
+import type { TransportAdapter } from "../../core/transport";
+import { OmniChatContext, type OmniChatRuntime } from "../../hooks/use-omni-chat";
 import { OmniMotionProvider, type OmniMotionProviderProps } from "../../motion/provider";
 import { ThemeScope, type ThemeScopeProps } from "../../ui/theme-scope";
 import { withMiddleware, type OmniChatMiddleware } from "./middleware";
@@ -24,17 +25,6 @@ export interface OmniChatProviderProps {
   store?: OmniChatStore;
   children?: ReactNode;
 }
-
-export interface OmniChatRuntime {
-  readonly store: OmniChatStore;
-  readonly registry: CatalogRegistry;
-  readonly processor: A2UIMessageProcessor;
-  readonly transport: TransportAdapter;
-  /** Stream into an existing assistant message using the store's own router and cancellation signal. */
-  startStream(messageId: string, request: Omit<TransportSendRequest, "signal">, onEvent?: StreamOptions["onEvent"]): StreamHandle;
-}
-
-export const OmniChatContext = createContext<OmniChatRuntime | null>(null);
 
 function createScope(store: OmniChatStore, registry: CatalogRegistry, transport: TransportAdapter) {
   let current = transport;
