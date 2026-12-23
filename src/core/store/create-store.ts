@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import type { ModelDefinition, OmniChatState } from "../state/types";
-import { requireInactiveStream } from "../state/guards";
+import { lookup, requireInactiveStream } from "../state/guards";
+import { recordToolOutcome } from "../tools/store";
 import { createTelemetry, type TelemetrySink } from "../telemetry/sink";
 import { activateHydrated, reduceOmniChatState, type OmniChatAction } from "./reducer";
 import { isEvicted, restoreBodies, type SessionHydrationPayload } from "./session-cache";
@@ -61,6 +62,9 @@ export function createOmniChatStore(config: OmniChatStoreConfig) {
     }
     if (action.type === "session/select") selection++;
     store.setState(next, true);
+    if (action.type === "tool/transition") {
+      recordToolOutcome(telemetry, lookup(next.toolCallsById, action.toolCallId, "tool call"));
+    }
   }
 
   /** Use for navigation. A cold selection loads and activates atomically, unless superseded. */

@@ -143,3 +143,34 @@ test("inline tags and provider events render separate timed notes and the same r
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("tool calls show partial input and gate execution and terminal actions", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const demo = page.getByRole("region", { name: "Tool call" });
+  const button = (name: string) => demo.getByRole("button", { name, exact: true });
+  for (const [action, status, result] of [
+    ["Deny", "denied", "Permission denied."],
+    ["Cancel", "cancelled", "Lookup cancelled."],
+    ["Simulate error", "output-error", "Timetable unavailable."],
+    ["Return result", "output-available", '{"departure":"09:00","platform":4}'],
+  ] as const) {
+    await expect(demo).toContainText("input-streaming");
+    await expect(demo.getByText('{"station":"Ky', { exact: true })).toBeVisible();
+    await button("Finish input").click();
+    await expect(demo).toContainText("input-available");
+    await expect(demo).toContainText('{"station":"Kyoto","line":"Local"}');
+    await button("Request approval").click();
+    await expect(demo).toContainText("awaiting-approval");
+    await expect(button("Return result")).toHaveCount(0);
+    if (action === "Simulate error" || action === "Return result") {
+      await button("Approve").press("Enter");
+      await expect(demo).toContainText("executing");
+    }
+    await button(action).click();
+    await expect(demo).toContainText(status);
+    await expect(demo).toContainText(result);
+    await expect(demo.getByRole("button")).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await button("Reset sample").click();
+  }
+});

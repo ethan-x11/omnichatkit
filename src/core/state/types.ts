@@ -114,6 +114,8 @@ interface ToolCallBase {
   id: string;
   messageId: string;
   toolName: string;
+  /** Set by the host's tool policy when the call starts. */
+  requiresApproval?: boolean;
   startedAtMs?: number;
   durationMs?: number;
 }
@@ -126,7 +128,13 @@ type NoResult = { output?: never; error?: never };
 
 /** Partial JSON stays as text until the complete argument object is available. */
 export type ToolCallRecord =
-  | (ToolCallBase & NoResult & { status: "input-streaming"; argsText: string; args?: never })
+  | (ToolCallBase & NoResult & {
+      status: "input-streaming";
+      argsText: string;
+      argsBytes?: number;
+      inputError?: "invalid-arguments";
+      args?: never;
+    })
   | (ParsedToolCall & NoResult & { status: "input-available" | "awaiting-approval" | "executing" })
   | (ParsedToolCall & NoResult & { status: "denied" | "cancelled"; reason?: string })
   | (ParsedToolCall & { status: "output-available"; output: JsonValue; error?: never })

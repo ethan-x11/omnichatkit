@@ -8,6 +8,8 @@ export { reduceOmniChatState, type OmniChatAction } from "./store/reducer";
 export type { SessionHydrationPayload } from "./store/session-cache";
 export { StreamFrameRouter, type StreamFrameRouterOptions } from "./stream/router";
 export type { NormalizedStreamEvent, TextDelta } from "./stream/frames";
+export { reduceToolCall, type ToolCallEvent } from "./tools/tool-call";
+export type { ToolAction } from "./tools/store";
 export {
   ReasoningExtractor, type ReasoningExtractorOptions, type ReasoningStreamEvent,
 } from "./reasoning/extractor";

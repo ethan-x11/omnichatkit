@@ -82,6 +82,11 @@
 .notes { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #dce0f4; }
 .notes summary { cursor: pointer; padding: 10px 0; color: #433cc3; font-weight: 600; }
 .notes p { color: #495775; padding-bottom: 4px; }
+.toolHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.toolHeader code { background: white; color: #433cc3; border-radius: 6px; padding: 4px 9px; }
+.toolHeader ~ p { margin: 12px 0 3px; color: #495775; }
+.sample + .action button:not(:first-child) { background: white; color: #433cc3; border: 1px solid #c5c8ed; }
+.sample + .action button:not(:first-child):hover { background: #f4f5ff; }
 @media (max-width: 920px) {
   .sessions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

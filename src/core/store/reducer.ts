@@ -1,11 +1,13 @@
 import { appendMessage, editMessage, regenerateFrom, switchBranch, type BranchDraft } from "../branching/branches";
 import { lookup, requireInactiveStream } from "../state/guards";
 import { requireHydrated, touchSession } from "./session-cache";
+import { reduceToolState, type ToolAction } from "../tools/store";
 import type {
   CanonicalMessage, MessagePart, ModelParameters, OmniChatError, OmniChatState, SessionRecord,
 } from "../state/types";
 
 export type OmniChatAction =
+  | ToolAction
   | { type: "session/upsert"; session: SessionRecord }
   | { type: "session/select"; sessionId: string | null }
   | { type: "message/append"; message: CanonicalMessage }
@@ -89,6 +91,9 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
       action.abortControllerId !== stream.abortControllerId) return state;
 
   switch (action.type) {
+    case "tool/start":
+    case "tool/transition":
+      return reduceToolState(state, action);
     case "session/upsert":
       return upsertSession(state, action.session);
     case "session/select":
