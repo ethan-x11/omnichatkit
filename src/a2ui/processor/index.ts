@@ -1,0 +1,156 @@
+import type { DataModelLimits } from "../data-model/pointer";
+import { SurfaceDataModel } from "../data-model/surface";
+import { basicCatalogId } from "../functions/basic";
+import { validateAgentToRenderer, type A2UIRendererToAgentMessage, type Component } from "../validation";
+import { reconcile, SurfaceError } from "./graph";
+
+export interface ProcessorOptions extends DataModelLimits {
+  maxComponentsPerSurface?: number;
+  onMessage?: (message: A2UIRendererToAgentMessage) => void;
+  onWarning?: (surfaceId: string, missingId: string) => void;
+}
+
+export interface A2UISurface {
+  readonly catalogId: string;
+  readonly sendDataModel: boolean;
+  readonly model: SurfaceDataModel;
+  readonly signal: AbortSignal;
+  readonly root: Readonly<Component> | undefined;
+  readonly size: number;
+  /** Missing children are deferred until their definition arrives. */
+  getComponent(id: string): Readonly<Component> | undefined;
+}
+
+type State = ReturnType<typeof reconcile> & { controller: AbortController; surface: A2UISurface };
+type Subscription = { surfaceId: string; id: string | undefined; listener: () => void };
+
+export class A2UIMessageProcessor {
+  readonly #states = new Map<string, State>();
+  readonly #subscriptions = new Set<Subscription>();
+  readonly #options: ProcessorOptions;
+  readonly #limit: number;
+
+  constructor(options: ProcessorOptions = {}) {
+    this.#options = { ...options };
+    this.#limit = options.maxComponentsPerSurface ?? 2000;
+    if (!Number.isSafeInteger(this.#limit) || this.#limit < 1) throw new RangeError("Invalid component limit");
+  }
+
+  getSurface(surfaceId: string): A2UISurface | undefined {
+    return this.#states.get(surfaceId)?.surface;
+  }
+
+  /** Observe graph commits, optionally for one component. Data bindings subscribe to surface.model. */
+  subscribe(surfaceId: string, listener: () => void, id?: string) {
+    const subscription = { surfaceId, listener, id };
+    this.#subscriptions.add(subscription);
+    return () => { this.#subscriptions.delete(subscription); };
+  }
+
+  #notify(surfaceId: string, changed?: Set<string>) {
+    const errors: unknown[] = [];
+    for (const sub of [...this.#subscriptions]) {
+      if (sub.surfaceId !== surfaceId || (sub.id && changed && !changed.has(sub.id))) continue;
+      try {
+        sub.listener();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length) throw new AggregateError(errors, "Surface listener failed");
+  }
+
+  /** Bind a pending call to this particular lifetime, even when the surface ID is reused. */
+  async trackCall<T>(surfaceId: string, pending: Promise<T>): Promise<T> {
+    const signal = this.getSurface(surfaceId)?.signal;
+    if (!signal) throw new Error("Unknown surface");
+    return new Promise<T>((resolve, reject) => {
+      const abort = () => { reject(signal.reason as Error); };
+      signal.addEventListener("abort", abort, { once: true });
+      void pending.then(resolve, reject).finally(() => { signal.removeEventListener("abort", abort); });
+    });
+  }
+
+  #remove(surfaceId: string) {
+    const state = this.#states.get(surfaceId);
+    if (!state) return;
+    this.#states.delete(surfaceId);
+    state.surface.model.dispose();
+    state.controller.abort();
+    this.#notify(surfaceId);
+  }
+
+  /** Returns false on a rejected wire message. No partial graph is published. */
+  process(input: unknown): boolean {
+    if (!validateAgentToRenderer(input)) {
+      // Only address a wire error when the malformed envelope identifies a surface.
+      if (input && typeof input === "object") {
+        for (const key of ["createSurface", "updateComponents", "updateDataModel", "deleteSurface"]) {
+          const payload = (input as Record<string, unknown>)[key];
+          if (payload && typeof payload === "object" && "surfaceId" in payload && typeof payload.surfaceId === "string") {
+            this.#options.onMessage?.({ version: "1.0", error: {
+              surfaceId: payload.surfaceId, code: "VALIDATION_FAILED", path: "/" + key, message: "Invalid surface message",
+            } });
+            break;
+          }
+        }
+      }
+      return false;
+    }
+    if ("deleteSurface" in input) {
+      this.#remove(input.deleteSurface.surfaceId);
+      return true;
+    }
+    if ("callRendererFunction" in input || "agentFunctionResponse" in input) return false;
+
+    const payload = "createSurface" in input ? input.createSurface
+      : "updateComponents" in input ? input.updateComponents : input.updateDataModel;
+    const { surfaceId } = payload;
+    const previous = this.#states.get(surfaceId);
+    try {
+      if ("createSurface" in input && previous) throw new SurfaceError("DUPLICATE_SURFACE", "Surface already active");
+      if (!("createSurface" in input) && !previous) throw new SurfaceError("UNKNOWN_SURFACE", "Unknown surface");
+      if ("value" in payload && previous) {
+        previous.surface.model.update(payload);
+        return true;
+      }
+      const create = "createSurface" in input ? input.createSurface : undefined;
+      const model = previous?.surface.model ?? new SurfaceDataModel(create?.dataModel, this.#options);
+      const catalogId = previous?.surface.catalogId ?? create?.catalogId ?? basicCatalogId;
+      const graph = reconcile(previous?.nodes, "components" in payload ? payload.components : [], catalogId, this.#limit);
+      const controller = previous?.controller ?? new AbortController();
+      const getComponent = (id: string) => graph.nodes.get(id)?.component;
+      const surface = Object.freeze({
+        model, catalogId, signal: controller.signal, size: graph.nodes.size, getComponent, root: getComponent("root"),
+        sendDataModel: previous?.surface.sendDataModel ?? create?.sendDataModel ?? false,
+      });
+      this.#states.set(surfaceId, { ...graph, controller, surface });
+    } catch (error) {
+      if (!(error instanceof SurfaceError || error instanceof TypeError || error instanceof RangeError)) throw error;
+      const code = error instanceof SurfaceError ? error.code : "INVALID_DATA_MODEL";
+      this.#options.onMessage?.({ version: "1.0", error: { code, surfaceId, message: error.message } });
+      return false;
+    }
+    this.#notify(surfaceId, this.#states.get(surfaceId)?.changed);
+    return true;
+  }
+
+  finishTurn() {
+    for (const [surfaceId, state] of this.#states) {
+      for (const id of state.missing) this.#options.onWarning?.(surfaceId, id);
+    }
+  }
+
+  dispose() {
+    const errors: unknown[] = [];
+    for (const id of [...this.#states.keys()]) {
+      try {
+        this.#remove(id);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    this.#subscriptions.clear();
+    if (errors.length) throw new AggregateError(errors, "Surface disposal failed");
+  }
+}

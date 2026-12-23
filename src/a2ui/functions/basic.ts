@@ -16,14 +16,14 @@ export interface BasicOptions {
   urlPolicy?: UrlPolicy;
 }
 
-const catalog: BasicCatalog["catalogId"] = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
+export const basicCatalogId: BasicCatalog["catalogId"] = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
 const names = new Set([
   "@index", "formatString", "required", "regex", "length", "numeric", "email", "formatNumber",
   "formatCurrency", "formatDate", "pluralize", "openUrl", "and", "or", "not",
 ]);
 
 export function isBasic(call: FunctionCall) {
-  return (call.catalogId === undefined || call.catalogId === catalog) && names.has(call["@call"]);
+  return (call.catalogId === undefined || call.catalogId === basicCatalogId) && names.has(call["@call"]);
 }
 
 function invalid(): never {

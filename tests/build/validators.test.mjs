@@ -63,6 +63,15 @@ test("schema annotation removal preserves description fields and diagnostics", (
   assert.equal(validate({ description: "Play audio" }), true);
 });
 
+test("standalone Basic Catalog retains full date, time, date-time and URI formats", () => {
+  const date = min => ({ component: "DateTimeInput", value: "", min });
+  check(validators.validateBasicComponent, date("2024-02-29"), date("2023-02-29"));
+  check(validators.validateBasicComponent, date("12:01:00Z"), date("25:01:00Z"));
+  check(validators.validateBasicComponent, date("2026-01-01T12:01:00Z"), date("2026-01-01T12:01:00"));
+  const open = url => ({ "@call": "openUrl", args: { url } });
+  check(validators.validateBasicFunction, open("https://example.org"), open("not a URI"));
+});
+
 test("shared definitions and Basic Catalog references validate real values", () => {
   check(validators.validateComponentId, "saveButton", "invalid id");
   check(validators.validateIndexSystemFunction, { "@call": "@index" }, { "@call": "index" });

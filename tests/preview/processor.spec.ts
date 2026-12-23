@@ -1,0 +1,30 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("surface stream binds inline data, defers a child, rejects cycles and reuses a deleted ID", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const panel = page.getByRole("region", { name: "Surface lifecycle" });
+  const button = (name: string) => panel.getByRole("button", { name });
+  const status = panel.getByRole("status");
+  await expect(button("Create trip")).toBeEnabled();
+  await button("Create trip").press("Enter");
+  await expect(status).toHaveText("Waiting for fare");
+  await expect(panel.getByText("Kyoto", { exact: true })).toBeVisible();
+  await button("Finish turn").click();
+  await expect(status).toContainText("Missing child: fare");
+  await button("Send fare").click();
+  await expect(panel.getByText("$125", { exact: true })).toBeVisible();
+  await button("Update city").click();
+  await button("Try cycle").click();
+  await expect(status).toHaveText("Cycle rejected. Trip unchanged.");
+  await expect(panel.getByText("Osaka", { exact: true })).toBeVisible();
+  await expect(panel.getByText("$125", { exact: true })).toBeVisible();
+  await button("Delete trip").click();
+  await expect(status).toHaveText("Trip deleted");
+  await expect(panel.getByText("Osaka", { exact: true })).toHaveCount(0);
+  await button("Create trip").click();
+  await expect(panel.getByText("Kyoto", { exact: true })).toBeVisible();
+  await expect(button("Send fare")).toBeEnabled();
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await new AxeBuilder({ page }).include("section[aria-labelledby=processor-title]").analyze()).violations).toEqual([]);
+});

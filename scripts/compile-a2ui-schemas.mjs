@@ -34,7 +34,9 @@ const ajv = new Ajv2020({
     "rendererOnly", "x-a2ui-url-context",
   ],
 });
-addFormats(ajv);
+const formats = ["date", "time", "date-time", "uri"];
+const formatsPath = normalizePath(fileURLToPath(import.meta.resolve("ajv-formats/dist/formats.js")));
+addFormats(ajv, formats);
 
 const common = await readSchema("common_types");
 const definition = await readSchema("dependencies/catalog_definition");
@@ -88,7 +90,23 @@ const result = await build({
   plugins: [{
     name: "a2ui-standalone",
     resolveId: id => id === entry ? id : null,
-    load: id => id === entry ? source : null,
+    async load(id) {
+      if (id === entry) return source;
+      if (id !== formatsPath) return null;
+      // The CommonJS export groups every format into one object, preventing
+      // tree shaking. Keep the upstream definitions registered with Ajv.
+      const code = await readFile(id, "utf8");
+      const { body } = this.parse(code);
+      const definitions = body.find(node =>
+        node.type === "ExpressionStatement" && node.expression.type === "AssignmentExpression" &&
+        node.expression.left.property?.name === "fullFormats" && node.expression.right.type === "ObjectExpression"
+      )?.expression.right;
+      const used = definitions?.properties.filter(p => formats.includes(p.key.name ?? p.key.value));
+      if (used?.length !== formats.length) throw new Error("Missing standalone Ajv format definitions");
+      const declarations = body.filter(node => node.type === "FunctionDeclaration" || node.type === "VariableDeclaration");
+      const slice = node => code.slice(node.start, node.end);
+      return "export const fullFormats = {" + used.map(slice).join(",") + "};\n" + declarations.map(slice).join("\n");
+    },
   }],
   build: {
     target: "es2022",
