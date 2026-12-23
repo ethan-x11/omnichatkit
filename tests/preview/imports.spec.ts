@@ -303,3 +303,27 @@ test("HTTP conflict recovery reloads the server or saves the rejected edit in a 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
+
+test("AG-UI streams live events, stops cleanly and sends a separate A2UI action", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const demo = page.getByRole("region", { name: "AG-UI transport" });
+  const button = (name: string) => demo.getByRole("button", { name, exact: true });
+  await button("Start sample").click();
+  await expect(demo).toContainText("Your train");
+  await button("Stop sample").click();
+  await expect(demo).toContainText("Stopped");
+  await expect(button("Show platform")).toHaveCount(0);
+  await button("Start sample").click();
+  await expect(demo).toContainText("Your train to Kyoto leaves at 09:00.");
+  await expect(demo).toContainText("lookupTrain");
+  await expect(demo).toContainText("1 state update");
+  await expect(demo).toContainText("Complete");
+  const response = page.waitForResponse(res => res.url().endsWith("/v2-smoke/ag-ui"));
+  await button("Show platform").click();
+  expect((await response).request().postDataJSON()).toMatchObject({
+    envelope: { version: "1.0", action: { name: "platform", surfaceId: "trip" } },
+    metadata: { threadId: "train" },
+  });
+  await expect(demo).toContainText("Platform 4");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

@@ -19,6 +19,10 @@ export type {
 export { StreamFrameRouter, type StreamFrameRouterOptions } from "./stream/router";
 export { ResumableStreamError, type StreamHandle, type StreamOptions, type StreamRequest } from "./stream/lifecycle";
 export type { NormalizedStreamEvent, TextDelta } from "./stream/frames";
+export type {
+  TransportAdapter, TransportSendRequest, TransportSignal, A2UIAgentToRendererMessage,
+  A2UIRendererToAgentMessage, A2UIOutboundMetadata,
+} from "./transport";
 export { reduceToolCall, type ToolCallEvent } from "./tools/tool-call";
 export type { ToolAction } from "./tools/store";
 export {
