@@ -9,7 +9,7 @@ export function useModelSelection({ switchPolicy = "immediate" }: Pick<ModelCont
   const { store, processor, transport } = useOmniChat();
   const selection = useChatStore(state => state.models);
   const models = useMemo(() => Object.values(selection.registry), [selection.registry]);
-  const switchModel = useCallback((modelId: string, options?: { confirmAbort?: boolean }) => {
+  const switchModel = useCallback<ReturnType<typeof createModelController>["switchModel"]>((modelId, options) => {
     // Include catalogs registered since the last render.
     return createModelController({
       store, transport, switchPolicy, rendererCapabilities: processor.getRendererCapabilities(),

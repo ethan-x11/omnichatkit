@@ -8,7 +8,10 @@
 .controls { display: flex; flex-wrap: wrap; gap: 6px; }
 .controls > button { background: white; border: 1px solid #d1d8e7; font-size: 13px; }
 .controls > button:hover, .controls > button[aria-pressed="true"] { background: #ededff; color: #433cc3; }
-.main [data-slot="oc-model-selector"] :is(button, label, input, select, p) { all: revert-layer; box-sizing: border-box; }
+.main [data-slot="oc-model-selector"] :is(button, label, input, select, p, h2) { all: revert-layer; box-sizing: border-box; }
+.main [data-slot="oc-composer-actions"] button svg { margin: 0; }
+.main [data-theme="dark"] :is(.title, .heading, .controls > button) { color: #15223b; }
+.main [data-theme="dark"] [data-slot="oc-chat-manager"] { background: var(--oc-bg); border-radius: 0 0 17px 17px; }
 .panel { border-radius: 18px; border: 1px solid #dae1ee; background: white; box-shadow: 0 6px 25px #23335508; }
 .heading { display: flex; gap: 10px; align-items: center; font-weight: 600; padding: 16px 20px; border-bottom: 1px solid #e5eaf3; }
 .heading svg { color: #5053d6; }

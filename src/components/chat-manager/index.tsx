@@ -4,7 +4,7 @@ import { useChatStore } from "../../hooks/use-chat-store";
 import { AutoScroll } from "../../motion/auto-scroll";
 import { MessageErrorBoundary } from "../provider/boundaries";
 import { HITLInterruptBar } from "../tools/interrupt-bar";
-import { Composer } from "./composer";
+import { Composer, type ComposerProps } from "./composer";
 import { MessageItem } from "./message";
 
 export { Composer, MessageItem };
@@ -59,10 +59,12 @@ export function MessageList() {
   return <Thread key={session} ids={ids} />;
 }
 
-export function ChatManager() {
+export type ChatManagerProps = ComposerProps;
+
+export function ChatManager({ modelSelector = false }: ChatManagerProps = {}) {
   return <div data-slot="oc-chat-manager">
     <MessageList />
     <HITLInterruptBar />
-    <Composer />
+    <Composer modelSelector={modelSelector} />
   </div>;
 }

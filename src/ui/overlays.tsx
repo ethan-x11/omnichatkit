@@ -21,6 +21,7 @@ interface PanelProps extends OverlayProps {
   title: string;
   description?: string;
   closeLabel?: string;
+  headerAction?: ReactNode;
 }
 
 export interface DialogProps extends PanelProps {
@@ -33,6 +34,7 @@ export interface SheetProps extends DialogProps {
 
 export type DrawerProps = DialogProps;
 export interface PopoverProps extends PanelProps {
+  align?: "center" | "end";
   ref?: Ref<HTMLDivElement>;
 }
 export interface TooltipProps extends OverlayProps {
@@ -66,16 +68,16 @@ function Trigger({ state, kind, props }: { state: OverlayState; kind: string; pr
   );
 }
 
-function Heading({ title, description, closeLabel = "Close", state }: PanelProps & { state: OverlayState }) {
+function Heading({ title, description, closeLabel = "Close", headerAction, state }: PanelProps & { state: OverlayState }) {
   return (
     <>
       <div data-slot="oc-overlay-heading">
         <h2 id={state.id + "-title"}>{title}</h2>
-        <button type="button" data-slot="oc-overlay-close" aria-label={closeLabel} onClick={() => { state.change(false); }}>
+        {headerAction ?? <button type="button" data-slot="oc-overlay-close" aria-label={closeLabel} onClick={() => { state.change(false); }}>
           <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
-        </button>
+        </button>}
       </div>
       {description && <div id={state.id + "-description"} data-slot="oc-overlay-description">{description}</div>}
     </>
@@ -175,7 +177,7 @@ export function Drawer(props: DrawerProps) {
   return <Modal {...props} kind="drawer" />;
 }
 
-function placePopup(node: HTMLElement, trigger: HTMLElement, preferTop: boolean) {
+function placePopup(node: HTMLElement, trigger: HTMLElement, preferTop: boolean, end: boolean) {
   const anchor = trigger.getBoundingClientRect();
   const { width, height } = node.getBoundingClientRect();
   const viewport = node.ownerDocument.documentElement;
@@ -183,13 +185,14 @@ function placePopup(node: HTMLElement, trigger: HTMLElement, preferTop: boolean)
   const above = anchor.top;
   const top = (preferTop ? above >= height + 16 : below < height + 16) && above > 0 &&
     (above >= height + 16 || above > below);
-  const x = anchor.left + (anchor.width - width) / 2;
+  const x = end ? anchor.right - width : anchor.left + (anchor.width - width) / 2;
   const y = top ? anchor.top - height - 8 : anchor.bottom + 8;
   node.style.left = String(Math.max(8, Math.min(x, viewport.clientWidth - width - 8))) + "px";
   node.style.top = String(Math.max(8, Math.min(y, viewport.clientHeight - height - 8))) + "px";
 }
 
-export function usePopup(props: OverlayProps & { ref?: Ref<HTMLDivElement> }, tooltip: boolean) {
+export function usePopup(props: OverlayProps & { ref?: Ref<HTMLDivElement>; align?: "center" | "end" }, tooltip: boolean) {
+  const end = props.align === "end";
   const state = useOverlay(props);
   const { trigger, visible } = state;
   const panel = useRef<HTMLDivElement>(null);
@@ -201,7 +204,7 @@ export function usePopup(props: OverlayProps & { ref?: Ref<HTMLDivElement> }, to
     const opener = trigger.current;
     if (!visible || !node || !opener) return;
     const doc = node.ownerDocument;
-    const reposition = () => { placePopup(node, opener, tooltip); };
+    const reposition = () => { placePopup(node, opener, tooltip, end); };
     function outside(event: Event) {
       const path = event.composedPath();
       if (node && opener && !path.includes(node) && !path.includes(opener)) dismiss();
@@ -235,7 +238,7 @@ export function usePopup(props: OverlayProps & { ref?: Ref<HTMLDivElement> }, to
       node.hidePopover();
       if (restore) opener.focus({ preventScroll: true });
     };
-  }, [visible, tooltip, trigger]);
+  }, [visible, tooltip, trigger, end]);
   return { state, panel };
 }
 

@@ -9,7 +9,7 @@ import "omnichatkit/styles.css";
 import styles from "./chat.module.css";
 
 const models: ModelDefinition[] = ["Travel guide", "Text only"].map((displayName, index) => ({
-  id: index ? "text" : "guide", displayName, provider: "Local", contextWindowTokens: 8192,
+  id: index ? "text" : "guide", displayName, provider: "Sample", contextWindowTokens: 8192,
   modalities: index ? ["text"] : ["text", "image", "file"],
   tier: index ? { latency: "fast", cost: "low" } : { latency: "standard", cost: "medium" },
   defaultParameters: { temperature: 0.7, maxOutputTokens: 1024, topP: 1, ...(index ? {} : { reasoningEffort: "medium" }) },
@@ -19,6 +19,18 @@ const models: ModelDefinition[] = ["Travel guide", "Text only"].map((displayName
 const transport: TransportAdapter = {
   protocol: "custom",
   async *send({ messages, signal, forwardedProps }) {
+    const model = forwardedProps?.modelId;
+    if (typeof model === "string" && !models.some(item => item.id === model)) {
+      const response = await fetch("/api/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal,
+        body: JSON.stringify({ model, messages: messages.map(({ role, content }) => ({ role, content })),
+          temperature: forwardedProps?.temperature, top_p: forwardedProps?.topP, max_tokens: forwardedProps?.maxOutputTokens }),
+      });
+      if (!response.ok) throw new Error("LM Studio could not complete this reply.");
+      yield { type: "text-delta", partId: "reply", delta: await response.text() };
+      yield { type: "run-finished" };
+      return;
+    }
     const attached = Array.isArray(messages.at(-1)?.content);
     if (forwardedProps?.modelId !== "text") {
       yield { type: "reasoning-delta", delta: "Comparing the sample journey times and transfer options." };
@@ -68,7 +80,7 @@ function Controls({ toggle, long }: { toggle: () => void; long: boolean }) {
     <button disabled={streaming || negotiating} aria-pressed={long} onClick={toggle}>
       {long ? "Short chat" : "500 messages"}
     </button>
-    <ModelSelector />
+    <ModelSelector renderTrigger={() => "Model settings"} />
   </div>;
 }
 
@@ -76,12 +88,12 @@ function Demo({ long, toggle }: { long: boolean; toggle: () => void }) {
   const [store] = useState(() => demoStore(long));
   return <OmniChatProvider config={{ transport }} store={store}>
     <div className={styles.title}>
-      <div><h1>Coastal rail guide</h1><p>Local demo with sample replies and timetables</p></div>
+      <div><h1>Coastal rail guide</h1><p>Choose a sample profile or a local LM Studio model below.</p></div>
       <Controls long={long} toggle={toggle} />
     </div>
     <div className={styles.panel}>
       <div className={styles.heading}><TrainFront size={19} aria-hidden />Morning departures</div>
-      <ChatManager />
+      <ChatManager modelSelector />
     </div>
   </OmniChatProvider>;
 }

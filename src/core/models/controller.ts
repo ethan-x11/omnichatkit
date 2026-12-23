@@ -1,4 +1,5 @@
 import { lookup } from "../state/guards";
+import type { ModelDefinition } from "../state/types";
 import type { OmniChatStore } from "../store/create-store";
 import type { A2UIOutboundMetadata, TransportAdapter } from "../transport";
 
@@ -30,12 +31,17 @@ export function createModelController(options: ModelControllerOptions) {
   const { store, transport, switchPolicy = "immediate", now = Date.now } = options;
   const catalogs = [...new Set(options.rendererCapabilities["1.0"].supportedCatalogIds)];
 
-  async function switchModel(modelId: string, { confirmAbort = false } = {}): Promise<ModelSwitchResult> {
+  async function switchModel(modelId: string, { confirmAbort = false, discovered }: {
+    confirmAbort?: boolean;
+    /** Endpoint choices can be negotiated before a draft has a session. */
+    discovered?: ModelDefinition;
+  } = {}): Promise<ModelSwitchResult> {
     const { models, activeSessionId, stream } = store.getState();
-    if (activeSessionId === null) throw new Error("Model changes require an active session");
+    if (activeSessionId === null && !discovered) throw new Error("Model changes require an active session");
     if (models.negotiating) throw new Error("Model switch pending");
-    const model = lookup(models.registry, modelId, "model");
-    if (models.activeModelId === modelId) return "unchanged";
+    const registered = Object.hasOwn(models.registry, modelId);
+    const model = !registered && discovered?.id === modelId ? discovered : lookup(models.registry, modelId, "model");
+    if (registered && models.activeModelId === modelId) return "unchanged";
     if (stream.activeMessageId !== null && switchPolicy === "immediate" && !confirmAbort) return "confirmation-required";
 
     store.dispatch({ type: "model/negotiating", negotiating: true });
@@ -65,7 +71,7 @@ export function createModelController(options: ModelControllerOptions) {
         a2uiCatalogIds: intersect(offered, reply),
         toolCalling: options.toolCalling !== false && model.capabilities.toolCalling && reply?.toolCalling !== false,
       };
-      store.dispatch({ type: "model/switch", modelId, effective, timestamp: now() });
+      store.dispatch({ type: "model/switch", modelId, effective, timestamp: now(), ...(discovered && { discovered: model }) });
       return "applied";
     } finally {
       if (current()) store.dispatch({ type: "model/negotiating", negotiating: false });

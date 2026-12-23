@@ -148,6 +148,38 @@ test("navigation invalidates pending negotiation and queue even if returning to 
   }
 });
 
+test("discovery negotiates before the first turn and preserves the result when the draft becomes a session", async () => {
+  const { config, store } = setup();
+  await store.selectSession(null);
+  const controller = createModelController(config);
+  const discovered = { ...pro, id: "local/chat" };
+  await expect(controller.switchModel("wrong", { discovered })).rejects.toThrow(/model/);
+  expect(await controller.switchModel(discovered.id, { discovered })).toBe("applied");
+  const { models, modelSwitches } = store.getState();
+  expect(modelSwitches).toEqual([]);
+  expect(models.registry[discovered.id]).toEqual(discovered);
+  expect(models.effective).toEqual({ toolCalling: true, a2uiCatalogIds: ["b", "a"] });
+  store.dispatch({ type: "session/upsert", session: {
+    id: "draft", title: "Travel", tags: [], archived: false, pinned: false, createdAtMs: 0, updatedAtMs: 0,
+    modelId: discovered.id, modelParameters: models.parameters,
+  } });
+  await store.selectSession("draft");
+  expect(store.getState().models.effective).toEqual(models.effective);
+  expect(await controller.switchModel("basic", { discovered: { ...pro, id: "basic" } })).toBe("applied");
+  expect(store.getState().models.registry.basic).toEqual(basic);
+});
+
+test("discovery adds a new model and a marker together only after a successful negotiation", async () => {
+  const { config, store } = setup(vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(null));
+  const controller = createModelController(config);
+  const discovered = { ...basic, id: "local/next" };
+  await expect(controller.switchModel(discovered.id, { discovered })).rejects.toThrow("offline");
+  expect(store.getState().models.registry[discovered.id]).toBeUndefined();
+  expect(store.getState().modelSwitches).toHaveLength(0);
+  expect(await controller.switchModel(discovered.id, { discovered })).toBe("applied");
+  expect(store.getState().modelSwitches).toMatchObject([{ to: discovered.id, afterMessageId: "answer" }]);
+});
+
 test("unknown models and missing sessions are rejected before negotiation", async () => {
   const { config, store } = setup();
   const controller = createModelController(config);

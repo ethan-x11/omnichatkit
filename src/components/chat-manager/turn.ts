@@ -57,7 +57,8 @@ export function startTurn(runtime: OmniChatRuntime, turn: Turn) {
     if (!sessionId) {
       sessionId = "draft_" + crypto.randomUUID();
       store.dispatch({ type: "session/upsert", session: { id: sessionId, title: defaultSessionTitle(turn.text),
-        createdAtMs, updatedAtMs: createdAtMs, tags: [], pinned: false, archived: false, modelId, modelParameters: {} } });
+        createdAtMs, updatedAtMs: createdAtMs, tags: [], pinned: false, archived: false, modelId,
+        modelParameters: initial.models.parameters } });
       if (!store.getState().activeSessionId) store.dispatch({ type: "session/select", sessionId });
     }
     const parts: MessagePart[] = [...turn.files];

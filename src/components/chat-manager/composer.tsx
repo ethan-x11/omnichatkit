@@ -3,7 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { useOmniChat } from "../../hooks/use-omni-chat";
 import { Button, Textarea } from "../../ui/forms";
+import { ModelSelector } from "../model-selector";
 import { accepts, inputModalities, startTurn, type Attachment } from "./turn";
+
+export interface ComposerProps {
+  /** Show a picker beside Send. True loads an OpenAI-compatible GET /api/models on open. */
+  modelSelector?: boolean | { modelsEndpoint: string };
+}
 
 function readFile(file: File, signal: AbortSignal) {
   return new Promise<Attachment>((resolve, reject) => {
@@ -20,7 +26,7 @@ function readFile(file: File, signal: AbortSignal) {
   });
 }
 
-function Draft() {
+function Draft({ modelSelector }: ComposerProps) {
   const runtime = useOmniChat();
   const models = useChatStore(state => state.models);
   const streaming = useChatStore(state => !!state.stream.activeMessageId);
@@ -90,15 +96,18 @@ function Draft() {
         }} />
       <Button variant="borderless" disabled={loading || !modalities.some(m => m !== "text")}
         onClick={() => { picker.current?.click(); }} aria-label="Attach files">
-        <Paperclip size={16} aria-hidden />{loading ? "Reading…" : "Attach"}
+        <Paperclip size={16} aria-hidden /><span>{loading ? "Reading…" : "Attach"}</span>
       </Button>
-      {streaming ? <Button key="stop" onClick={runtime.store.stopStream}><Square size={14} aria-hidden />Stop</Button> :
-        <Button key="send" disabled={disabled} type="submit">Send<ArrowUp size={16} aria-hidden /></Button>}
+      {modelSelector && <ModelSelector modelsEndpoint={modelSelector === true ? "/api/models" : modelSelector.modelsEndpoint} />}
+      {streaming ? <Button key="stop" aria-label="Stop" onClick={runtime.store.stopStream}>
+        <Square size={14} aria-hidden /><span>Stop</span></Button> :
+        <Button key="send" aria-label="Send" disabled={disabled} type="submit">
+          <span>Send</span><ArrowUp size={modelSelector ? 20 : 16} aria-hidden /></Button>}
     </div>
   </form>;
 }
 
-export function Composer() {
+export function Composer(props: ComposerProps = {}) {
   const sessionId = useChatStore(state => state.activeSessionId);
-  return <Draft key={sessionId} />;
+  return <Draft key={sessionId} {...props} />;
 }

@@ -66,7 +66,7 @@ test("changing modalities rechecks files before send and Enter submits a multili
 test("model search, parameters and negotiated limits work by keyboard", async ({ page }) => {
   await page.goto(route);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Travel guide").press("Enter");
+  await button("Model settings").press("Enter");
   const picker = page.getByRole("dialog", { name: "Choose a model" });
   const search = picker.getByRole("searchbox");
   await expect(search).toBeFocused();
@@ -76,8 +76,8 @@ test("model search, parameters and negotiated limits work by keyboard", async ({
   await picker.getByLabel("Max output tokens").fill("512");
   await picker.getByLabel("Reasoning effort").selectOption("high");
   await page.keyboard.press("Escape");
-  await expect(button("Travel guide")).toBeFocused();
-  await button("Travel guide").click();
+  await expect(button("Model settings")).toBeFocused();
+  await button("Model settings").click();
   await expect(picker.getByLabel("Temperature")).toHaveValue("0");
   await expect(picker.getByLabel("Top P")).toHaveValue("0.85");
   await expect(picker.getByLabel("Max output tokens")).toHaveValue("512");
@@ -92,7 +92,7 @@ test("model search, parameters and negotiated limits work by keyboard", async ({
   await expect(text).toBeFocused();
   await text.press("Enter");
   await expect(picker).toBeHidden();
-  await button("Text only").click();
+  await button("Model settings").click();
   await expect(text).toHaveAttribute("aria-selected", "true");
   await expect(picker.getByLabel("Reasoning effort")).toBeDisabled();
   await expect(picker).toContainText("Unavailable for Text only: attachments");
@@ -102,6 +102,44 @@ test("model search, parameters and negotiated limits work by keyboard", async ({
   await expect(page.getByText("Switched to Text only")).toHaveCount(0);
   await button("Previous branch").click();
   await expect(page.getByText("Switched to Text only")).toHaveCount(1);
+});
+
+test("inline picker refreshes endpoint models without sending the draft and routes the next turn", async ({ page }) => {
+  let loads = 0;
+  const id = "local/research-model-with-a-long-name-9b";
+  await page.route("**/api/models", async route => {
+    loads++;
+    await route.fulfill({ json: { defaultModel: "guide", data: [{ id: "guide" }, { id: loads > 1 ? id : "old" }] } });
+  });
+  await page.route("**/api/chat", async route => {
+    const body: unknown = route.request().postDataJSON();
+    await route.fulfill({ body: "Using " + String(body && typeof body === "object" && "model" in body && body.model) });
+  });
+  await page.goto(route);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.getByLabel("Message", { exact: true }).fill("Next train?");
+  await button("Travel guide").click();
+  const menu = page.getByRole("dialog", { name: "Model for this chat" });
+  await expect(menu.getByRole("option", { name: /Travel guide/ })).toContainText("Default");
+  await button("Refresh models").click();
+  const search = menu.getByRole("searchbox");
+  await expect(search).toBeFocused();
+  await search.fill("research");
+  await expect(menu.getByRole("option")).toContainText(id);
+  await search.press("Enter");
+  await expect(menu).toBeHidden();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Next train?");
+  const trigger = button("research-model-with-a-long-name-9b");
+  const send = button("Send");
+  const center = (element: typeof send) => element.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return rect.y + rect.height / 2;
+  });
+  expect(Math.abs(await center(trigger) - await center(send))).toBeLessThan(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await send.click();
+  await expect(page.getByText("Using " + id)).toBeVisible();
+  expect(loads).toBe(2);
 });
 
 test("a measured 500-message conversation follows the latest reply and allows reading older turns", async ({ page }) => {

@@ -1,11 +1,12 @@
 import { appendMessage, editMessage, regenerateFrom, switchBranch, type BranchDraft } from "../branching/branches";
 import { lookup, requireInactiveStream } from "../state/guards";
+import { createModelRegistry } from "../models/registry";
 import { requireHydrated, touchSession } from "./session-cache";
 import { loadThread, removeSession } from "./session-snapshot";
 import type { SessionSnapshot } from "../sessions/types";
 import { reduceToolState, type ToolAction } from "../tools/store";
 import type {
-  CanonicalMessage, MessagePart, ModelCapabilities, ModelParameters, OmniChatError, OmniChatState, SessionRecord,
+  CanonicalMessage, MessagePart, ModelCapabilities, ModelDefinition, ModelParameters, OmniChatError, OmniChatState, SessionRecord,
 } from "../state/types";
 
 export type OmniChatAction =
@@ -23,7 +24,7 @@ export type OmniChatAction =
   | { type: "stream/text"; abortControllerId: string; partId: string; delta: string }
   | { type: "stream/finish"; abortControllerId: string; error?: OmniChatError }
   | { type: "model/select"; modelId: string | null }
-  | { type: "model/switch"; modelId: string; timestamp: number; effective: ModelCapabilities }
+  | { type: "model/switch"; modelId: string; timestamp: number; effective: ModelCapabilities; discovered?: ModelDefinition }
   | { type: "model/parameters"; parameters: ModelParameters }
   | { type: "model/negotiating"; negotiating: boolean };
 
@@ -36,6 +37,8 @@ function activate(state: OmniChatState, session: SessionRecord | null): OmniChat
       activeModelId: session?.modelId ?? null,
       parameters: session?.modelParameters ?? {},
       negotiating: false,
+      ...(state.activeSessionId === null && session?.modelId === state.models.activeModelId &&
+        state.models.effective && { effective: state.models.effective }),
     },
     stream: { status: "idle", activeMessageId: null, abortControllerId: null, lastError: null },
   };
@@ -183,12 +186,18 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
       };
     }
     case "model/switch": {
-      const model = lookup(models.registry, action.modelId, "model");
-      const next = updateModel(state, model.id, { ...model.defaultParameters });
+      const registry = action.discovered && !Object.hasOwn(models.registry, action.modelId)
+        ? { ...models.registry, ...createModelRegistry([action.discovered]) } : models.registry;
+      const model = lookup(registry, action.modelId, "model");
+      const parameters = { ...model.defaultParameters };
+      if (state.activeSessionId === null && action.discovered) {
+        return { ...state, models: { registry, activeModelId: model.id, parameters, negotiating: false, effective: action.effective } };
+      }
+      const next = updateModel(state, model.id, parameters);
       const sessionId = lookup(next.sessionsById, next.activeSessionId, "session").id;
       return {
         ...next,
-        models: { ...next.models, negotiating: false, effective: action.effective },
+        models: { ...next.models, registry, negotiating: false, effective: action.effective },
         modelSwitches: [...state.modelSwitches, {
           type: "model-switch", timestamp: action.timestamp, sessionId, from: models.activeModelId, to: model.id,
           afterMessageId: state.threadIndex[sessionId]?.at(-1) ?? null,
