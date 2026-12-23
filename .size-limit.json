@@ -1,7 +1,7 @@
 [
   { "name": "omnichatkit/core", "path": "dist/core/index.js", "limit": "18 KB", "gzip": true },
   { "name": "omnichatkit/a2ui", "path": "dist/a2ui/index.js", "limit": "40 KB", "gzip": true },
-  { "name": "omnichatkit/a2ui/catalog-basic", "path": "dist/a2ui/catalog-basic/index.js", "limit": "82 KB", "gzip": true },
+  { "name": "omnichatkit/a2ui/catalog-basic", "path": "dist/a2ui/catalog-basic/index.js", "limit": "88 KB", "gzip": true },
   {
     "name": "omnichatkit/ui",
     "path": "dist/ui/index.js",

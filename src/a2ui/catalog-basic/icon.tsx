@@ -6,7 +6,8 @@ import {
   Share2, ShoppingCart, SkipBack, SkipForward, Square, Star, StarHalf, StarOff, Trash2, TriangleAlert,
   Upload, User, Volume, Volume1, Volume2, VolumeX, X,
 } from "lucide-react";
-import type { ContentProps } from "./content";
+import { useControl, type ContentProps } from "./binding";
+import { Feedback } from "./feedback";
 
 const icons = {
   accountCircle: CircleUserRound, add: Plus, arrowBack: ArrowLeft, arrowForward: ArrowRight,
@@ -28,15 +29,19 @@ export interface IconProps extends ContentProps {
   name: IconName | { svgPath: string };
 }
 
-export function Icon({ name, "@accessibility": accessibility }: IconProps) {
-  const label = accessibility?.label;
-  const aria = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
+export function Icon(props: IconProps) {
+  const { name } = props;
+  const control = useControl(props);
+  const { inert: hidden, ...attributes } = control.aria;
+  const aria = attributes["aria-label"] || control.error
+    ? { ...attributes, role: "img", "aria-hidden": hidden ?? false } : { ...attributes, "aria-hidden": true };
   if (typeof name !== "string") {
     const path = name.svgPath;
     if (typeof path !== "string" || !/^[Mm][MmZzLlHhVvCcSsQqTtAaEe0-9.,+\s-]+$/u.test(path)) return null;
-    return <svg {...aria} viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d={path} /></svg>;
+    return <><svg {...aria} viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d={path} /></svg>
+      <Feedback {...control} /></>;
   }
   if (!Object.hasOwn(icons, name)) return null;
   const Glyph = icons[name];
-  return <Glyph {...aria} />;
+  return <><Glyph {...aria} /><Feedback {...control} /></>;
 }

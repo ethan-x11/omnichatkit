@@ -1,6 +1,24 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+test("a registered catalog card links live preference errors and clears them after keyboard edits", async ({ page }) => {
+  await page.goto("/v2-a2ui-lab/controls");
+  const summary = page.getByRole("group", { name: "Seat summary" });
+  await expect(summary).toHaveAttribute("aria-live", "polite");
+  await expect(summary).toContainText("2 seats · Window");
+  const chip = page.getByRole("button", { name: "Window" });
+  await chip.press("Space");
+  await expect(summary).toHaveAttribute("aria-invalid", "true");
+  await expect(summary).toHaveAccessibleDescription("Choose a seat preference");
+  await expect(chip).toBeFocused();
+  await expect(page.getByRole("button", { name: "Reserve seats" })).toBeDisabled();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await chip.press("Space");
+  await expect(summary).not.toHaveAttribute("aria-describedby");
+  await expect(summary.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reserve seats" })).toBeEnabled();
+});
+
 test("catalog editors and incoming passenger data share one surface model", async ({ page }) => {
   await page.goto("/v2-a2ui-lab/controls");
   const model = page.locator("pre");

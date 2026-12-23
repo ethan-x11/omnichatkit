@@ -1,11 +1,6 @@
 import { useCallback, useSyncExternalStore, type ReactNode } from "react";
 import type { ChildList, Component } from "../validation";
-import type { ContentProps } from "./content";
-
-export interface TemplateScope {
-  path: string;
-  index: number;
-}
+import { absolute, type ContentProps, type TemplateScope } from "./binding";
 
 export interface LayoutProps extends ContentProps {
   /** Resolve a component reference in the current surface, carrying the nearest list scope. */
@@ -18,18 +13,11 @@ export interface LayoutProps extends ContentProps {
     };
     getComponent(id: string): Readonly<Component> | undefined;
   };
-  template?: TemplateScope;
 }
 
 export interface ChildrenProps extends LayoutProps {
   children: ChildList;
   align?: "start" | "center" | "end" | "stretch";
-}
-
-export function absolute(path: string, parent?: TemplateScope) {
-  if (path.startsWith("/")) return path;
-  if (!parent) throw new TypeError("Relative child path requires a list template");
-  return (parent.path === "/" ? "" : parent.path) + "/" + String(parent.index) + (path ? "/" + path : "");
 }
 
 // Repeated references are legal. Keep keys stable when unrelated children move.

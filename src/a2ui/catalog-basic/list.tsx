@@ -1,7 +1,9 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef, type CSSProperties } from "react";
 import { ScrollArea } from "../../ui/navigation";
+import { useControl } from "./binding";
 import { useChildren, type ChildrenProps } from "./children";
+import { Feedback } from "./feedback";
 
 export interface ListProps extends ChildrenProps {
   direction?: "vertical" | "horizontal";
@@ -12,11 +14,11 @@ type Items = ReturnType<typeof useChildren>;
 export function List(props: ListProps) {
   const items = useChildren(props);
   const horizontal = props.direction === "horizontal";
-  const label = props["@accessibility"]?.label ?? "List";
+  const control = useControl(props);
+  const aria = { ...control.aria, "aria-label": control.aria["aria-label"] ?? "List" };
   const align = props.align ?? "stretch";
-  if (items.count > 100) return <WindowedList key={props.direction} {...{ items, horizontal, label, align }} />;
-  return (
-    <ScrollArea aria-label={label} orientation={props.direction ?? "vertical"} style={{ maxHeight: "20rem" }}>
+  const list = items.count > 100 ? <WindowedList key={props.direction} {...{ items, horizontal, aria, align }} /> : (
+    <ScrollArea {...aria} orientation={props.direction ?? "vertical"} style={{ maxHeight: "20rem" }}>
       <div role="list" style={{ display: "flex", flexDirection: horizontal ? "row" : "column", alignItems: align,
         gap: "var(--oc-layout-gap, .75rem)" }}>
         {Array.from({ length: items.count }, (_, index) => (
@@ -25,16 +27,17 @@ export function List(props: ListProps) {
       </div>
     </ScrollArea>
   );
+  return <>{list}<Feedback {...control} /></>;
 }
 
 interface WindowProps {
   items: Items;
   horizontal: boolean;
-  label: string;
+  aria: ReturnType<typeof useControl>["aria"];
   align: string;
 }
 
-function WindowedList({ items, horizontal, label, align }: WindowProps) {
+function WindowedList({ items, horizontal, aria, align }: WindowProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const virtual = useVirtualizer({
     horizontal, count: items.count, getItemKey: items.key, getScrollElement: () => viewport.current,
@@ -48,7 +51,7 @@ function WindowedList({ items, horizontal, label, align }: WindowProps) {
     : { height: size, position: "relative" };
   const visible = virtual.getVirtualItems();
   return (
-    <ScrollArea ref={viewport} aria-label={label} orientation={horizontal ? "horizontal" : "vertical"}
+    <ScrollArea ref={viewport} {...aria} orientation={horizontal ? "horizontal" : "vertical"}
       style={{ maxHeight: "20rem" }}>
       <div role="list" style={style}>
         {visible.map(({ index, key, start }, position) => (

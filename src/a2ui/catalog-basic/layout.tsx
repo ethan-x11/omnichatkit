@@ -5,7 +5,9 @@ import { useLayoutTokens } from "../../motion/provider";
 import { Tabs as UITabs } from "../../ui/navigation";
 import { Dialog } from "../../ui/overlays";
 import { Card as UICard, Separator } from "../../ui/surfaces";
+import { useControl, type ContentProps } from "./binding";
 import { referenceKeys, useChildren, type ChildrenProps, type LayoutProps } from "./children";
+import { Feedback } from "./feedback";
 
 const justification = {
   start: "flex-start", center: "center", end: "flex-end", stretch: "stretch",
@@ -31,6 +33,7 @@ function Group({ children }: { children: ReactNode }) {
 function Flex(props: FlexProps & { direction: "row" | "column" }) {
   const { direction, gap, align = "stretch", justify = "start", surface } = props;
   const children = useChildren(props);
+  const control = useControl(props);
   const { a2ui } = useLayoutTokens();
   const style = {
     display: "flex", minWidth: 0, flexDirection: direction, alignItems: align, justifyContent: justification[justify],
@@ -38,7 +41,7 @@ function Flex(props: FlexProps & { direction: "row" | "column" }) {
   };
   return (
     <Group>
-      <div style={style} data-slot={"oc-" + direction}>
+      <div style={style} data-slot={"oc-" + direction} role="group" {...control.aria}>
         <AnimatePresence initial={false}>
           {Array.from({ length: children.count }, (_, index) => {
             const child = surface?.getComponent(children.id(index));
@@ -53,6 +56,7 @@ function Flex(props: FlexProps & { direction: "row" | "column" }) {
           })}
         </AnimatePresence>
       </div>
+      <Feedback {...control} />
     </Group>
   );
 }
@@ -69,23 +73,31 @@ export interface CardProps extends LayoutProps {
   child: string;
 }
 
-export function Card({ child, renderChild, template }: CardProps) {
-  return <UICard>{renderChild(child, template)}</UICard>;
+export function Card(props: CardProps) {
+  const control = useControl(props);
+  return <UICard role="group" {...control.aria}>
+    {props.renderChild(props.child, props.template)}
+    <Feedback {...control} />
+  </UICard>;
 }
 
-export interface DividerProps {
+export interface DividerProps extends ContentProps {
   axis?: "horizontal" | "vertical";
 }
 
-export function Divider({ axis = "horizontal" }: DividerProps) {
-  return <Separator orientation={axis} decorative={false} />;
+export function Divider(props: DividerProps) {
+  const control = useControl(props);
+  return <><Separator {...control.aria} orientation={props.axis ?? "horizontal"} decorative={false} />
+    <Feedback {...control} /></>;
 }
 
 export interface TabsProps extends LayoutProps {
   tabs: readonly { title: string; child: string }[];
 }
 
-export function Tabs({ tabs, renderChild, template, "@accessibility": accessibility }: TabsProps) {
+export function Tabs(props: TabsProps) {
+  const { tabs, renderChild, template } = props;
+  const control = useControl(props);
   const [selected, select] = useState<string>();
   const { tab } = useLayoutTokens();
   const keys = referenceKeys(tabs.map(item => item.child));
@@ -93,7 +105,7 @@ export function Tabs({ tabs, renderChild, template, "@accessibility": accessibil
   if (active === undefined) return null;
   return (
     <Group>
-      <UITabs data-catalog-tabs="" label={accessibility?.label ?? "Tabs"} value={active} onValueChange={select}
+      <UITabs data-catalog-tabs="" role="group" {...control.aria} label={control.aria["aria-label"] ?? "Tabs"} value={active} onValueChange={select}
         items={tabs.map(({ title, child }, index) => ({
           value: keys[index] as string,
           title: <>
@@ -103,6 +115,7 @@ export function Tabs({ tabs, renderChild, template, "@accessibility": accessibil
           </>,
           content: renderChild(child, template),
         }))} />
+      <Feedback {...control} />
     </Group>
   );
 }
@@ -115,17 +128,22 @@ export interface ModalProps extends LayoutProps {
   triggerAsChild?: boolean;
 }
 
-export function Modal({ trigger, content, title, triggerAsChild, surface, renderChild, template, "@accessibility": accessibility }: ModalProps) {
+export function Modal(props: ModalProps) {
+  const { trigger, content, title, triggerAsChild, surface, renderChild, template } = props;
+  const control = useControl(props);
   const [open, setOpen] = useState(false);
   const { a2ui } = useLayoutTokens();
   const opener = renderChild(trigger, template);
   const button = isValidElement(opener) && (opener.type === "button" || surface?.getComponent(trigger)?.component === "Button");
-  return (
-    <Dialog title={title ?? accessibility?.label ?? "Details"} open={open} onOpenChange={setOpen}
+  const dialog = (
+    <Dialog title={title ?? control.aria["aria-label"] ?? "Details"} open={open && !control.aria.inert} onOpenChange={setOpen}
       trigger={opener} asChild={triggerAsChild ?? button}>
       {open && <LazyMotion features={domMax} strict>
         <m.div {...a2ui}>{renderChild(content, template)}</m.div>
       </LazyMotion>}
     </Dialog>
   );
+  return props["@accessibility"] || props["@checks"] ? (
+    <div role="group" {...control.aria}>{dialog}<Feedback {...control} /></div>
+  ) : dialog;
 }

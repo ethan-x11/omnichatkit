@@ -8,17 +8,14 @@ import type { BasicNavigation } from "../functions/navigation";
 import type { Action } from "../validation";
 import { useControl, type ControlProps, type FieldProps } from "./binding";
 import type { LayoutProps } from "./children";
+import { Feedback } from "./feedback";
 
 type Control = ReturnType<typeof useControl>;
-
-function Feedback({ error, errorId }: Pick<Control, "error" | "errorId">) {
-  return error ? <span id={errorId} role="alert" data-slot="oc-field-error">{error}</span> : null;
-}
 
 function Field({ control, label, children }: { control: Control; label: string; children: ReactNode }) {
   return (
     <div data-slot="oc-field">
-      <label>{label}{children}</label>
+      <label inert={control.aria.inert}>{label}{children}</label>
       <Feedback {...control} />
     </div>
   );
@@ -67,7 +64,7 @@ export function Button(props: ButtonProps) {
           {busy && <span data-slot="oc-action-spinner" role="status" aria-label="Working" />}
         </m.button>
       </UIButton>
-      <Feedback errorId={control.errorId} error={error} />
+      <Feedback {...control} error={error} />
     </LazyMotion>
   );
 }
@@ -106,7 +103,7 @@ export function CheckBox(props: CheckBoxProps) {
   const { press } = useLayoutTokens();
   return (
     <div data-slot="oc-field">
-      <label data-slot="oc-choice">
+      <label data-slot="oc-choice" inert={control.aria.inert}>
         <LazyMotion features={domAnimation} strict>
           <span data-slot="oc-check">
             <Checkbox {...control.input} checked={checked} onChange={event => { control.write(event.target.checked); }} />
@@ -138,7 +135,7 @@ export function ChoicePicker(props: ChoicePickerProps) {
   const visible = options.filter(item => item.label.toLowerCase().includes(term));
   const legend = useId();
   return (
-    <fieldset data-slot="oc-field" {...control.input} aria-labelledby={legend}>
+    <fieldset data-slot="oc-field" {...control.input} aria-labelledby={control.aria["aria-label"] ? undefined : legend}>
       <legend id={legend}>{label}</legend>
       {filterable && <Input type="search" aria-label={"Filter " + label} placeholder="Filter options"
         value={query} onChange={event => { setQuery(event.target.value); }} />}

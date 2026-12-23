@@ -1,11 +1,8 @@
 import { createElement, useCallback, useState } from "react";
 import { Skeleton } from "../../ui/skeleton";
 import { sanitizeMediaUrl } from "../security/media-url";
-
-/** Presentation props contain the resolved values of v1.0 bindings. */
-export interface ContentProps {
-  "@accessibility"?: { label?: string };
-}
+import { useControl, type ContentProps } from "./binding";
+import { Feedback } from "./feedback";
 
 export interface TextProps extends ContentProps {
   text: string;
@@ -23,16 +20,20 @@ function inline(text: string) {
   });
 }
 
-export function Text({ text, variant, "@accessibility": accessibility }: TextProps) {
+export function Text(props: TextProps) {
+  const { text, variant } = props;
+  const control = useControl(props);
   const caption = variant === "caption";
   return (
-    <div data-slot="oc-markdown-view" aria-label={accessibility?.label} data-variant={caption ? "caption" : "body"}
+    <div data-slot="oc-markdown-view" role={control.aria["aria-label"] ? "group" : undefined}
+      {...control.aria} data-variant={caption ? "caption" : "body"}
       style={{ fontSize: caption ? "0.8125rem" : "1rem", whiteSpace: "pre-wrap" }}>
       {text.split(/\r?\n/u).map((line, i) => {
         const heading = /^ {0,3}(#{1,5})[ \t]+/u.exec(line);
         if (heading) return createElement("h" + String(heading[1]?.length), { key: i }, inline(line.slice(heading[0].length)));
         return <div key={i}>{line ? inline(line) : <br />}</div>;
       })}
+      <Feedback {...control} />
     </div>
   );
 }
@@ -65,7 +66,9 @@ export function Image(props: ImageProps) {
   return url ? <ImageFrame key={url} {...props} url={url} /> : null;
 }
 
-function ImageFrame({ url, variant = "mediumFeature", fit = "fill", description, "@accessibility": accessibility }: ImageProps) {
+function ImageFrame(props: ImageProps) {
+  const { url, variant = "mediumFeature", fit = "fill", description } = props;
+  const control = useControl(props);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   // Cached responses can finish before React attaches the load and error handlers.
   const checkImage = useCallback((image: HTMLImageElement | null) => {
@@ -74,14 +77,14 @@ function ImageFrame({ url, variant = "mediumFeature", fit = "fill", description,
   if (state === "failed") return null;
   const [width, aspectRatio] = sizes[variant];
   return (
-    <div style={{ position: "relative", width, aspectRatio, maxWidth: "100%", overflow: "hidden",
+    <><div style={{ position: "relative", width, aspectRatio, maxWidth: "100%", overflow: "hidden",
       borderRadius: variant === "avatar" ? "50%" : undefined }}>
       {state === "loading" && <Skeleton style={{ position: "absolute", inset: 0, height: "100%" }} />}
-      <img ref={checkImage} src={url} alt={accessibility?.label ?? description ?? ""} referrerPolicy="no-referrer" data-slot="oc-catalog-image"
+      <img ref={checkImage} {...control.aria} src={url} alt={control.aria["aria-label"] ?? description ?? ""} referrerPolicy="no-referrer" data-slot="oc-catalog-image"
         onLoad={() => { setState("ready"); }} onError={() => { setState("failed"); }}
         style={{ display: "block", width: "100%", height: "100%", objectFit: fit === "scaleDown" ? "scale-down" : fit,
           opacity: state === "ready" ? 1 : 0 }} />
-    </div>
+    </div><Feedback {...control} /></>
   );
 }
 
@@ -92,15 +95,16 @@ export interface VideoProps extends MediaProps {
 }
 
 export function Video(props: VideoProps) {
+  const control = useControl(props);
   const url = source(props.url, props);
   if (!url) return null;
   const { captions } = props;
   const track = source(captions?.url, props);
   return (
-    <video controls playsInline preload="metadata" src={url} poster={source(props.posterUrl, props)}
-      style={{ width: "100%" }} aria-label={props["@accessibility"]?.label}>
+    <><video controls playsInline preload="metadata" src={url} poster={source(props.posterUrl, props)}
+      style={{ width: "100%" }} {...control.aria}>
       {captions && track && <track kind="captions" src={track} srcLang={captions.language} label={captions.label} />}
-    </video>
+    </video><Feedback {...control} /></>
   );
 }
 
@@ -109,7 +113,11 @@ export interface AudioPlayerProps extends MediaProps {
 }
 
 export function AudioPlayer(props: AudioPlayerProps) {
+  const control = useControl(props);
   const url = source(props.url, props);
-  return url ? <audio controls preload="metadata" src={url} style={{ width: "100%" }}
-    aria-label={props["@accessibility"]?.label ?? props.description} /> : null;
+  return url ? <>
+    <audio controls preload="metadata" src={url} style={{ width: "100%" }} {...control.aria}
+      aria-label={control.aria["aria-label"] ?? props.description} />
+    <Feedback {...control} />
+  </> : null;
 }
