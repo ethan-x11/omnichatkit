@@ -24,6 +24,7 @@ import { MCPProbe } from "./mcp-probe";
 import { ClassicProbe } from "./classic-probe";
 import { ValidationProbe } from "./validation-probe";
 import { PointerProbe } from "./pointer-probe";
+import { SurfaceProbe } from "./surface-probe";
 import styles from "./smoke.module.css";
 
 export const metadata = { title: "Import smoke test · OmniChatKit" };
@@ -76,6 +77,7 @@ export default function SmokePage() {
           <ClassicProbe />
           <ValidationProbe />
           <PointerProbe />
+          <SurfaceProbe />
         </div>
       </main>
     </>
