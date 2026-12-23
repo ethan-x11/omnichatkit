@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { AutoScroll } from "../../motion/auto-scroll";
 import { MessageErrorBoundary } from "../provider/boundaries";
@@ -10,11 +10,27 @@ import { MessageItem } from "./message";
 export { Composer, MessageItem };
 export { ReasoningBlock } from "./message";
 
-function row(id: string) {
-  return <MessageErrorBoundary key={id}><MessageItem messageId={id} /></MessageErrorBoundary>;
-}
-
 function Thread({ ids }: { ids: string[] }) {
+  const switches = useChatStore(state => state.modelSwitches);
+  const registry = useChatStore(state => state.models.registry);
+  const session = useChatStore(state => state.activeSessionId);
+  const markers = useMemo(() => {
+    const byMessage = new Map<string, string[]>();
+    for (const { sessionId, afterMessageId, to } of switches) {
+      if (sessionId !== session || afterMessageId === null) continue;
+      const names = byMessage.get(afterMessageId) ?? [];
+      names.push(registry[to]?.displayName ?? to);
+      byMessage.set(afterMessageId, names);
+    }
+    return byMessage;
+  }, [switches, registry, session]);
+  function row(id: string) {
+    return <MessageErrorBoundary key={id}>
+      <MessageItem messageId={id} />
+      {markers.get(id)?.map((name, index) =>
+        <div key={index} data-slot="oc-model-switch">Switched to {name}</div>)}
+    </MessageErrorBoundary>;
+  }
   const viewport = useRef<HTMLDivElement>(null);
   const windowed = ids.length > 100;
   const virtual = useVirtualizer({

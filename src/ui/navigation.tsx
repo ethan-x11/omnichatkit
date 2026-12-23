@@ -131,6 +131,8 @@ export function ScrollArea({ asChild, orientation = "vertical", className, ...pr
 
 export interface CommandItem extends Choice {
   label: string;
+  /** Custom option body. The plain label remains searchable. */
+  content?: ReactNode;
   keywords?: readonly string[];
   icon?: ReactNode;
 }
@@ -142,12 +144,13 @@ interface Actions {
 
 export interface CommandProps extends ContainerProps, Actions {
   label: string;
+  defaultActiveValue?: string | null;
   placeholder?: string;
   empty?: ReactNode;
 }
 
 export function Command({
-  items, label, placeholder, empty = "No results", onSelect, asChild, children, className, ...props
+  items, label, defaultActiveValue, placeholder, empty = "No results", onSelect, asChild, children, className, ...props
 }: CommandProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -156,7 +159,7 @@ export function Command({
   const term = query.trim().toLowerCase();
   const results = items.filter(item => [item.label, ...(item.keywords ?? [])].some(text => text.toLowerCase().includes(term)));
   const enabled = enabledItems(results);
-  const active = enabled.find(item => item.value === current) ?? enabled[0];
+  const active = enabled.find(item => item.value === (current ?? defaultActiveValue)) ?? enabled[0];
   const Root = asChild ? Slot : "div";
   function focus(item?: CommandItem) {
     if (!item) return;
@@ -196,7 +199,7 @@ export function Command({
                 else input.current?.focus();
               }
             }}>
-            {item.icon}{item.label}
+            {item.icon}{item.content ?? item.label}
           </button>
         ))}
       </div>

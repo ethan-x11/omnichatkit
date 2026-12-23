@@ -44,7 +44,9 @@ test("changing modalities rechecks files before send and Enter submits a multili
     name: "map.png", mimeType: "image/png", buffer: Buffer.from("sample"),
   });
   await expect(button("Remove map.png")).toBeVisible();
-  await button("Text only").click();
+  await button("Travel guide").click();
+  await page.getByRole("option", { name: /Text only/ }).click();
+  await expect(page.getByText("Switched to Text only")).toBeVisible();
   await expect(button("Attach files")).toBeDisabled();
   await expect(button("Send")).toBeDisabled();
   const alert = page.getByRole("main").getByRole("alert");
@@ -59,6 +61,47 @@ test("changing modalities rechecks files before send and Enter submits a multili
   await expect(message).toHaveValue("");
   await expect(page.getByRole("region", { name: "Messages" })).toContainText("carriage 4");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("model search, parameters and negotiated limits work by keyboard", async ({ page }) => {
+  await page.goto(route);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Travel guide").press("Enter");
+  const picker = page.getByRole("dialog", { name: "Choose a model" });
+  const search = picker.getByRole("searchbox");
+  await expect(search).toBeFocused();
+  await expect(picker).toBeInViewport({ ratio: 1 });
+  await picker.getByLabel("Temperature").fill("0");
+  await picker.getByLabel("Top P").fill("0.85");
+  await picker.getByLabel("Max output tokens").fill("512");
+  await picker.getByLabel("Reasoning effort").selectOption("high");
+  await page.keyboard.press("Escape");
+  await expect(button("Travel guide")).toBeFocused();
+  await button("Travel guide").click();
+  await expect(picker.getByLabel("Temperature")).toHaveValue("0");
+  await expect(picker.getByLabel("Top P")).toHaveValue("0.85");
+  await expect(picker.getByLabel("Max output tokens")).toHaveValue("512");
+  await expect(picker.getByLabel("Reasoning effort")).toHaveValue("high");
+  await search.fill("unknown");
+  await expect(picker.getByText("No matching models")).toBeVisible();
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await search.fill("fast");
+  await search.press("ArrowDown");
+  const text = picker.getByRole("option", { name: /Text only/ });
+  await expect(text).toBeFocused();
+  await text.press("Enter");
+  await expect(picker).toBeHidden();
+  await button("Text only").click();
+  await expect(text).toHaveAttribute("aria-selected", "true");
+  await expect(picker.getByLabel("Reasoning effort")).toBeDisabled();
+  await expect(picker).toContainText("Unavailable for Text only: attachments");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await button("Close").click();
+  await button("Next branch").click();
+  await expect(page.getByText("Switched to Text only")).toHaveCount(0);
+  await button("Previous branch").click();
+  await expect(page.getByText("Switched to Text only")).toHaveCount(1);
 });
 
 test("a measured 500-message conversation follows the latest reply and allows reading older turns", async ({ page }) => {

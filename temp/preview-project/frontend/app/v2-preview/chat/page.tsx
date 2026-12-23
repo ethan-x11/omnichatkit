@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { MessageSquareText, TrainFront } from "lucide-react";
 import { useState } from "react";
-import { ChatManager, OmniChatProvider, useChatStore, useModelSelection } from "omnichatkit";
+import { ChatManager, ModelSelector, OmniChatProvider, useChatStore, useModelSelection } from "omnichatkit";
 import { createOmniChatStore, type ModelDefinition, type TransportAdapter } from "omnichatkit/core";
 import "omnichatkit/styles.css";
 import styles from "./chat.module.css";
@@ -11,14 +11,18 @@ import styles from "./chat.module.css";
 const models: ModelDefinition[] = ["Travel guide", "Text only"].map((displayName, index) => ({
   id: index ? "text" : "guide", displayName, provider: "Local", contextWindowTokens: 8192,
   modalities: index ? ["text"] : ["text", "image", "file"],
-  capabilities: { reasoning: true, toolCalling: false, a2uiCatalogIds: [], structuredOutputs: false },
+  tier: index ? { latency: "fast", cost: "low" } : { latency: "standard", cost: "medium" },
+  defaultParameters: { temperature: 0.7, maxOutputTokens: 1024, topP: 1, ...(index ? {} : { reasoningEffort: "medium" }) },
+  capabilities: { reasoning: !index, toolCalling: false, a2uiCatalogIds: [], structuredOutputs: false },
 }));
 
 const transport: TransportAdapter = {
   protocol: "custom",
-  async *send({ messages, signal }) {
+  async *send({ messages, signal, forwardedProps }) {
     const attached = Array.isArray(messages.at(-1)?.content);
-    yield { type: "reasoning-delta", delta: "Comparing the sample journey times and transfer options." };
+    if (forwardedProps?.modelId !== "text") {
+      yield { type: "reasoning-delta", delta: "Comparing the sample journey times and transfer options." };
+    }
     const lines = [attached ? "Attachment received. " : "", "The **Coastal Express** departs at **09:15**. ",
       "Take the direct train from platform 6. ", "For a quieter trip, try carriage 4."];
     for (const delta of lines) {
@@ -34,7 +38,7 @@ const transport: TransportAdapter = {
 function demoStore(long: boolean) {
   const store = createOmniChatStore({ instanceId: "rail", models });
   store.dispatch({ type: "session/upsert", session: { id: "trip", title: "Morning departures", pinned: false,
-    archived: false, tags: [], createdAtMs: 1, updatedAtMs: 1, modelId: "guide", modelParameters: {} } });
+    archived: false, tags: [], createdAtMs: 1, updatedAtMs: 1, modelId: "guide", modelParameters: models[0].defaultParameters ?? {} } });
   const text = (value: string) => ({ type: "text" as const, id: "content", text: value, isStreaming: false });
   for (let i = 1; i <= (long ? 500 : 2); i++) {
     const user = i % 2 === 1;
@@ -58,14 +62,13 @@ function demoStore(long: boolean) {
 }
 
 function Controls({ toggle, long }: { toggle: () => void; long: boolean }) {
-  const { activeModel, switchModel, negotiating } = useModelSelection();
+  const { negotiating } = useModelSelection();
   const streaming = useChatStore(state => !!state.stream.activeMessageId);
   return <div className={styles.controls}>
     <button disabled={streaming || negotiating} aria-pressed={long} onClick={toggle}>
       {long ? "Short chat" : "500 messages"}
     </button>
-    <button disabled={streaming || negotiating} aria-pressed={activeModel?.id === "text"}
-      onClick={() => { void switchModel(activeModel?.id === "text" ? "guide" : "text"); }}>Text only</button>
+    <ModelSelector />
   </div>;
 }
 

@@ -1,3 +1,4 @@
+export { ModelSelector, type ModelSelectorProps } from "./components/model-selector";
 export { SessionManager, type SessionManagerProps } from "./components/session-manager";
 export { ChatManager, MessageList, MessageItem, ReasoningBlock, Composer } from "./components/chat-manager";
 export { useToolAction, useToolCalls, useHITL, useInterrupts, type ToolActionDefinition } from "./hooks";

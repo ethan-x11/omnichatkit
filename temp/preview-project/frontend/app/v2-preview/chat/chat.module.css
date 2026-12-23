@@ -6,13 +6,14 @@
 .title h1 { margin: 0 0 4px; font-size: clamp(24px, 4vw, 32px); }
 .title p { font-size: 14px; }
 .controls { display: flex; flex-wrap: wrap; gap: 6px; }
-.controls button { background: white; border: 1px solid #d1d8e7; font-size: 13px; }
-.controls button:hover, .controls button[aria-pressed="true"] { background: #ededff; color: #433cc3; }
+.controls > button { background: white; border: 1px solid #d1d8e7; font-size: 13px; }
+.controls > button:hover, .controls > button[aria-pressed="true"] { background: #ededff; color: #433cc3; }
+.main [data-slot="oc-model-selector"] :is(button, label, input, select, p) { all: revert-layer; box-sizing: border-box; }
 .panel { border-radius: 18px; border: 1px solid #dae1ee; background: white; box-shadow: 0 6px 25px #23335508; }
 .heading { display: flex; gap: 10px; align-items: center; font-weight: 600; padding: 16px 20px; border-bottom: 1px solid #e5eaf3; }
 .heading svg { color: #5053d6; }
 @media (max-width: 500px) {
   .title { margin-block: 16px; }
-  .controls button { padding: 7px 10px; }
+  .controls > button { padding: 7px 10px; }
   .heading { padding: 12px; font-size: 14px; }
 }
