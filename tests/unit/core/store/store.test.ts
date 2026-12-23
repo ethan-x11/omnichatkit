@@ -72,6 +72,28 @@ test("concurrent stores isolate snapshots, input records and subscriptions even 
   expect(a.getInitialState().sessionOrder).toEqual([]);
 });
 
+test("a model switch publishes the session, capabilities and audit marker in one snapshot", () => {
+  const { dispatch, getState, subscribe } = withSession();
+  dispatch({ type: "message/append", message: message() });
+  dispatch({ type: "model/negotiating", negotiating: true });
+  expect(() => { dispatch(start); }).toThrow(/pending/);
+  expect(() => { dispatch({ type: "model/parameters", parameters: {} }); }).toThrow(/pending/);
+  expect(() => { dispatch({ type: "model/select", modelId: "fast" }); }).toThrow(/pending/);
+  const changed = vi.fn();
+  const unsubscribe = subscribe(changed);
+  const effective = { toolCalling: true, a2uiCatalogIds: [] };
+  dispatch({ type: "model/switch", modelId: "fast", timestamp: 3, effective });
+  unsubscribe();
+  expect(changed).toHaveBeenCalledOnce();
+  expect(getState()).toMatchObject({
+    models: { activeModelId: "fast", negotiating: false, effective },
+    sessionsById: { s: { modelId: "fast", modelParameters: model.defaultParameters } },
+    modelSwitches: [{ type: "model-switch", afterMessageId: "reply", from: null, to: "fast" }],
+  });
+  dispatch({ type: "session/upsert", session: session() });
+  expect(getState().models.effective).toBeUndefined();
+});
+
 test("session selection restores model settings without touching message history", () => {
   const store = withSession();
   const { dispatch, getState } = store;

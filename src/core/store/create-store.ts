@@ -1,4 +1,5 @@
 import { createStore } from "zustand/vanilla";
+import { createModelRegistry } from "../models/registry";
 import type { ModelDefinition, OmniChatState } from "../state/types";
 import { lookup, requireInactiveStream } from "../state/guards";
 import { recordToolOutcome } from "../tools/store";
@@ -17,19 +18,6 @@ export interface OmniChatStoreConfig {
 
 function initialState({ instanceId, models = [] }: OmniChatStoreConfig): OmniChatState {
   if (!instanceId.trim()) throw new Error("Expected a non-empty chat instance ID");
-  const registry = new Map<string, ModelDefinition>();
-  for (const model of models) {
-    if (!model.id.trim() || registry.has(model.id)) {
-      throw new Error("Expected unique, non-empty model IDs");
-    }
-    registry.set(model.id, {
-      ...model,
-      modalities: [...model.modalities],
-      capabilities: { ...model.capabilities, a2uiCatalogIds: [...model.capabilities.a2uiCatalogIds] },
-      ...(model.tier && { tier: { ...model.tier } }),
-      ...(model.defaultParameters && { defaultParameters: { ...model.defaultParameters } }),
-    });
-  }
   return {
     instanceId,
     activeSessionId: null,
@@ -41,7 +29,8 @@ function initialState({ instanceId, models = [] }: OmniChatStoreConfig): OmniCha
     branchGraph: {},
     toolCallsById: {},
     pendingInterrupts: [],
-    models: { registry: Object.fromEntries(registry), activeModelId: null, parameters: {}, negotiating: false },
+    modelSwitches: [],
+    models: { registry: createModelRegistry(models), activeModelId: null, parameters: {}, negotiating: false },
     stream: { status: "idle", activeMessageId: null, abortControllerId: null, lastError: null },
     a2ui: { surfacesById: {}, activeDockedSurfaceId: null, pendingAgentCalls: {} },
   };

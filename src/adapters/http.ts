@@ -56,7 +56,7 @@ export async function* post(
 
 /** Keep the reader alive until the consumer finishes decoding the negotiated response. */
 export async function* openPost(
-  protocol: "AG-UI" | "A2A" | "MCP", options: HttpOptions, payload: unknown,
+  protocol: "AG-UI" | "A2A" | "MCP" | "Classic", options: HttpOptions, payload: unknown,
   signal: TransportSignal | undefined, stream: boolean | "auto",
 ) {
   const controller = new host.AbortController();
@@ -87,7 +87,8 @@ export async function* openPost(
   let reader: Reader | undefined;
   try {
     const { url } = options;
-    const accept = stream === "auto" ? "application/json, text/event-stream" : stream ? "text/event-stream" : "application/json";
+    const accept = protocol === "Classic" ? "text/event-stream, application/json, text/plain"
+      : stream === "auto" ? "application/json, text/event-stream" : stream ? "text/event-stream" : "application/json";
     const init = {
       method: "POST", redirect: "error", body: JSON.stringify(payload), signal: controller.signal,
       headers: { ...options.headers, "Content-Type": "application/json", Accept: accept },
@@ -99,7 +100,10 @@ export async function* openPost(
     if (!stream && response.status === 204) return;
     const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
     const sse = type === "text/event-stream";
-    if (stream === "auto" && !sse && type !== "application/json") throw new Error("Invalid MCP content type");
+    const dataStream = protocol === "Classic" && type === "text/plain";
+    if (stream === "auto" && !sse && !dataStream && type !== "application/json") {
+      throw new Error("Invalid " + protocol + " content type");
+    }
     if (stream === true && !sse) {
       throw new Error("Expected text/event-stream from " + protocol);
     }
@@ -113,7 +117,7 @@ export async function* openPost(
         yield chunk.value;
       }
     }
-    yield { sse, chunks: chunks() };
+    yield { sse, dataStream, chunks: chunks() };
   } finally {
     signal?.removeEventListener("abort", abort);
     try {

@@ -3,7 +3,7 @@ import { lookup, requireInactiveStream } from "../state/guards";
 import { requireHydrated, touchSession } from "./session-cache";
 import { reduceToolState, type ToolAction } from "../tools/store";
 import type {
-  CanonicalMessage, MessagePart, ModelParameters, OmniChatError, OmniChatState, SessionRecord,
+  CanonicalMessage, MessagePart, ModelCapabilities, ModelParameters, OmniChatError, OmniChatState, SessionRecord,
 } from "../state/types";
 
 export type OmniChatAction =
@@ -19,6 +19,7 @@ export type OmniChatAction =
   | { type: "stream/text"; abortControllerId: string; partId: string; delta: string }
   | { type: "stream/finish"; abortControllerId: string; error?: OmniChatError }
   | { type: "model/select"; modelId: string | null }
+  | { type: "model/switch"; modelId: string; timestamp: number; effective: ModelCapabilities }
   | { type: "model/parameters"; parameters: ModelParameters }
   | { type: "model/negotiating"; negotiating: boolean };
 
@@ -60,7 +61,9 @@ function upsertSession(state: OmniChatState, input: SessionRecord): OmniChatStat
     return next;
   }
   requireInactiveStream(state);
-  return { ...next, models: { ...state.models, activeModelId: session.modelId, parameters: session.modelParameters } };
+  return { ...next, models: {
+    registry: state.models.registry, activeModelId: session.modelId, parameters: session.modelParameters, negotiating: false,
+  } };
 }
 
 function withParts(state: OmniChatState, message: CanonicalMessage, parts: MessagePart[]): OmniChatState {
@@ -124,6 +127,7 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
       return withParts(state, message, parts);
     }
     case "stream/start": {
+      if (models.negotiating) throw new Error("Model negotiation pending");
       requireInactiveStream(state);
       const message = lookup(state.messagesById, action.messageId, "message");
       if (message.sessionId !== state.activeSessionId || message.role !== "assistant") {
@@ -162,11 +166,28 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
         },
       };
     }
+    case "model/switch": {
+      const model = lookup(models.registry, action.modelId, "model");
+      const next = updateModel(state, model.id, { ...model.defaultParameters });
+      const sessionId = lookup(next.sessionsById, next.activeSessionId, "session").id;
+      return {
+        ...next,
+        models: { ...next.models, negotiating: false, effective: action.effective },
+        modelSwitches: [...state.modelSwitches, {
+          type: "model-switch", timestamp: action.timestamp, sessionId, from: models.activeModelId, to: model.id,
+          afterMessageId: state.threadIndex[sessionId]?.at(-1) ?? null,
+        }],
+      };
+    }
     case "model/select": {
+      if (models.negotiating) throw new Error("Model negotiation pending");
       const model = action.modelId === null ? null : lookup(models.registry, action.modelId, "model");
-      return updateModel(state, action.modelId, { ...model?.defaultParameters });
+      const next = updateModel(state, action.modelId, { ...model?.defaultParameters });
+      delete next.models.effective;
+      return next;
     }
     case "model/parameters":
+      if (models.negotiating) throw new Error("Model negotiation pending");
       return updateModel(state, models.activeModelId, { ...models.parameters, ...action.parameters });
     case "model/negotiating":
       return { ...state, models: { ...models, negotiating: action.negotiating } };

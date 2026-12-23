@@ -1,0 +1,78 @@
+import type { JsonValue } from "../core/state/types";
+import type { TransportSendRequest } from "../core/transport";
+
+type Fields = Record<string, JsonValue>;
+
+export interface ChatApiSchema {
+  apiRequestSchema?: {
+    messagesKey?: string;
+    userMessageKey?: string;
+    extraBody?: Fields;
+    transform?: (payload: Fields) => Fields;
+  };
+  apiResponseSchema?: {
+    /** A singular path such as reply.text or $.choices[0].delta.content. */
+    contentPath?: string;
+    transform?: (raw: Fields) => { content: string; role?: string };
+  };
+}
+
+export function fields(value: unknown): Fields {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid Classic object");
+  return value as Fields;
+}
+
+export function string(value: unknown): string {
+  if (typeof value !== "string") throw new Error("Invalid Classic string");
+  return value;
+}
+
+export function identifier(value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) throw new Error("Invalid Classic identifier");
+  return value;
+}
+
+export function requestBody(request: TransportSendRequest, schema?: ChatApiSchema) {
+  const { messages, threadId, forwardedProps } = request;
+  if (!schema) {
+    return {
+      ...forwardedProps, id: identifier(threadId), trigger: "submit-message",
+      messages: messages.map(({ content, ...message }) => message.parts !== undefined ? message : {
+        ...message, parts: [{ type: "text", text: string(content) }],
+      }),
+    };
+  }
+  const { messagesKey = "messages", userMessageKey, extraBody, transform } = schema.apiRequestSchema ?? {};
+  const body: Fields = { ...extraBody, [identifier(messagesKey)]: [...messages], ...forwardedProps };
+  if (userMessageKey !== undefined) {
+    const user = messages.slice().reverse().find(message => message.role === "user");
+    body[identifier(userMessageKey)] = string(user?.content ?? "");
+  }
+  return transform ? fields(transform(body)) : body;
+}
+
+/** Compile property and numeric index selectors only. No expression evaluation or prototype traversal. */
+export function responseText(schema?: ChatApiSchema["apiResponseSchema"]) {
+  if (schema?.transform) {
+    const transform = schema.transform;
+    return (value: unknown) => string(transform(fields(value)).content);
+  }
+  const path = schema?.contentPath ?? "content";
+  const source = path.startsWith("$") ? path.slice(1) : "." + path;
+  const keys: string[] = [];
+  const selector = /\.([\w-]+)|\[(0|[1-9]\d*)\]/uy;
+  while (selector.lastIndex < source.length) {
+    const match = selector.exec(source);
+    const key = match?.[1] ?? match?.[2];
+    if (!key || ["constructor", "prototype", "__proto__"].includes(key)) throw new Error("Invalid Classic content path");
+    keys.push(key);
+  }
+  return (value: unknown) => {
+    let current = value;
+    for (const key of keys) {
+      if (!current || typeof current !== "object" || !Object.hasOwn(current, key)) throw new Error("Missing Classic content");
+      current = (current as Fields)[key];
+    }
+    return string(current);
+  };
+}

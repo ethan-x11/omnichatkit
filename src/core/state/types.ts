@@ -17,11 +17,13 @@ export interface OmniChatState {
   selectedChildByParent?: Record<string, string>;
   toolCallsById: Record<string, ToolCallRecord>;
   pendingInterrupts: HITLInterrupt[];
+  modelSwitches: readonly ModelSwitchMarker[];
   models: {
     registry: Record<string, ModelDefinition>;
     activeModelId: string | null;
     parameters: ModelParameters;
     negotiating: boolean;
+    effective?: ModelCapabilities;
   };
   stream: {
     status: "idle" | "connecting" | "streaming" | "reconnecting" | "error";
@@ -80,6 +82,20 @@ export interface SessionRecord {
   modelId: string | null;
   modelParameters: ModelParameters;
   etag?: string;
+}
+
+export interface ModelSwitchMarker {
+  readonly type: "model-switch";
+  readonly timestamp: number;
+  readonly sessionId: string;
+  readonly afterMessageId: string | null;
+  readonly from: string | null;
+  readonly to: string;
+}
+
+export interface ModelCapabilities {
+  toolCalling: boolean;
+  a2uiCatalogIds: string[];
 }
 
 export interface ModelParameters {

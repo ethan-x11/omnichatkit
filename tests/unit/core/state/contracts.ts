@@ -38,6 +38,7 @@ export const state: OmniChatState = {
   instanceId: "chat", activeSessionId: session.id,
   sessionsById: { [session.id]: session }, sessionOrder: [session.id],
   hydratedSessionIds: [session.id],
+  modelSwitches: [],
   messagesById: { [message.id]: message }, threadIndex: { [session.id]: [message.id] },
   branchGraph: { [message.id]: [] }, toolCallsById: { [tool.id]: tool }, pendingInterrupts: [interrupt],
   models: { registry: {}, activeModelId: null, parameters: { reasoningEffort: "high" }, negotiating: false },

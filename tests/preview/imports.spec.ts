@@ -9,6 +9,7 @@ test.describe("without JavaScript", () => {
     const server = page.getByRole("region", { name: "Server component" });
     await expect(server.locator("code")).toHaveText([
       "omnichatkit/core", "omnichatkit/a2ui", "omnichatkit/server",
+      "omnichatkit/adapters/ag-ui", "omnichatkit/adapters/a2a", "omnichatkit/adapters/mcp", "omnichatkit/adapters/classic",
     ]);
     await expect(page.getByRole("button", { name: "Test interaction" })).toBeDisabled();
     await expect(page.getByRole("status")).toHaveText("Waiting for JavaScript");
@@ -323,6 +324,34 @@ test("HTTP conflict recovery reloads the server or saves the rejected edit in a 
     await expect(demo).toContainText(action === "Fork" ? "Session · copy" : "Session · trip");
     await expect(demo).toContainText("Messages · 1");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
+test("Classic confirms immediate switches, queues the next turn and maps the legacy reply", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const demo = page.getByRole("region", { name: "Classic transport" });
+  const button = (name: string) => demo.getByRole("button", { name, exact: true });
+  for (const immediate of [true, false]) {
+    await button("Stream sample").click();
+    await expect(demo).toContainText("Kyoto Express");
+    if (immediate) {
+      await button("Switch now").click();
+      await expect(demo).toContainText("Stop this reply");
+      await button("Confirm switch").click();
+      await expect(demo).toContainText("Reply stopped");
+    } else {
+      await button("Next turn").click();
+      await expect(demo).toContainText("Switch queued");
+      await expect(demo).toContainText("departs at 09:00");
+    }
+    await expect(demo).toContainText("Quick → Guide");
+    await expect(demo).toContainText("Tools enabled");
+    await expect(demo).toContainText("Kyoto Express");
+    const response = page.waitForResponse(res => res.url().endsWith("/v2-smoke/classic"));
+    await button("Check platform").click();
+    expect((await response).request().postDataJSON()).toMatchObject({ model: "guide", query: "Which platform?" });
+    await expect(demo).toContainText("Platform 4");
+    await button("Reset sample").click();
   }
 });
 

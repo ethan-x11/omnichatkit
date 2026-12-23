@@ -4,6 +4,9 @@ export type {
 } from "./state/types";
 
 export { createOmniChatStore, type OmniChatStore, type OmniChatStoreConfig } from "./store/create-store";
+export { createModelRegistry } from "./models/registry";
+export type { ModelCapabilities, ModelSwitchMarker } from "./state/types";
+export { createModelController, type ModelControllerOptions, type ModelSwitchResult } from "./models/controller";
 export { reduceOmniChatState, type OmniChatAction } from "./store/reducer";
 export type { SessionHydrationPayload } from "./store/session-cache";
 export {
