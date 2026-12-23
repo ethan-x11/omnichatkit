@@ -1,5 +1,6 @@
 import * as generated from "../schemas/generated/validators";
 import type { ValidationError, Validator } from "../schemas/generated/validators";
+import { catalogRules, rendererCapabilities } from "./catalog";
 import { agentMessage, component, dynamic, functionCommon, isJson, rendererMessage } from "./strict";
 import type {
   A2UIAgentToRendererMessage, A2UIRendererToAgentMessage, A2UIValue, AccessibilityAttributes, Action,
@@ -8,6 +9,7 @@ import type {
 } from "./types";
 
 export type * from "./types";
+export { isA2UIIdentifier } from "./rules";
 export type { ValidationError };
 
 export interface A2UIValidator<T> {
@@ -37,7 +39,7 @@ function guard<T>(schema: Validator, strict?: (value: T) => ValidationError[] | 
 export const validateAgentToRenderer = guard<A2UIAgentToRendererMessage>(generated.validateAgentToRenderer, agentMessage);
 export const validateRendererToAgent = guard<A2UIRendererToAgentMessage>(generated.validateRendererToAgent, rendererMessage);
 export const validateAgentCapabilities = guard<AgentCapabilities>(generated.validateAgentCapabilities);
-export const validateRendererCapabilities = guard<RendererCapabilities>(generated.validateRendererCapabilities);
+export const validateRendererCapabilities = guard<RendererCapabilities>(generated.validateRendererCapabilities, rendererCapabilities);
 export const validateRendererDataModel = guard<RendererDataModel>(generated.validateRendererDataModel);
 
 export const validateComponentId = guard<string>(generated.validateComponentId);
@@ -62,8 +64,22 @@ export const validateAction = guard<Action>(generated.validateAction, dynamic);
 export const validateSurface = guard<{ component?: "Surface"; child?: "root" }>(generated.validateSurface);
 export const validateFunctionResponse = guard<FunctionResponse>(generated.validateFunctionResponse);
 
-export const validateBasicCatalog = guard<BasicCatalog>(generated.validateBasicCatalog);
+export const validateBasicCatalog = guard<BasicCatalog>(generated.validateBasicCatalog, catalogRules);
 export const validateBasicComponent = guard<Record<string, A2UIValue> & { component: string }>(
   generated.validateBasicComponent, component,
 );
 export const validateBasicFunction = guard<FunctionCall>(generated.validateBasicFunction, dynamic);
+
+function decodeKeys(value: A2UIValue): A2UIValue {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(decodeKeys);
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [
+    key.startsWith("@@") ? key.slice(1) : key, decodeKeys(child),
+  ]));
+}
+
+/** Decode a wire DynamicValue once. Treat decoded literal keys as data, never as new expressions. */
+export function decodeLiteralKeys(value: unknown): A2UIValue {
+  if (!validateDynamicValue(value)) throw new TypeError("Invalid A2UI dynamic value");
+  return decodeKeys(value);
+}

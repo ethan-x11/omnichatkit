@@ -1,14 +1,11 @@
 import {
   validateCheckable, validateDataBinding, validateFunctionCall, type ValidationError, type Validator,
 } from "../schemas/generated/validators";
+import { childPath, componentKeys, error, invalidIdentifier, isA2UIIdentifier, mixins } from "./rules";
 import type { A2UIAgentToRendererMessage, A2UIRendererToAgentMessage, A2UIValue } from "./types";
 
 type Fields = Record<string, A2UIValue>;
 type Errors = ValidationError[] | null;
-
-function error(keyword: string, instancePath: string, message: string): ValidationError[] {
-  return [{ keyword, instancePath, schemaPath: "#/" + keyword, params: {}, message }];
-}
 
 // Open schema slots such as updateDataModel.value still need to be JSON on the wire.
 export function isJson(value: unknown, parents = new Set<object>()): boolean {
@@ -31,12 +28,22 @@ function nested(check: Validator, value: unknown, path: string): Errors {
   return (check.errors ?? []).map(issue => ({ ...issue, instancePath: path + issue.instancePath }));
 }
 
-const mixins = new Set(["@weight", "@checks", "@accessibility"]);
-const componentKeys = new Set([...mixins, "@catalogId", "@metadata"]);
-
-function properties(value: Fields, path: string, kind: "component" | "function" | "object"): Errors {
+function properties(value: Fields, path: string, kind: "component" | "function" | "args" | "object"): Errors {
   for (const [key, child] of Object.entries(value)) {
-    const location = path + "/" + key.replaceAll("~", "~0").replaceAll("/", "~1");
+    const location = childPath(path, key);
+    if (kind === "function" && key === "args") {
+      if (!child || typeof child !== "object" || Array.isArray(child)) {
+        return error("type", location, "must be an argument object");
+      }
+      const invalid = properties(child, location, "args");
+      if (invalid) return invalid;
+      continue;
+    }
+    if (kind === "function" && key === "@call") {
+      if (child !== "@index" && !isA2UIIdentifier(child)) return invalidIdentifier(location);
+      continue;
+    }
+    if (kind === "component" && key === "component" && !isA2UIIdentifier(child)) return invalidIdentifier(location);
     if (/^@([^@]|$)/u.test(key)) {
       if (kind === "component" && componentKeys.has(key)) {
         if (mixins.has(key) && Object.hasOwn(value, key.slice(1))) {
@@ -47,9 +54,11 @@ function properties(value: Fields, path: string, kind: "component" | "function" 
           const invalid = nested(validateCheckable, value, path);
           if (invalid) return invalid;
         }
-      } else if (kind !== "function" || key !== "@call") {
+      } else {
         return error("reservedKey", location, "must escape a literal @ key with @@");
       }
+    } else if (kind !== "object" && !isA2UIIdentifier(key)) {
+      return invalidIdentifier(location);
     }
     const invalid = dynamic(child, location);
     if (invalid) return invalid;
