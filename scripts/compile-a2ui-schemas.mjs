@@ -11,7 +11,14 @@ const output = new URL("generated/", schemas);
 
 async function readSchema(name, reviver) {
   const file = new URL(`v1_0/${name}.json`, schemas);
-  return JSON.parse(await readFile(file, "utf8"), reviver);
+  return JSON.parse(await readFile(file, "utf8"), (key, value) => {
+    // Ajv embeds schema objects in the standalone code. Omit prose only,
+    // preserving property schemas named "description" and all error messages.
+    if (typeof value === "string" && ["description", "title", "$comment", "instructions"].includes(key)) {
+      return undefined;
+    }
+    return reviver ? reviver(key, value) : value;
+  });
 }
 
 const ajv = new Ajv2020({

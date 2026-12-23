@@ -1,0 +1,30 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("security checks block risky input and require explicit SVG consent", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const panel = page.getByRole("region", { name: "Regex and media checks" });
+  const input = panel.getByRole("textbox");
+  const status = panel.getByRole("status");
+  await expect(status).toHaveText("Pattern accepted");
+  await panel.getByRole("button", { name: "Nested repeat" }).press("Enter");
+  await expect(status).toContainText("EXPRESSION_ERROR");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await input.fill("^(a|b)+$");
+  await expect(status).toHaveText("Pattern accepted");
+  await panel.getByRole("button", { name: "Media URL" }).click();
+  await expect(status).toHaveText("Media allowed");
+  await input.fill("  javascript:alert(1)");
+  await expect(status).toHaveText("Media blocked");
+  await panel.getByRole("button", { name: "SVG data" }).click();
+  await expect(status).toHaveText("Media blocked");
+  const consent = panel.getByRole("checkbox", { name: "Allow SVG data" });
+  expect(await consent.evaluate(el => el.clientWidth)).toBeLessThan(32);
+  await consent.press("Space");
+  await expect(status).toHaveText("Media allowed");
+  await consent.uncheck();
+  await expect(status).toHaveText("Media blocked");
+  await expect(panel.locator("img, video, audio")).toHaveCount(0);
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await new AxeBuilder({ page }).include("section[aria-labelledby=security-title]").analyze()).violations).toEqual([]);
+});

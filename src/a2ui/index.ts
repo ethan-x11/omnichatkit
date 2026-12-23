@@ -4,6 +4,8 @@ export { SurfaceDataModel, type SurfaceSnapshot } from "./data-model/surface";
 export { coerceDynamicBoolean, type ValidationResult } from "./expressions/coercion";
 export { evaluateCheckRule, evaluateDynamic, type ExpressionContext } from "./expressions/evaluate";
 export { parseFormatString, type FormatPart } from "./expressions/format-string";
+export { validateSafePortableRegex } from "./security/regex-guard";
+export { sanitizeMediaUrl } from "./security/media-url";
 
 /** @internal Entry identifier used by import smoke tests. */
 export const __entry = "omnichatkit/a2ui";

@@ -55,6 +55,14 @@ test("capabilities resolve the offline catalog definition and data models requir
     { version: "1.0", surfaces: { demo: {} } }, { version: "1.0" });
 });
 
+test("schema annotation removal preserves description fields and diagnostics", () => {
+  const validate = validators.validateAccessibilityAttributes;
+  assert.equal(validate({ description: 42 }), false);
+  assert.equal(validate.errors[0].instancePath, "/description");
+  assert.equal(validate.errors[0].message, "must be string");
+  assert.equal(validate({ description: "Play audio" }), true);
+});
+
 test("shared definitions and Basic Catalog references validate real values", () => {
   check(validators.validateComponentId, "saveButton", "invalid id");
   check(validators.validateIndexSystemFunction, { "@call": "@index" }, { "@call": "index" });

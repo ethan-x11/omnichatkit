@@ -27,6 +27,7 @@ import { PointerProbe } from "./pointer-probe";
 import { SurfaceProbe } from "./surface-probe";
 import { ExpressionProbe } from "./expression-probe";
 import { FormatProbe } from "./format-probe";
+import { SecurityProbe } from "./security-probe";
 import styles from "./smoke.module.css";
 
 export const metadata = { title: "Import smoke test · OmniChatKit" };
@@ -82,6 +83,7 @@ export default function SmokePage() {
           <SurfaceProbe />
           <ExpressionProbe />
           <FormatProbe />
+          <SecurityProbe />
         </div>
       </main>
     </>
