@@ -3,8 +3,9 @@ import { frameBytes } from "../stream/frames";
 
 export type ToolCallEvent =
   | { type: "input-delta"; delta: string }
-  | { type: "input-end" }
-  | { type: "request-approval" | "approve" | "execute"; atMs: number }
+  | { type: "input-end"; input?: JsonValue }
+  | { type: "invalid-input" | "abort-input"; atMs: number }
+  | { type: "request-approval" | "approve" | "execute"; atMs: number; args?: Record<string, JsonValue> }
   | { type: "deny"; reason?: string }
   | { type: "cancel"; reason?: string; atMs: number }
   | { type: "success"; output: JsonValue; atMs: number }
@@ -42,14 +43,14 @@ function finishInput(call: StreamingCall): ToolCallRecord {
   return { ...call, inputError: "invalid-arguments" };
 }
 
-function copyOutput(output: JsonValue): JsonValue {
+function copyPayload<T extends JsonValue>(output: T): T {
   const serialized = JSON.stringify(output, (_key: string, value: unknown) => {
     if ((typeof value === "number" && !Number.isFinite(value)) || typeof value === "undefined") {
       throw new TypeError("Invalid JSON tool output");
     }
     return value;
   });
-  return JSON.parse(serialized) as JsonValue;
+  return JSON.parse(serialized) as T;
 }
 
 function elapsed(call: ToolCallRecord, atMs: number) {
@@ -64,14 +65,29 @@ export function reduceToolCall(call: ToolCallRecord, event: ToolCallEvent): Tool
   switch (call.status) {
     case "input-streaming":
       if (event.type === "input-delta") return appendInput(call, event.delta);
-      if (event.type === "input-end") return finishInput(call);
+      if (event.type === "input-end") {
+        if (event.input === undefined) return finishInput(call);
+        const argsText = JSON.stringify(event.input);
+        frameBytes(argsText, argumentLimit);
+        return finishInput({ ...call, argsText });
+      }
       break;
-    case "input-available":
-      if (call.requiresApproval && event.type === "request-approval") return { ...call, status: "awaiting-approval" };
-      if (!call.requiresApproval && event.type === "execute") return { ...call, status: "executing", startedAtMs: event.atMs };
+    case "input-available": {
+      if (event.type === "invalid-input") return { ...call, status: "output-error",
+        error: { code: "INVALID_ARGUMENTS", message: "Invalid tool arguments.", recoverable: true } };
+      if (event.type === "abort-input") return { ...call, status: "cancelled" };
+      if (call.requiresApproval && event.type === "request-approval") {
+        return { ...call, args: event.args ? copyPayload(event.args) : call.args, status: "awaiting-approval" };
+      }
+      if (!call.requiresApproval && event.type === "execute") {
+        return { ...call, args: event.args ? copyPayload(event.args) : call.args, status: "executing", startedAtMs: event.atMs };
+      }
       break;
+    }
     case "awaiting-approval":
-      if (event.type === "approve") return { ...call, status: "executing", startedAtMs: event.atMs };
+      if (event.type === "approve") {
+        return { ...call, args: event.args ? copyPayload(event.args) : call.args, status: "executing", startedAtMs: event.atMs };
+      }
       if (event.type === "deny" || event.type === "cancel") {
         return { ...call, status: event.type === "deny" ? "denied" : "cancelled",
           ...(event.reason !== undefined && { reason: event.reason }) };
@@ -79,7 +95,7 @@ export function reduceToolCall(call: ToolCallRecord, event: ToolCallEvent): Tool
       break;
     case "executing":
       if (event.type === "success") {
-        const output = copyOutput(event.output);
+        const output = copyPayload(event.output);
         return { ...call, status: "output-available", output, durationMs: elapsed(call, event.atMs) };
       }
       if (event.type === "failure") {

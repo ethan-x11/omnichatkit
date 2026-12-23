@@ -6,6 +6,8 @@ import { createOmniChatStore, type OmniChatStore, type OmniChatStoreConfig } fro
 import type { StreamHandle } from "../../core/stream/lifecycle";
 import type { TransportAdapter } from "../../core/transport";
 import { OmniChatContext, type OmniChatRuntime } from "../../hooks/use-omni-chat";
+import { createToolRuntime } from "../../hooks/tool-runtime";
+import { ToolContext } from "../../hooks/use-tool-action";
 import { OmniMotionProvider, type OmniMotionProviderProps } from "../../motion/provider";
 import { ThemeScope, type ThemeScopeProps } from "../../ui/theme-scope";
 import { withMiddleware, type OmniChatMiddleware } from "./middleware";
@@ -27,7 +29,8 @@ export interface OmniChatProviderProps {
   children?: ReactNode;
 }
 
-function createScope(store: OmniChatStore, registry: CatalogRegistry, transport: TransportAdapter) {
+function createScope(store: OmniChatStore, registry: CatalogRegistry, transport: TransportAdapter, telemetry: OmniChatConfig["telemetry"]) {
+  const tools = createToolRuntime(store);
   let current = transport;
   let active: StreamHandle | undefined;
   const processor = new A2UIMessageProcessor({ registry, transport: {
@@ -40,7 +43,7 @@ function createScope(store: OmniChatStore, registry: CatalogRegistry, transport:
     const adapter = current;
     active = store.startStream({
       messageId,
-      open: ({ signal }) => adapter.send({ ...request, signal }),
+      open: ({ signal }) => tools.send(adapter, messageId, request, signal, telemetry),
       onEvent(event) {
         if (event.type === "a2ui" && !processor.process(event.payload)) throw new Error("Invalid A2UI stream event");
         onEvent?.(event);
@@ -51,8 +54,8 @@ function createScope(store: OmniChatStore, registry: CatalogRegistry, transport:
 
   let mounted = false;
   return {
-    processor, startStream,
-    update(adapter: TransportAdapter) { current = adapter; },
+    processor, startStream, tools,
+    update(adapter: TransportAdapter, sink: OmniChatConfig["telemetry"]) { current = adapter; telemetry = sink; },
     mount() {
       mounted = true;
       return () => {
@@ -73,13 +76,13 @@ function CatalogRegistryProvider({ store, config, children }: Required<Pick<Omni
   }
   const registry = useMemo(() => new CatalogRegistry([basicCatalog, ...catalogs]), [catalogs]);
   const transport = useMemo(() => withMiddleware(config.transport, config.middleware ?? []), [config.transport, config.middleware]);
-  const scope = useMemo(() => createScope(store, registry, transport), [store, registry]);
-  useLayoutEffect(() => { scope.update(transport); }, [scope, transport]);
+  const scope = useMemo(() => createScope(store, registry, transport, config.telemetry), [store, registry]);
+  useLayoutEffect(() => { scope.update(transport, config.telemetry); }, [scope, transport, config.telemetry]);
   useLayoutEffect(() => scope.mount(), [scope]);
   const value = useMemo(() => ({
     store, registry, transport, processor: scope.processor, startStream: scope.startStream,
   }), [store, registry, transport, scope]);
-  return <OmniChatContext value={value}>{children}</OmniChatContext>;
+  return <OmniChatContext value={value}><ToolContext value={scope.tools}>{children}</ToolContext></OmniChatContext>;
 }
 
 /** Store settings initialize once. Use a new React key to start a fresh chat instance. */

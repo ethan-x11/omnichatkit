@@ -98,6 +98,23 @@ test("the transition matrix rejects skipped approvals, repeated decisions and al
   }
 });
 
+test("validated and edited arguments are owned by the reducer and cannot bypass approval", () => {
+  const args = { stops: ["Central"] };
+  const complete = reduceToolCall(streaming, { ...end, input: args });
+  const approved = reduceToolCall(waiting, { ...approve, args });
+  const pending = reduceToolCall(gated, { ...request, args });
+  const automatic = reduceToolCall(ready, { ...execute, args });
+  args.stops.push("Unexpected");
+  for (const record of [complete, approved, pending, automatic]) {
+    expect(record.args).toEqual({ stops: ["Central"] });
+  }
+  expect(() => reduceToolCall(gated, { ...execute, args })).toThrow(/transition/);
+  expect(reduceToolCall(gated, { type: "invalid-input", atMs: 10 })).toMatchObject({
+    status: "output-error", error: { code: "INVALID_ARGUMENTS" },
+  });
+  expect(reduceToolCall(ready, { type: "abort-input", atMs: 10 }).status).toBe("cancelled");
+});
+
 test("execution timing excludes approval and final results own their payload", () => {
   const approved = reduceToolCall(reduceToolCall(gated, request), approve);
   expect(approved).toMatchObject({ status: "executing", startedAtMs: 20 });

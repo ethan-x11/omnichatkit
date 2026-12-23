@@ -640,6 +640,19 @@
   @keyframes oc-jump-in { from { transform: translateY(12px) scale(.94); opacity: 0; } }
   @keyframes oc-jump-fade { from { opacity: 0; } }
 
+  [data-omnichat-root] [data-slot="oc-review"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+    padding: 1rem;
+    background: var(--oc-bg);
+    border: 1px solid var(--oc-border);
+    border-radius: .875rem;
+    overflow-wrap: anywhere;
+  }
+  [data-omnichat-root] [data-slot="oc-review"] :is(pre, textarea) { white-space: pre-wrap; font-family: ui-monospace, monospace; }
+  [data-omnichat-root] [data-slot="oc-review"] > div:last-child { display: flex; flex-wrap: wrap; gap: .5rem; }
+  [data-omnichat-root] [data-slot="oc-review"] [role="alert"] { color: var(--oc-destructive); }
   [data-omnichat-root] [data-slot="oc-tool"] {
     min-width: 0;
     color: var(--oc-fg);

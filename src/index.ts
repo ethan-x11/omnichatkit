@@ -1,3 +1,7 @@
+export { useToolAction, useToolCalls, useHITL, useInterrupts, type ToolActionDefinition } from "./hooks";
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- Preserve the v1 hook name during migration.
+export { useAGUIAction } from "./hooks/use-tool-action";
+export { HITLInterruptBar } from "./components/tools/interrupt-bar";
 export { ToolCallView, ToolCallContainer, type ToolCallViewProps, type ToolCallContainerProps } from "./components/tools";
 export type {
   ToolCallCustomizationConfig, ToolCallDefaults, ToolRendererComponent, ToolRendererProps, ToolRendererRegistry,
