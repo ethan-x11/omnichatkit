@@ -79,6 +79,9 @@
 }
 .sample dt { color: #495775; font-size: 13px; }
 .sample dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.notes { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #dce0f4; }
+.notes summary { cursor: pointer; padding: 10px 0; color: #433cc3; font-weight: 600; }
+.notes p { color: #495775; padding-bottom: 4px; }
 @media (max-width: 920px) {
   .sessions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

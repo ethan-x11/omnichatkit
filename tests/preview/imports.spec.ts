@@ -121,3 +121,25 @@ test("the stream sample batches text and resets timing on replay", async ({ page
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("inline tags and provider events render separate timed notes and the same reply", async ({ page }) => {
+  await page.goto("/v2-smoke");
+  const demo = page.getByRole("region", { name: "Reasoning extraction" });
+  const reply = demo.locator('[aria-live="polite"]');
+  const summary = demo.locator("summary");
+  const notes = demo.getByText("Departure at 09:00. Journey time of 45 minutes.");
+  for (const name of ["Run inline tags", "Run provider events"]) {
+    await demo.getByRole("button", { name }).click();
+    await expect(summary).toHaveText("Thinking…");
+    await expect(reply).toHaveText("Waiting for the reply.");
+    await expect(summary).toHaveText(/^Thought for \d+\.\ds$/);
+    await expect(reply).toHaveText("The train arrives at 09:45.");
+    await expect(notes).toBeHidden();
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(notes).toBeVisible();
+    await summary.click();
+    await expect(notes).toBeHidden();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

@@ -9,6 +9,9 @@ export type { SessionHydrationPayload } from "./store/session-cache";
 export { StreamFrameRouter, type StreamFrameRouterOptions } from "./stream/router";
 export type { NormalizedStreamEvent, TextDelta } from "./stream/frames";
 export {
+  ReasoningExtractor, type ReasoningExtractorOptions, type ReasoningStreamEvent,
+} from "./reasoning/extractor";
+export {
   createTelemetry, type AuditEvent, type TelemetryMetricName, type TelemetrySink,
   type TelemetrySpan, type TelemetrySpanName,
 } from "./telemetry/sink";
