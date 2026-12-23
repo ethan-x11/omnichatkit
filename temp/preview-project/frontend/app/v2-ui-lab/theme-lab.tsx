@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { ThemeScope, type AccentSeed, type Theme } from "omnichatkit/ui";
 import { RailScene } from "./rail-scene";
+import { TripPreferences } from "./trip-preferences";
 import styles from "./lab.module.css";
 
 const themes = [
@@ -51,7 +52,7 @@ function CopyTheme({ theme, seed }: { theme: Theme; seed: AccentSeed }) {
   );
 }
 
-function Preview({ theme, seed }: { theme: typeof themes[number]; seed: AccentSeed }) {
+function Preview({ theme, seed, forms }: { theme: typeof themes[number]; seed: AccentSeed; forms: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const heading = useId();
   const details = useId();
@@ -62,7 +63,7 @@ function Preview({ theme, seed }: { theme: typeof themes[number]; seed: AccentSe
         <h2 id={heading}><Icon size={19} />{theme.name}</h2>
         <CopyTheme theme={theme.id} seed={seed} />
       </div>
-      <div className={styles.conversation}>
+      {forms ? <TripPreferences theme={theme.id} /> : <div className={styles.conversation}>
         <div className={styles.question}>Show my trip to Kyoto</div>
         <div className={styles.reply}>
           <span className={styles.avatar}><Sparkles size={16} /></span>
@@ -85,12 +86,12 @@ function Preview({ theme, seed }: { theme: typeof themes[number]; seed: AccentSe
             </button>
           </div>
         </div>
-      </div>
+      </div>}
     </ThemeScope>
   );
 }
 
-export function ThemeLab() {
+export function ThemeLab({ forms }: { forms: boolean }) {
   const [seed, setSeed] = useState<AccentSeed>(swatches[0]);
   const [single, setSingle] = useState(false);
   const [selected, setSelected] = useState<Theme>("light");
@@ -99,8 +100,8 @@ export function ThemeLab() {
     <>
       <div className={styles.intro}>
         <div>
-          <h1>Theme playground</h1>
-          <p>Adjust the accent color to see how it looks across themes.</p>
+          <h1>{forms ? "Form controls" : "Theme playground"}</h1>
+          <p>{forms ? "Try trip preferences in each theme. Changes stay in this preview." : "Adjust the accent color to see how it looks across themes."}</p>
         </div>
         <div className={styles.segment} role="group" aria-label="Preview layout">
           <button type="button" aria-pressed={!single} onClick={() => setSingle(false)}><Columns3 size={16} />Compare</button>
@@ -150,7 +151,7 @@ export function ThemeLab() {
       )}
       <div className={single ? styles.single : styles.comparison}>
         {themes.filter(theme => !single || theme.id === selected).map(theme => (
-          <Preview key={theme.id} theme={theme} seed={seed} />
+          <Preview key={theme.id} theme={theme} seed={seed} forms={forms} />
         ))}
       </div>
     </>

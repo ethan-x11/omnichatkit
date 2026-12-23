@@ -13,6 +13,9 @@
 .bar a:hover { text-decoration: underline; }
 .divider { margin: 0 4px; color: #b8bfd1; }
 .lab { font-size: 16px; font-weight: 500; color: #5a6278; }
+.examples { display: flex; align-self: stretch; gap: 22px; border: none; box-shadow: none; padding: 0; margin-left: 24px; }
+.examples a { color: #545f77; border-block: 3px solid transparent; }
+.examples a[aria-current] { color: #494abe; border-bottom-color: #5053d6; }
 .main { padding: clamp(24px, 4vw, 46px) 0 48px; }
 .intro { justify-content: space-between; gap: 18px; }
 .intro h1 { margin: 0 0 6px; font-size: clamp(28px, 3vw, 37px); font-weight: 680; letter-spacing: -.045em; }
@@ -104,6 +107,23 @@
 .action { margin-top: 16px; background: var(--oc-accent); color: var(--oc-accent-fg); font-weight: 650; width: 100%; min-height: 44px; border-radius: 10px; }
 .action:hover { background: var(--oc-accent-hover); }
 .action:active { background: var(--oc-accent-active); }
+.preferences { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: clamp(14px, 1.6vw, 22px); }
+/* Let the package layer style these controls without the explorer's global input and button rules. */
+.preferences :is(input, button, label) { all: revert-layer; }
+.preferences label { display: block; font-weight: 550; margin-bottom: 6px; cursor: pointer; }
+.destination, .destination span, .toggle, .bag, .actions { display: flex; align-items: center; gap: 10px; }
+.destination { gap: 14px; border-bottom: 1px solid var(--edge); padding-bottom: 16px; }
+.destination > div:first-child { width: 34%; border-radius: 9px; overflow: hidden; }
+.destination > div:first-child svg { width: 150%; margin-left: -26%; }
+.destination strong { font-size: 16px; letter-spacing: -.3px; }
+.destination span, .minutes span { font-size: 13px; color: var(--oc-fg-muted); font-variant-numeric: tabular-nums; gap: 6px; }
+.toggle { justify-content: space-between; }
+.minutes { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; }
+.minutes input { grid-column: 1 / -1; }
+.preferences :is(.toggle, .minutes, .bag) label { margin-bottom: 0; }
+.actions { padding-top: 2px; }
+.actions button[type="reset"] { padding: 0; width: 42px; }
+.actions button[type="submit"] { flex: 1; padding-inline: 6px; }
 @media (max-width: 1050px) {
   .comparison { gap: 12px; }
   .conversation { padding: 16px 12px 12px; gap: 14px; }
@@ -119,7 +139,9 @@
   .intro { flex-wrap: wrap; }
 }
 @media (max-width: 670px) {
-  .bar { min-height: 60px; font-size: 16px; gap: 7px; }
+  .bar { min-height: 60px; font-size: 16px; gap: 7px; flex-wrap: wrap; padding-top: 10px; }
+  .examples { order: 1; width: 100%; margin: 0; min-height: 40px; }
+  .examples a { margin: 0; }
   .bar a { font-size: 13px; gap: 4px; }
   .lab, .divider { display: none; }
   .intro p { font-size: 14px; }

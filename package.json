@@ -33,6 +33,8 @@
     "test:build": "node --test tests/build/entries.test.mjs tests/build/rsc-boundaries.test.mjs tests/build/link-preview.test.mjs && pnpm verify:csp",
     "test": "pnpm test:build && pnpm test:lint && pnpm test:deps && vitest run",
     "test:unit": "node scripts/test-unit.mjs",
+    "test:components": "vitest run tests/components",
+    "test:a11y": "vitest run tests/a11y",
     "test:visual": "playwright test tests/visual",
     "test:preview": "playwright test --config tests/preview/playwright.config.ts",
     "storybook": "storybook dev --host 127.0.0.1 --port 6006 --disable-telemetry",
