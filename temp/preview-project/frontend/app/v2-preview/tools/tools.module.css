@@ -1,0 +1,16 @@
+.link { margin-left: auto; font-size: 14px; color: #433cc3; font-weight: 600; }
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 24px; margin-block: 28px; }
+.controls { display: grid; gap: 20px; padding: 16px; border: 1px solid #dce2ed; border-radius: 14px; background: white; }
+.controls h2 { font-size: 14px; margin: 0 0 8px; }
+.options { display: grid; gap: 2px; }
+.options button[aria-pressed="true"] { color: #433cc3; background: #ededff; font-weight: 600; }
+.viewer [data-omnichat-root] { border-radius: 14px; }
+.viewer [data-omnichat-root] button { all: revert-layer; box-sizing: border-box; }
+.next { background: #433cc3; color: white; margin-top: 16px; }
+.next:hover { background: #36319d; }
+@media (max-width: 740px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 16px; }
+  .controls { gap: 12px; }
+  .options { display: flex; flex-wrap: wrap; }
+  .options button { padding: 6px 8px; }
+}

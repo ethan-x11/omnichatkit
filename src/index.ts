@@ -1,3 +1,4 @@
+export { ToolCallView, type ToolCallViewProps } from "./components/tools";
 export { OmniChatProvider, type OmniChatConfig, type OmniChatProviderProps, type OmniChatMiddleware } from "./components/provider";
 export { MessageErrorBoundary, ToolCallErrorBoundary,
   type MessageErrorBoundaryProps, type ToolCallErrorBoundaryProps } from "./components/provider/boundaries";

@@ -123,6 +123,7 @@ export default function ProviderPreview() {
       <header><div className="bar">
         <span className="logo"><Layers size={22} /></span>
         <strong>Provider lab</strong>
+        <Link href="/v2-preview/tools" className={styles.link}>Tool lab</Link>
         <Link href="/v2-a2ui-lab" className={styles.link}>A2UI lab</Link>
       </div></header>
       <main>
