@@ -24,7 +24,7 @@ const examples = {
   overlays: ["Overlays", "Open a travel tool or hover over Tooltip. Press Escape to dismiss."],
   navigation: ["Navigation and commands", "Find a stop or use the trip menu to explore the route."],
   markdown: ["Streaming Markdown", "Edit the source or replay the sample to watch it render across themes."],
-  motion: ["Motion playground", "Pick a preset in each theme, then advance the train or open stop details."],
+  motion: ["Motion playground", "Choose a preset, advance the train or start a stream of trip updates."],
 } as const;
 
 export type LabExample = keyof typeof examples;

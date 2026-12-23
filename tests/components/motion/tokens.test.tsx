@@ -50,14 +50,19 @@ test("minimal keeps only short fades and disables travel for layout targets", ()
 
 test("reduced motion replaces slides with fades and renders messages and layout swaps instantly", () => {
   const tokens = createMotionTokens("snappy", true);
-  for (const key of ["drawer", "sheet", "popover"] as const) {
+  for (const key of ["drawer", "sheet", "modal", "popover"] as const) {
     expect(tokens[key].initial).toEqual({ opacity: 0 });
+    expect(tokens[key].animate).toEqual({ opacity: 1 });
+    expect(tokens[key].exit).toEqual({ opacity: 0 });
     expect(tokens[key].transition).toEqual({ duration: 0.1 });
   }
   expect(tokens.floating.transition).toEqual({ duration: 0 });
   expect(tokens.tab.transition).toEqual({ duration: 0 });
-  expect(tokens.message.initial).toBe(false);
-  expect(tokens.a2ui.initial).toBe(false);
+  for (const key of ["message", "a2ui"] as const) {
+    expect(tokens[key].initial).toBe(false);
+    expect(tokens[key].animate).toEqual({ opacity: 1 });
+    expect(tokens[key].transition).toEqual({ duration: 0 });
+  }
   expect(tokens.accordion).not.toContain("grid-template-rows");
 });
 

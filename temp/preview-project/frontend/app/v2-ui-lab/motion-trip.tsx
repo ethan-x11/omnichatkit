@@ -4,6 +4,7 @@ import { button as MotionButton, div as MotionDiv, span as MotionSpan } from "mo
 import { MotionAccordion, OmniMotionProvider, useOmniMotion, type MotionPreset } from "omnichatkit/motion";
 import { Button, type Theme } from "omnichatkit/ui";
 import { RailScene } from "./rail-scene";
+import { MotionUpdates } from "./motion-updates";
 import styles from "./motion.module.css";
 
 const stops = [
@@ -78,6 +79,7 @@ export default function MotionTrip({ theme }: { theme: Theme }) {
         ))}
       </div>
       <Journey theme={theme} />
+      <MotionUpdates theme={theme} />
     </OmniMotionProvider>
   );
 }

@@ -18,6 +18,7 @@ export interface MotionTokens {
   focus: string;
   drawer: Entrance;
   sheet: Entrance;
+  modal: Entrance;
   backdrop: Entrance;
   floating: { transition: Spring | Fade };
   canvas: Entrance;
@@ -75,6 +76,7 @@ export function createMotionTokens(motionPreset: MotionPreset = "fluid", reduced
     focus: off ? "none" : "opacity 120ms cubic-bezier(0.2, 0, 0, 1)",
     drawer: entrance({ y: "100%" }, { y: 0 }, slide),
     sheet: entrance({ x: "100%" }, { x: 0 }, slide),
+    modal: entrance({ y: 8 }, { y: 0 }, slide),
     backdrop: entrance({}, {}, { duration: 0.18, ease: "easeOut" }),
     floating: { transition: spatial ? spring(340, 32, 1) : instant },
     canvas: entrance({ x: "100%" }, { x: 0 }, spring(320, 34, 1)),

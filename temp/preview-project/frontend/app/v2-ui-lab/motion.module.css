@@ -72,3 +72,34 @@
 .footer button span { display: flex; }
 .footer button { all: revert-layer; }
 .footer button[data-slot] { gap: 6px; padding-inline: 12px; white-space: nowrap; }
+.updates { border-top: 1px solid var(--edge); padding: 12px clamp(12px, 1.5vw, 20px) 14px; }
+.updateHeader, .updateHeader strong { display: flex; align-items: center; gap: 7px; }
+.updateHeader { justify-content: space-between; margin-bottom: 10px; }
+.updateHeader strong { font-size: 15px; letter-spacing: -.2px; }
+.updateHeader button {
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--oc-fg);
+  border: 1px solid var(--oc-border);
+}
+.updateHeader button:hover { background: var(--oc-surface); }
+.feed {
+  height: 158px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--oc-surface);
+  font-size: 13px;
+}
+.feed ol { list-style: none; padding: 4px 12px; margin: 0; }
+.feed li { display: flex; gap: 12px; padding-block: 8px; }
+.feed li + li { border-top: 1px solid var(--edge); }
+.feed time { color: var(--oc-fg-muted); font-variant-numeric: tabular-nums; }
+.updates [data-slot="oc-jump"] {
+  all: revert-layer;
+  inset-inline: auto 0;
+  bottom: -46px;
+  font-size: 13px;
+}
+.hint { display: flex; align-items: center; margin-top: 10px; font-size: 12px; color: var(--oc-fg-muted); min-height: 36px; }
+.updates:has([data-slot="oc-jump"]) .hint { padding-inline-end: 126px; }
