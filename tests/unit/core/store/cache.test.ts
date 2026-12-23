@@ -25,6 +25,28 @@ function populate(config: Partial<OmniChatStoreConfig> = {}) {
   return store;
 }
 
+test("switching to an evicted session aborts the active transport before rehydration", async () => {
+  const signals: AbortSignal[] = [];
+  const store = populate({ rehydrate: id => {
+    expect(signals[0]?.aborted).toBe(true);
+    return Promise.resolve({ messages: [message(id)] });
+  } });
+  add(store, "f");
+  store.dispatch({ type: "message/append", message: {
+    ...message("reply"), sessionId: "f", parentId: "f", role: "assistant",
+  } });
+  const run = store.startStream({ messageId: "reply", open({ signal }) {
+    signals.push(signal);
+    return { [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ done: true, value: undefined }) }) };
+  } });
+  store.dispatch({ type: "session/select", sessionId: "f" });
+  expect(() => { store.dispatch({ type: "session/select", sessionId: "a" }); }).toThrow(/selectSession/);
+  expect(signals[0]?.aborted).toBe(false);
+  await store.selectSession("a");
+  expect(await run.done).toBe("stopped");
+  expect(store.getState().activeSessionId).toBe("a");
+});
+
 test("a cache hit updates recency and a miss restores all siblings in one publication", async () => {
   const original = message("b");
   const edited = { ...original, id: "edited" };

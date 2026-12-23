@@ -3,6 +3,7 @@ export type TelemetrySpanName =
 
 export type TelemetryMetricName =
   | "chat.session.cache_hit" | "chat.stream.ttft_ms" | "chat.stream.tokens_per_sec"
+  | "chat.stream.cleanup_error"
   | "tool.execution.duration_ms" | "tool.status.count" | "a2ui.message.validate_ms"
   | "a2ui.message.apply_ms" | "a2ui.frame.dropped_count" | "ui.motion.frame_drop_count";
 

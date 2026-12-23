@@ -174,3 +174,37 @@ test("tool calls show partial input and gate execution and terminal actions", as
     await button("Reset sample").click();
   }
 });
+
+test("stream recovery preserves text and the completed tool across retries, stop and manual resume", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/v2-smoke");
+  const demo = page.getByRole("region", { name: "Stream recovery" });
+  const button = (name: string) => demo.getByRole("button", { name });
+  const partial = "Your train departs at 09:00.";
+  const full = partial + " It arrives at 09:45.";
+  await expect(button("Drop once")).toBeEnabled();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+  await button("Keep dropping").click();
+  await expect(demo).toContainText("reconnecting");
+  await expect(demo).toContainText(partial);
+  await button("Stop stream").click();
+  await page.clock.runFor(1000);
+  await expect(demo).toContainText("Connection attempts · 1");
+  await expect(demo).toContainText("idle");
+  await button("Reset sample").click();
+  await button("Drop once").click();
+  await page.clock.runFor(700);
+  await expect(demo).toContainText(full);
+  await expect(demo).toContainText("Connection attempts · 2");
+  await button("Reset sample").click();
+  await button("Keep dropping").click();
+  await page.clock.runFor(4500);
+  await expect(demo).toContainText("Automatic retries exhausted.");
+  await expect(demo).toContainText("Connection attempts · 4");
+  await expect(demo).toContainText("Platform 4");
+  await expect(demo.getByText(partial, { exact: true })).toBeVisible();
+  await button("Retry").click();
+  await expect(demo.getByText(full, { exact: true })).toBeVisible();
+  await expect(demo).toContainText("Platform 4");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

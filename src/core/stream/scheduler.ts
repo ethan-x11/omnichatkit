@@ -11,6 +11,11 @@ export function now() {
   return host.performance.now();
 }
 
+export function scheduleRetry(callback: () => void, delay: number) {
+  const timer = host.setTimeout(callback, delay);
+  return () => { host.clearTimeout(timer); };
+}
+
 /** Race the next paint against a deadline so suspended RAF cannot strand a batch. */
 export function scheduleFlush(flush: () => void) {
   let pending = true;

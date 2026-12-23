@@ -11,6 +11,7 @@ import { CacheProbe } from "./cache-probe";
 import { StreamProbe } from "./stream-probe";
 import { ReasoningProbe } from "./reasoning-probe";
 import { ToolProbe } from "./tool-probe";
+import { ReconnectProbe } from "./reconnect-probe";
 import styles from "./smoke.module.css";
 
 export const metadata = { title: "Import smoke test · OmniChatKit" };
@@ -48,6 +49,7 @@ export default function SmokePage() {
           <StreamProbe />
           <ReasoningProbe />
           <ToolProbe />
+          <ReconnectProbe />
         </div>
       </main>
     </>

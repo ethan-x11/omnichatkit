@@ -2,6 +2,7 @@ import { createStore } from "zustand/vanilla";
 import type { ModelDefinition, OmniChatState } from "../state/types";
 import { lookup, requireInactiveStream } from "../state/guards";
 import { recordToolOutcome } from "../tools/store";
+import { createStreamRun, type StreamHandle, type StreamOptions } from "../stream/lifecycle";
 import { createTelemetry, type TelemetrySink } from "../telemetry/sink";
 import { activateHydrated, reduceOmniChatState, type OmniChatAction } from "./reducer";
 import { isEvicted, restoreBodies, type SessionHydrationPayload } from "./session-cache";
@@ -52,8 +53,40 @@ export function createOmniChatStore(config: OmniChatStoreConfig) {
   const { rehydrate } = config;
   const telemetry = createTelemetry(config.telemetry);
   let selection = 0;
+  let sequence = 0;
+  let active: ReturnType<typeof createStreamRun> | undefined;
+
+  function startStream(options: StreamOptions): StreamHandle {
+    const abortControllerId = `stream-${String(++sequence)}`;
+    const next = reduceOmniChatState(store.getState(), {
+      type: "stream/start", messageId: options.messageId, abortControllerId,
+    });
+    const run = createStreamRun({ getState: store.getState, dispatch: commit, telemetry }, options, abortControllerId);
+    active = run;
+    store.setState(next, true);
+    run.start();
+    return run.handle;
+  }
+
+  function stopStream() {
+    active?.handle.stop();
+  }
 
   function dispatch(action: OmniChatAction) {
+    if (active && action.type === "stream/finish" && store.getState().stream.abortControllerId === action.abortControllerId) {
+      active.finish(action.error);
+      return;
+    }
+    if (active && action.type === "session/select" && action.sessionId !== store.getState().activeSessionId) {
+      if (action.sessionId !== null && isEvicted(store.getState(), action.sessionId)) {
+        throw new Error("Use selectSession to reload evicted messages first");
+      }
+      stopStream();
+    }
+    commit(action);
+  }
+
+  function commit(action: OmniChatAction) {
     const state = store.getState();
     const next = reduceOmniChatState(state, action);
     if (action.type === "message/append" && !rehydrate &&
@@ -61,6 +94,7 @@ export function createOmniChatStore(config: OmniChatStoreConfig) {
       throw new Error("Configure rehydrate before evicting session history");
     }
     if (action.type === "session/select") selection++;
+    if (action.type === "stream/finish" && state !== next) active = undefined;
     store.setState(next, true);
     if (action.type === "tool/transition") {
       recordToolOutcome(telemetry, lookup(next.toolCallsById, action.toolCallId, "tool call"));
@@ -77,7 +111,8 @@ export function createOmniChatStore(config: OmniChatStoreConfig) {
       }
       return;
     }
-    requireInactiveStream(state);
+    stopStream();
+    requireInactiveStream(store.getState());
     const request = ++selection;
     telemetry.recordMetric("chat.session.cache_hit", 0);
     const span = telemetry.startSpan("chat.session.rehydrate");
@@ -97,6 +132,8 @@ export function createOmniChatStore(config: OmniChatStoreConfig) {
     subscribe: store.subscribe,
     dispatch,
     selectSession,
+    startStream,
+    stopStream,
   };
 }
 
