@@ -7,7 +7,7 @@ export interface AutoScrollProps {
   /** Accessible name of the keyboard-scrollable viewport. */
   "aria-label": string;
   /** Applied to the viewport. Set its block size or max-block-size here. */
-  className?: string;
+  className?: string | undefined;
   children: ReactNode;
   jumpLabel?: string;
   /** Share the scroll element with a windowed list. */

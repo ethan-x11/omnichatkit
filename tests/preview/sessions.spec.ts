@@ -12,6 +12,16 @@ async function open(page: Page) {
   await expect(button(page, "Osaka food tour")).toBeVisible();
 }
 
+test("the customized session search keeps its shortcut and clear action", async ({ page }) => {
+  await open(page);
+  const search = page.getByRole("searchbox");
+  await search.fill("Paris");
+  await expect(page.getByText("No saved trips match “Paris”.")).toBeVisible();
+  await button(page, "Clear search").press("Enter");
+  await expect(search).toHaveValue("");
+  await expect(button(page, "Kyoto day trip")).toBeVisible();
+});
+
 test("switch layouts, navigate sessions by keyboard, rename and restore a transcript", async ({ page }) => {
   await open(page);
   const mobile = (page.viewportSize()?.width ?? 0) < 768;

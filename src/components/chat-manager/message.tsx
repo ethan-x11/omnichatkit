@@ -8,15 +8,16 @@ import { MotionAccordion } from "../../motion/accordion";
 import { Button, Textarea } from "../../ui/forms";
 import { MarkdownView } from "../../ui/markdown-view";
 import { A2UICanvas } from "../a2ui-canvas";
+import type { MessageItemProps } from "../customization";
 import { ToolCallGroup } from "../tools/group";
 import { AttachmentCard } from "./attachment";
 import { startTurn, textOf } from "./turn";
 
 type Reasoning = Extract<MessagePart, { type: "reasoning" }>;
-export function ReasoningBlock({ part }: { part: Reasoning }) {
+export function ReasoningBlock({ part, className }: { part: Reasoning; className?: string | undefined }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
-  return <div data-slot="oc-reasoning">
+  return <div className={className} data-slot="oc-reasoning">
     <Button variant="borderless" aria-controls={id} aria-expanded={expanded} onClick={() => { setExpanded(!expanded); }}>
       {part.status === "thinking" ? "Thinking…" : "Thought for " + ((part.durationMs ?? 0) / 1000).toFixed(1) + "s"}
       <ChevronDown size={15} aria-hidden />
@@ -25,7 +26,9 @@ export function ReasoningBlock({ part }: { part: Reasoning }) {
   </div>;
 }
 
-export function MessageItem({ messageId }: { messageId: string }) {
+export function MessageItem({ messageId, components = {}, classNames: names = {} }: MessageItemProps) {
+  const { MessageAvatar, MessageHeader, MessageText, ReasoningBlock: Reasoning = ReasoningBlock,
+    Attachment = AttachmentCard, MessageActions = "div" } = components;
   const runtime = useOmniChat();
   const message = useChatStore(state => state.messagesById[messageId]);
   const siblings = useChatStore(state => state.messagesById[messageId] && getSiblingInfo(state, messageId));
@@ -42,8 +45,11 @@ export function MessageItem({ messageId }: { messageId: string }) {
   function branch(id: string | null) {
     if (id) runtime.store.dispatch({ type: "branch/switch", messageId: id });
   }
-  return <article data-slot="oc-message" data-role={role} aria-label={label}>
-    <strong>{label}</strong>
+  return <article className={names.messageItem} data-slot="oc-message" data-role={role} aria-label={label}>
+    <strong className={names.messageHeader}>
+      {MessageAvatar && <MessageAvatar className={names.messageAvatar} message={message} />}
+      {MessageHeader ? <MessageHeader message={message}>{label}</MessageHeader> : label}
+    </strong>
     {edit !== undefined ? <form onSubmit={event => {
       event.preventDefault();
       startTurn(runtime, { edit: messageId, text: edit.trim(), files: parts.filter(p => p.type === "attachment") });
@@ -56,12 +62,15 @@ export function MessageItem({ messageId }: { messageId: string }) {
     </form> : <>
       {parts.map(part => {
         switch (part.type) {
-          case "reasoning": return <ReasoningBlock key={part.id} part={part} />;
-          case "text": return role === "assistant" ?
-            <Suspense key={part.id} fallback={<div data-slot="oc-message-text">{part.text}</div>}>
-              <MarkdownView streaming={part.isStreaming}>{part.text}</MarkdownView>
-            </Suspense> : <div key={part.id} data-slot="oc-message-text">{part.text}</div>;
-          case "attachment": return <AttachmentCard key={part.id} file={part} />;
+          case "reasoning": return <Reasoning className={names.reasoningBlock} key={part.id} part={part} />;
+          case "text": {
+            if (MessageText) return <MessageText key={part.id} className={names.messageText} message={message} part={part} />;
+            const text = <div key={part.id} className={names.messageText} data-slot="oc-message-text">{part.text}</div>;
+            return role === "assistant" ? <Suspense key={part.id} fallback={text}>
+              <MarkdownView className={names.messageText} streaming={part.isStreaming}>{part.text}</MarkdownView>
+            </Suspense> : text;
+          }
+          case "attachment": return <Attachment className={names.attachment} key={part.id} file={part} />;
           case "tool-call": return part === group && <ToolCallGroup key={part.id} calls={calls} />;
           case "a2ui-surface": return part.placement === "inline" &&
             <A2UICanvas key={part.id} processor={runtime.processor} surfaceId={part.surfaceId} />;
@@ -69,7 +78,7 @@ export function MessageItem({ messageId }: { messageId: string }) {
         }
       })}
       {!parts.length && role === "assistant" && <div>{pending ? "Responding…" : "No response"}</div>}
-      <div data-slot="oc-message-actions">
+      <MessageActions data-slot="oc-message-actions" className={names.messageActions}>
         {siblings.count > 1 && <>
           <Button variant="borderless" aria-label="Previous branch" disabled={busy || !siblings.previousId}
             onClick={() => { branch(siblings.previousId); }}><ChevronLeft size={16} aria-hidden /></Button>
@@ -80,7 +89,7 @@ export function MessageItem({ messageId }: { messageId: string }) {
         {user && <Button variant="borderless" disabled={busy} onClick={() => { setEdit(textOf(message)); }}>Edit</Button>}
         {role === "assistant" && <Button variant="borderless" disabled={busy}
           onClick={() => { startTurn(runtime, { regenerate: messageId }); }}>Regenerate</Button>}
-      </div>
+      </MessageActions>
     </>}
   </article>;
 }

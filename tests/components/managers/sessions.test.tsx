@@ -21,6 +21,30 @@ function setup(props: SessionManagerProps = {}, records: SessionRecord[] = []) {
   return store;
 }
 
+test("session slots keep focus, actions and filter recovery while honoring existing empty overrides", async () => {
+  setup({
+    slots: { empty: "Original empty" },
+    components: {
+      SessionItem: ({ session }) => <>Trip to {session.title}</>,
+      SessionActions: ({ children }) => <section>{children}</section>,
+      SessionSearchEmpty: ({ query }) => <>No trips to {query}</>,
+      SessionEmpty: () => <>Replacement empty</>,
+    },
+    classNames: { sessionManager: "manager", sessionRow: "row", sessionItem: "item", sessionSearchEmpty: "missing" },
+  }, [{ ...input, id: "a" }]);
+  expect(button("Trip to Kyoto").closest(".manager .row .item")).toBeTruthy();
+  expect(screen.getByText("Rename").closest("section")).toBeTruthy();
+  key(button("Trip to Kyoto"), "F2");
+  key(screen.getByLabelText("Session title"), "Escape");
+  expect(document.activeElement).toBe(button("Trip to Kyoto"));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Nara" } });
+  expect((await screen.findByText("No trips to Nara")).className).toBe("missing");
+  fireEvent.click(button("Clear search"));
+  await screen.findByText("Trip to Kyoto");
+  fireEvent.click(button("Archived"));
+  expect(screen.getByText("Original empty")).toBeDefined();
+});
+
 test("keyboard navigation has one session tab stop and supports select, rename, escape and search", async () => {
   const store = setup({}, [{ ...input, id: "a" }, { ...input, id: "b", title: "Osaka" }]);
   expect(button("Kyoto").tabIndex).toBe(0);

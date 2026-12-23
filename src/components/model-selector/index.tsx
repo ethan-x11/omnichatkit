@@ -1,8 +1,7 @@
 import { Check, ChevronDown, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import * as m from "motion/react-m";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { ModelControllerOptions } from "../../core/models/controller";
-import type { ModelDefinition, ModelParameters } from "../../core/state/types";
+import { useLayoutEffect, useRef, useState } from "react";
+import { twMerge } from "tailwind-merge";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { useModelSelection } from "../../hooks/use-model-selection";
 import { useOmniChat } from "../../hooks/use-omni-chat";
@@ -11,25 +10,12 @@ import { Button, Input, Select } from "../../ui/forms";
 import { Command } from "../../ui/navigation";
 import { Popover } from "../../ui/overlays";
 import { inputModalities } from "../chat-manager/turn";
+import type { ModelControls, ModelSelectorProps } from "../customization";
 import { useDiscovery } from "./discovery";
 
-interface Controls {
-  model: ModelDefinition;
-  parameters: ModelParameters;
-  setParameters: (parameters: ModelParameters) => void;
-  disabled: boolean;
-}
+export type { ModelSelectorProps } from "../customization";
 
-export interface ModelSelectorProps extends Pick<ModelControllerOptions, "switchPolicy"> {
-  /** OpenAI-compatible model list. Registered definitions retain their capabilities. */
-  modelsEndpoint?: string;
-  /** Render content inside the accessible trigger button and command options. */
-  renderTrigger?: (model: ModelDefinition | null, open: boolean) => ReactNode;
-  renderModelItem?: (model: ModelDefinition, selected: boolean) => ReactNode;
-  renderParameterControls?: (controls: Controls) => ReactNode;
-}
-
-function Parameters({ model, parameters, setParameters, disabled }: Controls) {
+function Parameters({ model, parameters, setParameters, disabled, className }: ModelControls & { className?: string | undefined }) {
   function number(key: "temperature" | "maxOutputTokens" | "topP", label: string, max: number) {
     const tokens = key === "maxOutputTokens";
     return <label>{label}
@@ -42,7 +28,7 @@ function Parameters({ model, parameters, setParameters, disabled }: Controls) {
         onBlur={({ currentTarget: input }) => { input.value = String(parameters[key] ?? ""); }} />
     </label>;
   }
-  return <fieldset disabled={disabled} data-slot="oc-model-parameters">
+  return <fieldset className={className} disabled={disabled} data-slot="oc-model-parameters">
     <legend>Parameters</legend>
     {number("temperature", "Temperature", 2)}
     {number("topP", "Top P", 1)}
@@ -61,6 +47,7 @@ function Parameters({ model, parameters, setParameters, disabled }: Controls) {
 }
 
 function Picker(props: ModelSelectorProps) {
+  const { components: { ModelTrigger, ModelItem, ParameterControls = Parameters } = {}, classNames: names = {} } = props;
   const { store, transport } = useOmniChat();
   const selection = useModelSelection(props);
   const { activeModel: model, negotiating, effective, parameters, setParameters } = selection;
@@ -111,16 +98,18 @@ function Picker(props: ModelSelectorProps) {
 
   return <Popover ref={panel} title={compact ? "Model for this chat" : "Choose a model"}
     align={compact ? "end" : "center"} open={open} onOpenChange={toggle}
-    className={compact ? "oc-model-picker oc-model-compact" : "oc-model-picker"}
+    className={twMerge("oc-model-picker", compact && "oc-model-compact", names.modelPanel)}
     headerAction={compact && !confirm ? <Button variant="borderless" aria-label="Refresh models"
       disabled={negotiating || remote.result === undefined} onClick={remote.retry}>
       <RefreshCw size={16} aria-hidden />
     </Button> : undefined}
-    trigger={props.renderTrigger?.(model, open) ?? <>
-      {!compact && <SlidersHorizontal size={16} aria-hidden />}
-      <span title={model?.id}>{(compact ? model?.displayName.split("/").at(-1) : model?.displayName) ?? "Select model"}</span>
-      <ChevronDown size={16} aria-hidden />
-    </>}>
+    asChild trigger={<button type="button" className={names.modelTrigger}>
+      {props.renderTrigger?.(model, open) ?? (ModelTrigger ? <ModelTrigger model={model} open={open} /> : <>
+        {!compact && <SlidersHorizontal size={16} aria-hidden />}
+        <span title={model?.id}>{(compact ? model?.displayName.split("/").at(-1) : model?.displayName) ?? "Select model"}</span>
+        <ChevronDown size={16} aria-hidden />
+      </>)}
+    </button>}>
     <m.div {...motion.popover}>
       {confirm && confirm.stream === stream ? <>
         <p>Stop the current reply and switch to {selection.registry[confirm.id]?.displayName ?? confirm.id}?</p>
@@ -133,7 +122,7 @@ function Picker(props: ModelSelectorProps) {
         {!models ? remote.result === null ?
           <div role="alert">Could not load models. <Button variant="outline" onClick={remote.retry}>Retry</Button></div> :
           <p role="status">Loading models…</p> : !models.length ? <p role="status">No chat models available</p> :
-        <div data-slot="oc-model-search">
+        <div className={names.modelSearch} data-slot="oc-model-search">
         {compact && <Search size={18} aria-hidden />}
         <Command label="Search models" placeholder={compact ? "Search models…" : "Search models or providers"} empty="No matching models"
           defaultActiveValue={selection.activeModelId}
@@ -142,9 +131,10 @@ function Picker(props: ModelSelectorProps) {
             const selected = item === model;
             const { displayName, provider, tier, modalities } = item;
             return {
-              value: item.id, label: displayName, disabled: negotiating,
+              value: item.id, className: names.modelItem, label: displayName, disabled: negotiating,
               keywords: [item.id, provider, ...modalities, ...(tier ? [tier.latency, tier.cost] : [])],
-              content: props.renderModelItem?.(item, selected) ?? (compact ? <>
+              content: props.renderModelItem?.(item, selected) ?? (ModelItem ?
+                <ModelItem model={item} selected={selected} /> : compact ? <>
                 <Check size={17} aria-label={selected ? "Current model" : undefined} aria-hidden={!selected} />
                 <span title={item.id}>{displayName}</span>
                 {remote.result?.defaultModel === item.id && <small>Default</small>}
@@ -161,7 +151,7 @@ function Picker(props: ModelSelectorProps) {
         {negotiating && <p role="status">{stream ? "Switching after this reply…" : "Checking capabilities…"}</p>}
         {failed && <p role="alert">Could not switch models. Try again.</p>}
         {!compact && model && missing.length > 0 && <p role="status">Unavailable for {model.displayName}: {missing.join(", ")}.</p>}
-        {!compact && controls && (props.renderParameterControls?.(controls) ?? <Parameters key={controls.model.id} {...controls} />)}
+        {!compact && controls && (props.renderParameterControls?.(controls) ?? <ParameterControls className={names.parameterControls} key={controls.model.id} {...controls} />)}
       </>}
     </m.div>
   </Popover>;
@@ -169,7 +159,7 @@ function Picker(props: ModelSelectorProps) {
 
 export function ModelSelector(props: ModelSelectorProps) {
   const session = useChatStore(state => state.activeSessionId);
-  return <div data-slot="oc-model-selector">
+  return <div className={props.classNames?.modelSelector} data-slot="oc-model-selector">
     {session === null && !props.modelsEndpoint ? <Button variant="outline" disabled>Start a chat to select a model</Button> :
       <Picker key={JSON.stringify([session, props.modelsEndpoint])} {...props} />}
   </div>;

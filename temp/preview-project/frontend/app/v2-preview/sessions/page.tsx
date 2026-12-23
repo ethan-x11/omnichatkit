@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { Input as BaseInput } from "@base-ui/react/input";
 import { History, TrainFront } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ChatManager, OmniChatProvider, SessionManager, useSessions } from "omnichatkit";
+import { ChatManager, OmniChatProvider, SessionManager, useSessions, type OmniChatSlotComponents } from "omnichatkit";
+import { Input } from "omnichatkit/ui";
 import { createMemorySessionAdapter, type SessionStorageAdapter, type TransportAdapter } from "omnichatkit/core";
 import "omnichatkit/styles.css";
 import styles from "./sessions.module.css";
@@ -41,6 +43,11 @@ async function seed() {
   return storage;
 }
 
+const slots = {
+  SessionSearch: props => <Input {...props} asChild><BaseInput /></Input>,
+  SessionSearchEmpty: ({ query }) => <>No saved trips match “{query}”.</>,
+} satisfies Partial<OmniChatSlotComponents>;
+
 function Lab({ storage }: { storage: SessionStorageAdapter }) {
   const [variant, setVariant] = useState<typeof layouts[number]>("inline-drawer");
   const [notice, setNotice] = useState("");
@@ -64,7 +71,7 @@ function Lab({ storage }: { storage: SessionStorageAdapter }) {
     </div>
     {notice && <p className={styles.notice} role="status">{notice}</p>}
     <div className={styles.workspace}>
-      <SessionManager storage={storage} variant={variant} />
+      <SessionManager storage={storage} variant={variant} components={slots} classNames={{ sessionSearchEmpty: styles.empty }} />
       <div className={styles.content}>
         <div className={styles.heading}><TrainFront size={18} aria-hidden />{activeSession?.title ?? "New chat"}</div>
         <ChatManager />

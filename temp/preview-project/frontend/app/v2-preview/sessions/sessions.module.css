@@ -17,6 +17,7 @@
 .content { min-width: 0; flex: 1; --oc-chat-height: clamp(16rem, 40dvh, 32rem); }
 .heading { display: flex; align-items: center; gap: 10px; padding: 16px; border-bottom: 1px solid #e5eaf3; font-weight: 600; overflow-wrap: anywhere; }
 .heading svg { color: #5053d6; flex-shrink: 0; }
+.empty { display: grid; gap: 12px; padding: 20px 8px; text-align: center; overflow-wrap: anywhere; }
 @media (min-width: 768px) and (max-width: 840px) {
   .main { width: 100%; }
   .title, .controls { margin-inline: 16px; }

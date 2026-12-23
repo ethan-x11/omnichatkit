@@ -6,9 +6,10 @@ import { Button, Input } from "../../ui/forms";
 import { Dialog, Drawer, Sheet } from "../../ui/overlays";
 import { Skeleton } from "../../ui/skeleton";
 import { Toast } from "../../ui/toast";
+import type { ManagerCustomization } from "../customization";
 import { useDirectory } from "./directory";
 
-export interface SessionManagerProps {
+export interface SessionManagerProps extends ManagerCustomization {
   storage?: SessionStorageAdapter;
   variant?: "inline-drawer" | "inline-sheet" | "drawer" | "sheet";
   side?: "left" | "right";
@@ -19,7 +20,8 @@ export interface SessionManagerProps {
 type Directory = ReturnType<typeof useDirectory>;
 type Mode = "rename" | "tags" | "delete";
 
-function Sessions({ data }: { data: Directory }) {
+function Sessions({ data, components = {}, classNames: names = {} }: ManagerCustomization & { data: Directory }) {
+  const { SessionItem, SessionActions } = components;
   const { rows, pending, activeSessionId } = data;
   const prefix = useId();
   const [current, setCurrent] = useState<string>();
@@ -44,14 +46,25 @@ function Sessions({ data }: { data: Directory }) {
     setCurrent(row.id);
     setMode(next);
   }
-  return <div data-slot="oc-session-list" role="group" aria-label="Session list">
+  return <div className={names.sessionList} data-slot="oc-session-list" role="group" aria-label="Session list">
     {rows.map((row, index) => {
       const chosen = cursor === row;
       const action = current === row.id && mode;
       const tags = action === "tags";
       const menu = prefix + String(index);
       const label = "Actions for " + row.title;
-      return <div key={row.id} data-slot="oc-session-row" data-active={activeSessionId === row.id}>
+      const actions = <>
+        <strong tabIndex={0}>{row.title}</strong>
+        {!row.archived && <>
+          <Button variant="borderless" onClick={() => { edit(row, "rename"); }}><Pencil size={16} aria-hidden />Rename</Button>
+          <Button variant="borderless" onClick={() => { edit(row, "tags"); }}><Tag size={16} aria-hidden />Tags</Button>
+        </>}
+        <Button variant="borderless" onClick={() => {
+          data.update(row, { archived: !row.archived }, { archived: row.archived });
+        }}><Folder size={16} aria-hidden />{row.archived ? "Restore" : "Archive"}</Button>
+        <Button variant="borderless" onClick={() => { edit(row, "delete"); }}><Trash2 size={16} aria-hidden />Delete</Button>
+      </>;
+      return <div key={row.id} className={names.sessionRow} data-slot="oc-session-row" data-active={activeSessionId === row.id}>
         {action === "rename" || tags ?
           <form onSubmit={event => {
             event.preventDefault();
@@ -74,7 +87,7 @@ function Sessions({ data }: { data: Directory }) {
             <Button variant="borderless" onClick={endEdit}>Cancel</Button>
           </form> :
           <>
-            <button type="button" data-slot="oc-session-title" tabIndex={chosen ? 0 : -1}
+            <button type="button" className={names.sessionItem} data-slot="oc-session-title" tabIndex={chosen ? 0 : -1}
               ref={el => { if (el) refs.current.set(row.id, el); else refs.current.delete(row.id); }}
               aria-current={activeSessionId === row.id} aria-disabled={pending}
               onClick={() => { if (!pending) data.select(row); }}
@@ -90,7 +103,8 @@ function Sessions({ data }: { data: Directory }) {
                 else return;
                 event.preventDefault();
               }}>
-              <span title={row.title}>{row.title}</span>
+              {SessionItem ? <SessionItem session={row} active={activeSessionId === row.id} /> :
+                <span title={row.title}>{row.title}</span>}
             </button>
             {!row.archived && <Button variant="borderless" disabled={pending} tabIndex={chosen ? 0 : -1}
               aria-label={(row.pinned ? "Unpin " : "Pin ") + row.title} aria-pressed={row.pinned}
@@ -102,7 +116,7 @@ function Sessions({ data }: { data: Directory }) {
               popoverTarget={menu} tabIndex={chosen ? 0 : -1}>
               <EllipsisVertical size={18} aria-hidden />
             </Button>
-            <div id={menu} popover="auto" role="dialog" aria-label={label} data-slot="oc-session-actions"
+            <div className={names.sessionActions} id={menu} popover="auto" role="dialog" aria-label={label} data-slot="oc-session-actions"
               onToggle={event => {
                 if (event.newState === "open") event.currentTarget.querySelector("button")?.focus();
               }}
@@ -110,15 +124,9 @@ function Sessions({ data }: { data: Directory }) {
               onClick={event => {
                 if (event.target instanceof Element && event.target.closest("button")) event.currentTarget.hidePopover();
               }}>
-              <strong tabIndex={0}>{row.title}</strong>
-              {!row.archived && <>
-                <Button variant="borderless" onClick={() => { edit(row, "rename"); }}><Pencil size={16} aria-hidden />Rename</Button>
-                <Button variant="borderless" onClick={() => { edit(row, "tags"); }}><Tag size={16} aria-hidden />Tags</Button>
-              </>}
-              <Button variant="borderless" onClick={() => {
-                data.update(row, { archived: !row.archived }, { archived: row.archived });
-              }}><Folder size={16} aria-hidden />{row.archived ? "Restore" : "Archive"}</Button>
-              <Button variant="borderless" onClick={() => { edit(row, "delete"); }}><Trash2 size={16} aria-hidden />Delete</Button>
+              {SessionActions ? <SessionActions session={row} active={activeSessionId === row.id}>
+                {actions}
+              </SessionActions> : actions}
             </div>
             {row.tags.length > 0 && <div data-slot="oc-session-tags">{row.tags.map(t => <span key={t}>{t}</span>)}</div>}
           </>}
@@ -133,19 +141,29 @@ function Sessions({ data }: { data: Directory }) {
   </div>;
 }
 
-function Results({ data, slots = {} }: { data: Directory; slots: SessionManagerProps["slots"] }) {
-  if (data.failed) return <div role="alert">{slots.error ?? "Could not sync sessions."}
+function Results({ data, slots = {}, ...custom }: Pick<SessionManagerProps, "slots" | "components" | "classNames"> & { data: Directory }) {
+  const { components = {}, classNames: names = {} } = custom;
+  const state = { query: data.query, archived: data.archived };
+  function content(Slot: typeof components.SessionEmpty, fallback: ReactNode) {
+    return Slot ? <Slot {...state} /> : fallback;
+  }
+  if (data.failed) return <div className={names.sessionError} role="alert">
+    {slots.error ?? content(components.SessionError, "Could not sync sessions.")}
     <Button variant="outline" onClick={data.retry}>Retry</Button></div>;
-  if (data.loading) return <div role="status" aria-label="Loading sessions">
-    {slots.loading ?? [0, 1, 2].map(i => <Skeleton key={i} style={{ height: 48 }} />)}
+  if (data.loading) return <div className={names.sessionLoading} role="status" aria-label="Loading sessions">
+    {slots.loading ?? content(components.SessionLoading, [0, 1, 2].map(i => <Skeleton key={i} style={{ height: 48 }} />))}
   </div>;
-  if (data.rows.length) return <Sessions data={data} />;
-  if (data.query) return <div role="status">{slots.searchEmpty ?? "No matching sessions."}
+  if (data.rows.length) return <Sessions data={data} {...custom} />;
+  if (data.query) return <div className={names.sessionSearchEmpty} role="status">
+    {slots.searchEmpty ?? content(components.SessionSearchEmpty, "No matching sessions.")}
     <Button variant="outline" onClick={() => { data.setSearch(""); }}>Clear search</Button></div>;
-  return <div role="status">{slots.empty ?? (data.archived ? "No archived sessions." : "Start your first chat.")}</div>;
+  return <div className={names.sessionEmpty} role="status">
+    {slots.empty ?? content(components.SessionEmpty, data.archived ? "No archived sessions." : "Start your first chat.")}
+  </div>;
 }
 
-export function SessionManager({ storage, variant = "inline-drawer", slots, defaultOpen, side = "left" }: SessionManagerProps) {
+export function SessionManager({ storage, variant = "inline-drawer", defaultOpen, side = "left", ...custom }: SessionManagerProps) {
+  const { components: { SessionToolbar = "div", SessionSearch = Input } = {}, classNames: names = {} } = custom;
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -190,25 +208,25 @@ export function SessionManager({ storage, variant = "inline-drawer", slots, defa
     {data.undo}<Button variant="borderless" onClick={() => { data.dismiss(true); }}>Undo</Button>
   </Toast>;
   const resolve = data.conflict;
-  const content = <div id={id} data-slot="oc-session-panel">
-    <div data-slot="oc-session-toolbar">
+  const content = <div id={id} className={names.sessionPanel} data-slot="oc-session-panel">
+    <SessionToolbar className={names.sessionToolbar} data-slot="oc-session-toolbar">
       <Button onClick={() => { data.select(); }} disabled={data.pending}><Plus size={16} aria-hidden />New chat</Button>
       <Button variant="outline" aria-pressed={data.archived}
         onClick={() => { data.setArchived(!data.archived); }}><Folder size={16} aria-hidden />Archived</Button>
-    </div>
+    </SessionToolbar>
     <div data-slot="oc-session-search"><Search aria-hidden size={16} />
-      <Input ref={input} type="search" placeholder="Search sessions" aria-label="Search sessions"
+      <SessionSearch className={names.sessionSearch} ref={input} type="search" placeholder="Search sessions" aria-label="Search sessions"
         value={data.search} onChange={event => { data.setSearch(event.target.value); }} />
     </div>
     {resolve && <div role="alert">This session changed elsewhere. Reload it or fork your changes.
       <Button variant="outline" onClick={() => { resolve("reload"); }}>Reload</Button>
       <Button onClick={() => { resolve("fork"); }}>Fork</Button>
     </div>}
-    <Results data={data} slots={slots} />
+    <Results data={data} {...custom} />
     {toast}
   </div>;
   const Overlay = kind === "sheet" ? Sheet : Drawer;
-  return <div ref={root} data-slot="oc-session-manager" data-variant={kind}>
+  return <div ref={root} className={names.sessionManager} data-slot="oc-session-manager" data-variant={kind}>
     {inline ? <>
       <Button variant="outline" aria-expanded={open} aria-controls={open ? id : undefined}
         onClick={() => { show(!open); }}>Sessions</Button>

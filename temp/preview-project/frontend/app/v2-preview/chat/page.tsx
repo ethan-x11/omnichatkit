@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { MessageSquareText, TrainFront } from "lucide-react";
+import { Button as BaseButton } from "@base-ui/react/button";
+import { MessageSquareText, SlidersHorizontal, TrainFront, UserRound } from "lucide-react";
 import { useState } from "react";
-import { ChatManager, ModelSelector, OmniChatProvider, useChatStore, useModelSelection } from "omnichatkit";
+import { ChatManager, ModelSelector, OmniChatProvider, useChatStore, useModelSelection, type OmniChatSlotComponents } from "omnichatkit";
+import { Button } from "omnichatkit/ui";
 import { createOmniChatStore, type ModelDefinition, type TransportAdapter } from "omnichatkit/core";
 import "omnichatkit/styles.css";
 import styles from "./chat.module.css";
@@ -73,6 +75,23 @@ function demoStore(long: boolean) {
   return store;
 }
 
+const Action: OmniChatSlotComponents["SendButton"] = props =>
+  <Button asChild><BaseButton {...props} /></Button>;
+
+const chatSlots = {
+  ChatHeader: ({ className }) => <div className={className}><TrainFront size={19} aria-hidden />Morning departures</div>,
+  MessageAvatar: ({ message, className }) => {
+    const Icon = message.role === "user" ? UserRound : TrainFront;
+    return <span className={className}><Icon size={14} aria-hidden /></span>;
+  },
+  SendButton: Action,
+  StopButton: Action,
+} satisfies Partial<OmniChatSlotComponents>;
+
+function ModelTrigger() {
+  return <><SlidersHorizontal size={16} aria-hidden />Model settings</>;
+}
+
 function Controls({ toggle, long }: { toggle: () => void; long: boolean }) {
   const { negotiating } = useModelSelection();
   const streaming = useChatStore(state => !!state.stream.activeMessageId);
@@ -80,7 +99,7 @@ function Controls({ toggle, long }: { toggle: () => void; long: boolean }) {
     <button disabled={streaming || negotiating} aria-pressed={long} onClick={toggle}>
       {long ? "Short chat" : "500 messages"}
     </button>
-    <ModelSelector renderTrigger={() => "Model settings"} />
+    <ModelSelector components={{ ModelTrigger }} />
   </div>;
 }
 
@@ -92,8 +111,10 @@ function Demo({ long, toggle }: { long: boolean; toggle: () => void }) {
       <Controls long={long} toggle={toggle} />
     </div>
     <div className={styles.panel}>
-      <div className={styles.heading}><TrainFront size={19} aria-hidden />Morning departures</div>
-      <ChatManager modelSelector acceptedFileTypes={["image/*", ".pdf", ".docx", ".xlsx", "text/plain"]} />
+      <ChatManager modelSelector acceptedFileTypes={["image/*", ".pdf", ".docx", ".xlsx", "text/plain"]}
+        components={chatSlots}
+        classNames={{ chatHeader: styles.heading, messageHeader: styles.author, messageAvatar: styles.avatar,
+          sendButton: styles.send, stopButton: styles.stop }} />
     </div>
   </OmniChatProvider>;
 }

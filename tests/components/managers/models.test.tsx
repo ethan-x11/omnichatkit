@@ -32,6 +32,25 @@ function setup(props: ModelSelectorProps = {}, negotiateCapabilities?: Transport
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const select = () => fireEvent.click(screen.getByRole("option", { name: /Vision/ }));
 
+test("model slots preserve option semantics and expose parameter updates and panel classes", async () => {
+  const store = setup({
+    components: {
+      ModelTrigger: ({ model }) => <>Choose {model?.displayName}</>,
+      ModelItem: ({ model, selected }) => <>{model.displayName}{selected && " selected"}</>,
+      ParameterControls: ({ disabled, setParameters, className }) =>
+        <button className={className} disabled={disabled} onClick={() => { setParameters({ temperature: 0 }); }}>Precise</button>,
+    },
+    classNames: { modelSelector: "models", modelPanel: "options", modelItem: "option", parameterControls: "params" },
+  });
+  click("Choose Basic");
+  expect(screen.getByRole("option", { name: "Basic selected" }).closest(".models .options .option")).toBeTruthy();
+  expect(screen.getByText("Precise").className).toBe("params");
+  click("Precise");
+  expect(store.getState().models.parameters.temperature).toBe(0);
+  select();
+  await screen.findByText("Choose Vision");
+});
+
 test("filters model metadata, intersects capabilities and renders a session-scoped audit marker", async () => {
   const negotiate = vi.fn(() => Promise.resolve({ "1.0": { supportedCatalogIds: [] }, toolCalling: false }));
   const store = setup({}, negotiate);

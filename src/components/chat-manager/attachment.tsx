@@ -8,7 +8,7 @@ function size(bytes: number) {
   return bytes < 1048576 ? (bytes / 1024).toFixed(1) + " KB" : (bytes / 1048576).toFixed(1) + " MB";
 }
 
-export function AttachmentCard({ file, remove }: { file: Attachment; remove?: () => void }) {
+export function AttachmentCard({ file, remove, className }: { file: Attachment; remove?: () => void; className?: string | undefined }) {
   const { name, url, sizeBytes } = file;
   const [failed, setFailed] = useState(false);
   // Only embed local raster data. A restored attachment can contain a remote URL.
@@ -20,7 +20,7 @@ export function AttachmentCard({ file, remove }: { file: Attachment; remove?: ()
       <span data-slot="oc-file-icon">{ext}</span>}
     <span data-slot="oc-file-info"><strong title={name}>{name}</strong><small>{details}</small></span>
   </>;
-  return <div data-slot="oc-attachment">
+  return <div className={className} data-slot="oc-attachment">
     {image ? <Dialog title={name} className="oc-file-dialog" asChild
       trigger={<button type="button">{content}</button>}>
       <img src={url} alt={name} />

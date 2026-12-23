@@ -130,6 +130,7 @@ export function ScrollArea({ asChild, orientation = "vertical", className, ...pr
 }
 
 export interface CommandItem extends Choice {
+  className?: string | undefined;
   label: string;
   /** Custom option body. The plain label remains searchable. */
   content?: ReactNode;
@@ -189,7 +190,7 @@ export function Command({
       <div id={id} role="listbox" aria-label={label} data-slot="oc-command-list" hidden={!results.length}>
         {results.map((item, index) => (
           <button type="button" key={item.value} id={id + "-" + String(index)} disabled={item.disabled}
-            data-slot="oc-command-item" role="option" aria-selected={item === active} tabIndex={item === active ? 0 : -1}
+            className={item.className} data-slot="oc-command-item" role="option" aria-selected={item === active} tabIndex={item === active ? 0 : -1}
             onFocus={() => { setCurrent(item.value); }} onClick={() => { onSelect(item.value); }}
             onKeyDown={event => {
               const next = step(enabled, item.value, event.key);

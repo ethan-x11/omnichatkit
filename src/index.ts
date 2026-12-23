@@ -1,3 +1,6 @@
+export type {
+  ManagerCustomization, OmniChatSlotComponents, OmniChatClassNames, ComposerProps, MessageItemProps, ModelControls,
+} from "./components/customization";
 export { ModelSelector, type ModelSelectorProps } from "./components/model-selector";
 export { SessionManager, type SessionManagerProps } from "./components/session-manager";
 export { ChatManager, MessageList, MessageItem, ReasoningBlock, Composer, type ChatManagerProps } from "./components/chat-manager";

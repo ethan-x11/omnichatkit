@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { ChatManager, OmniChatProvider, type ChatManagerProps } from "../../../src";
+import { ChatManager, Composer, MessageItem, OmniChatProvider, useChatStore, type ChatManagerProps } from "../../../src";
 import { createOmniChatStore, getActiveThread, type ModelDefinition, type TransportAdapter, type TransportSendRequest } from "../../../src/core";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -31,7 +31,8 @@ function setup(send?: TransportAdapter["send"], count = 0) {
     <OmniChatProvider store={store} config={{ transport }}><ChatManager {...props} /></OmniChatProvider>;
   const view = render(chat());
   const restrict = (acceptedFileTypes: readonly string[] | string) => { view.rerender(chat({ acceptedFileTypes })); };
-  return { store, requests, view, restrict, thread: () => getActiveThread(store.getState()) };
+  const customize = (props: ChatManagerProps) => { view.rerender(chat(props)); };
+  return { store, requests, view, restrict, customize, thread: () => getActiveThread(store.getState()) };
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -40,6 +41,65 @@ function submit(text: string) {
   fireEvent.change(message(), { target: { value: text } });
   fireEvent.click(button("Send"));
 }
+
+test("chat maps reach nested messages, the inline model picker and the composer without losing a draft", async () => {
+  const { customize, requests } = setup();
+  fireEvent.change(message(), { target: { value: "Keep this draft" } });
+  customize({
+    modelSelector: true,
+    components: {
+      ChatHeader: function Header({ className }) {
+        const session = useChatStore(state => state.activeSessionId);
+        return <h2 className={className}>{session ? "Current chat" : "Draft"}</h2>;
+      },
+      EmptyState: () => <>Ask a question</>,
+      MessageAvatar: ({ message }) => <span>{message.role} avatar</span>,
+      MessageText: ({ part, className }) => <em className={className}>{part.text}</em>,
+      ComposerToolbar: props => <div {...props} aria-label="Tools" role="group" />,
+      ModelTrigger: () => <>Pick a model</>,
+      SendButton: props => <button {...props}>Submit question</button>,
+    },
+    classNames: { chatManager: "chat", chatHeader: "heading", messageList: "history", messageItem: "bubble",
+      messageText: "copy", composer: "draft", composerToolbar: "tools", sendButton: "submit", modelTrigger: "picker" },
+  });
+  expect(screen.getByText("Draft").closest(".chat .heading")).toBeTruthy();
+  expect(screen.getByText("Ask a question").closest(".history")).toBeTruthy();
+  expect(button("Pick a model").className).toBe("picker");
+  expect(screen.getByText("Submit question").closest(".draft .tools .submit")).toBeTruthy();
+  fireEvent.click(button("Send"));
+  await screen.findByText("Answer 1");
+  expect(requests).toHaveLength(1);
+  expect(screen.getByText("Keep this draft").closest(".bubble .copy")).toBeTruthy();
+  expect(screen.getByText("assistant avatar")).toBeDefined();
+  expect(screen.getByText("Current chat")).toBeDefined();
+});
+
+test("a broken message slot stays isolated and recovers when replaced", () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const { customize } = setup(undefined, 2);
+  customize({ components: { MessageText: ({ part }) => {
+    if (part.text === "Message 1") throw new Error("Broken custom view");
+    return <span>{part.text}</span>;
+  } } });
+  expect(screen.getByRole("alert").textContent).toContain("Could not display");
+  expect(screen.getByText("Message 2")).toBeDefined();
+  expect(message()).toBeDefined();
+  customize({ components: {} });
+  expect(screen.getByText("Message 1")).toBeDefined();
+});
+
+test("whole component replacements can delegate to standalone components and preserve virtualized row IDs", () => {
+  mockViewport();
+  const { customize } = setup(undefined, 110);
+  customize({ components: {
+    MessageItem: ({ messageId }) => <MessageItem messageId={messageId} classNames={{ messageItem: "custom" }}
+      components={{ MessageHeader: () => <>Entry {messageId}</> }} />,
+    Composer: () => <Composer components={{ ComposerInput: props => <textarea {...props} placeholder="Custom prompt" /> }}
+      classNames={{ composerInput: "prompt" }} />,
+  } });
+  expect(screen.getByText("Entry 1").closest(".custom")).toBeTruthy();
+  expect(screen.getByPlaceholderText("Custom prompt").className).toBe("prompt");
+});
 
 test("editing and regenerating fork the active thread without leaking hidden reasoning or later turns", async () => {
   const { requests, thread } = setup();
@@ -145,10 +205,14 @@ test("transport failures allow regeneration and keep the prompt", async () => {
   expect((button("Regenerate") as HTMLButtonElement).disabled).toBe(false);
 });
 
-test("only threads over 100 messages use a window of rows", () => {
+function mockViewport() {
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(480);
   vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(640);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(128);
+}
+
+test("only threads over 100 messages use a window of rows", () => {
+  mockViewport();
   const { view } = setup(undefined, 100);
   expect(screen.getAllByRole("article")).toHaveLength(100);
   view.unmount();
