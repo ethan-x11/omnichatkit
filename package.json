@@ -17,7 +17,8 @@
     }
   },
   "scripts": {
-    "build": "pnpm build:schemas && tsdown && node scripts/verify-rsc-boundaries.mjs",
+    "build": "pnpm build:schemas && tsdown && pnpm build:tokens && node scripts/verify-rsc-boundaries.mjs",
+    "build:tokens": "node scripts/build-tokens.mjs",
     "build:schemas": "node scripts/compile-a2ui-schemas.mjs",
     "link:preview": "node scripts/link-preview.mjs",
     "verify:csp": "node --disallow-code-generation-from-strings --test tests/build/validators.test.mjs",

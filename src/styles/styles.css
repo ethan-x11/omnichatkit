@@ -1,1 +1,23 @@
-@layer omnichat;
+@layer omnichat {
+  [data-omnichat-root] {
+    background-color: var(--oc-bg);
+    color: var(--oc-fg);
+    font-family: system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  [data-omnichat-root],
+  [data-omnichat-root] *,
+  [data-omnichat-root]::before,
+  [data-omnichat-root]::after,
+  [data-omnichat-root] *::before,
+  [data-omnichat-root] *::after {
+    box-sizing: border-box;
+  }
+
+  [data-omnichat-root] :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+  }
+}

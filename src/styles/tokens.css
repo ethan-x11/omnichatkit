@@ -1,1 +1,32 @@
-@layer omnichat;
+@layer omnichat {
+  [data-omnichat-root] {
+    --oc-bg: oklch(0.99 0.002 260);
+    --oc-surface: oklch(0.97 0.004 260);
+    --oc-surface-raised: oklch(1 0 0);
+    --oc-fg: oklch(0.18 0.010 260);
+    --oc-fg-muted: oklch(0.46 0.014 260);
+    --oc-border: oklch(0.88 0.008 260);
+    --oc-accent: oklch(0.54 0.190 255);
+    --oc-accent-fg: oklch(0.99 0.002 255);
+    --oc-destructive: oklch(0.55 0.210 25);
+    --oc-warning: oklch(0.66 0.165 75);
+    --oc-success: oklch(0.55 0.155 150);
+    --oc-ring: oklch(0.58 0.180 255 / 0.65);
+  }
+
+  /* Resolve utilities at the point of use so nested chat roots can supply their own values. */
+  @theme inline reference {
+    --color-oc-bg: var(--oc-bg);
+    --color-oc-surface: var(--oc-surface);
+    --color-oc-surface-raised: var(--oc-surface-raised);
+    --color-oc-fg: var(--oc-fg);
+    --color-oc-fg-muted: var(--oc-fg-muted);
+    --color-oc-border: var(--oc-border);
+    --color-oc-accent: var(--oc-accent);
+    --color-oc-accent-fg: var(--oc-accent-fg);
+    --color-oc-destructive: var(--oc-destructive);
+    --color-oc-warning: var(--oc-warning);
+    --color-oc-success: var(--oc-success);
+    --color-oc-ring: var(--oc-ring);
+  }
+}
