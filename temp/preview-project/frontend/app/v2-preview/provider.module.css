@@ -1,0 +1,13 @@
+.link { margin-left: auto; color: #433cc3; font-size: 14px; font-weight: 600; }
+.pair { margin: 28px 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.panel { overflow: hidden; padding: 0; }
+.panel > div { padding: clamp(16px, 2.4vw, 26px); height: 100%; display: flex; flex-direction: column; gap: 20px; }
+.panel h2, .result, .actions { display: flex; gap: 10px; align-items: center; margin: 0; }
+.result { background: var(--oc-surface); padding: 16px; border-radius: 12px; min-height: 92px; }
+.result svg { flex: none; }
+.result strong { display: block; margin-top: 4px; }
+.actions { flex-wrap: wrap; }
+.panel button { all: revert-layer; box-sizing: border-box; font-size: 14px; }
+.panel dl { margin: auto 0 0; border-top: 1px solid var(--oc-border); padding-top: 16px; display: flex; justify-content: space-between; }
+.panel dt { font-size: clamp(12px, 2.5vw, 14px); color: var(--oc-fg-muted); }
+.panel dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
