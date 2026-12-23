@@ -13,7 +13,7 @@ function limit(value: number): number {
   return value;
 }
 
-function safeKey(key: string) {
+export function safeKey(key: string) {
   if (key === "__proto__" || key === "prototype" || key === "constructor") {
     throw new TypeError("Unsafe data model key");
   }
@@ -24,7 +24,7 @@ function checkDepth(depth: number, maxDepth: number) {
 }
 
 // Parse the whole pointer before lookup, including segments beyond a missing parent.
-function segments(path: string, maxDepth: number): string[] {
+export function pointerSegments(path: string, maxDepth: number): string[] {
   if (path === "" || path === "/") return [];
   if (typeof path !== "string" || !path.startsWith("/")) throw new TypeError("Expected an absolute JSON Pointer");
   const keys = path.slice(1).split("/", Math.min(maxDepth + 1, 0xffffffff));
@@ -53,7 +53,7 @@ function child(node: DataModel | A2UIValue[], key: string): A2UIValue | undefine
 /** Returns undefined for a missing target. Both the RFC empty pointer and A2UI "/" address the root. */
 export function readDataModel(model: DataModel, path = "/", { maxDepth = 32 }: DataModelLimits = {}): A2UIValue | undefined {
   let current: A2UIValue | undefined = model;
-  for (const key of segments(path, limit(maxDepth))) {
+  for (const key of pointerSegments(path, limit(maxDepth))) {
     if (current === null || typeof current !== "object") return undefined;
     current = child(current, key);
   }
@@ -143,7 +143,7 @@ export function updateDataModel(
 ): DataModel {
   const { path = "/", value } = update;
   if (!Object.hasOwn(update, "value") || typeof value === "undefined") throw new TypeError("Missing data model value");
-  const keys = segments(path, limit(maxDepth));
+  const keys = pointerSegments(path, limit(maxDepth));
   const result = edit(model, keys, 0, value) ?? {};
   if (typeof result !== "object" || Array.isArray(result)) throw new TypeError("Expected an object at the data model root");
   checkModel(result, limit(maxDataModelBytes), maxDepth);

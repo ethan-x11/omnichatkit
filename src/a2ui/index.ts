@@ -3,6 +3,7 @@ export { readDataModel, updateDataModel, type DataModel, type DataModelLimits } 
 export { SurfaceDataModel, type SurfaceSnapshot } from "./data-model/surface";
 export { coerceDynamicBoolean, type ValidationResult } from "./expressions/coercion";
 export { evaluateCheckRule, evaluateDynamic, type ExpressionContext } from "./expressions/evaluate";
+export { parseFormatString, type FormatPart } from "./expressions/format-string";
 
 /** @internal Entry identifier used by import smoke tests. */
 export const __entry = "omnichatkit/a2ui";
