@@ -4,13 +4,14 @@ import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import * as validators from "../../src/a2ui/schemas/generated/validators.js";
+import { validateRendererToAgent } from "../../src/a2ui/schemas/generated/renderer.js";
 
 const schemas = new URL("../../src/a2ui/schemas/", import.meta.url);
 const catalog = JSON.parse(await readFile(new URL("v1_0/basic_catalog.json", schemas), "utf8"));
 
 test("standalone validators and distribution code contain no dynamic code generation", async () => {
   const dist = new URL("../../dist/", import.meta.url);
-  const files = [new URL("generated/validators.js", schemas)];
+  const files = [new URL("generated/validators.js", schemas), new URL("generated/renderer.js", schemas)];
   const outputs = existsSync(dist) ? await readdir(dist, { recursive: true }) : [];
   for (const name of outputs) {
     if (/\.[cm]?js$/.test(name)) files.push(new URL(name, dist));
@@ -41,8 +42,10 @@ test("message envelopes enforce v1.0 and date-time formats", () => {
     name: "save", surfaceId: "demo", sourceComponentId: "saveButton",
     timestamp: "2026-12-23T12:00:00Z", context: {},
   };
-  check(validators.validateRendererToAgent, { version: "1.0", action },
-    { version: "1.0", action: { ...action, timestamp: "yesterday" } });
+  for (const validate of [validators.validateRendererToAgent, validateRendererToAgent]) {
+    check(validate, { version: "1.0", action },
+      { version: "1.0", action: { ...action, timestamp: "yesterday" } });
+  }
 });
 
 test("capabilities resolve the offline catalog definition and data models require surfaces", () => {

@@ -4,12 +4,26 @@ import { HTTPException } from "hono/http-exception";
 import { jwt } from "hono/jwt";
 import { timingSafeEqual } from "hono/utils/buffer";
 import type { SignatureAlgorithm } from "hono/utils/jwt/jwa";
-import { signedIdentity, stripIdentity, type Authenticate } from "../middleware/identity";
+import { signedIdentity, stripIdentity, type Authenticate, type OmniChatIdentity } from "../middleware/identity";
 import { originPolicy, type OmniChatCorsOptions } from "../middleware/origin";
+import { payloadGuard } from "../middleware/payload";
 import { forward, parseBackend } from "./upstream";
 
 type Credential = string | ((value: string) => boolean | Promise<boolean>);
 type Identity = { id?: string; name?: string };
+
+export interface RateLimitContext {
+  /** Sanitized request. Inspect headers and URL only, leaving the body for validation. */
+  request: Request;
+  /** Trusted claims, or just the user ID for legacy identifyUser. */
+  identity: OmniChatIdentity | { userId: string; tenantId?: never; roles?: never } | undefined;
+}
+
+export interface RateLimitDecision {
+  allowed: boolean;
+  /** Rounded up to whole seconds on denial. Defaults to one second. */
+  retryAfterSeconds?: number;
+}
 
 export interface OmniChatServerOptions {
   /** Absolute HTTP(S) URL, optionally including a path prefix. Omission disables forwarding. */
@@ -27,6 +41,13 @@ export interface OmniChatServerOptions {
    * as authoritative. X-User-Id, X-Tenant-Id and comma-separated X-User-Roles mirror them.
    */
   identitySigningKey?: string;
+  /** Runs after authentication and before any payload is read. */
+  rateLimit?: (context: RateLimitContext) => RateLimitDecision | Promise<RateLimitDecision>;
+  /** Maximum request body in bytes. Defaults to 2 MiB. Compressed bodies are rejected. */
+  maxBodyBytes?: number;
+  /** Exact model or modelId values permitted in queries, JSON bodies and AG-UI forwardedProps.
+   * When configured, non-JSON bodies are rejected. Omit to allow any model. */
+  allowedModels?: readonly string[];
   /** Legacy identity hook. Only server-supplied identity is forwarded. */
   identifyUser?: (request: Request) => Identity | Promise<Identity>;
   security?: {
@@ -56,7 +77,7 @@ function credential(header: string, expected: Credential): MiddlewareHandler {
  * Mount this handler for OPTIONS as well as the enabled methods for browser preflights.
  */
 export function createOmniChatHandler(options: OmniChatServerOptions = {}): (request: Request) => Promise<Response> {
-  const { backendUrl, identifyUser, security = {} } = options;
+  const { backendUrl, identifyUser, rateLimit, security = {} } = options;
   const basePath = options.basePath ?? "/api";
   const base = basePath.replace(/\/$/, "");
   if (basePath !== "/" && (!base.startsWith("/") || base.slice(1).split("/").some(part =>
@@ -65,6 +86,7 @@ export function createOmniChatHandler(options: OmniChatServerOptions = {}): (req
   }
   const backend = backendUrl === undefined ? undefined : parseBackend(backendUrl);
   const authenticate = options.authenticate && signedIdentity(options.authenticate, options.identitySigningKey);
+  const validate = payloadGuard(options.maxBodyBytes, options.allowedModels);
   // Route and strip the same encoded pathname. Never decode a separator into a new path segment.
   const app = new Hono({ getPath: request => new URL(request.url).pathname }).basePath(base || "/");
   app.onError(error => error instanceof HTTPException ? error.getResponse() :
@@ -82,16 +104,32 @@ export function createOmniChatHandler(options: OmniChatServerOptions = {}): (req
   app.all("/*", async context => {
     if (!backend) return context.json({ error: "No backend configured" }, 503);
     const request = context.req.raw;
-    if (authenticate) {
-      const headers = await authenticate(request, backend.origin);
-      if (!headers) return context.json({ error: "Unauthorized" }, 401);
-      return forward(request, backend, base, headers);
-    }
-    const identity = await identifyUser?.(request);
+    let identity: RateLimitContext["identity"];
     const headers = new Headers();
-    if (identity?.id) headers.set("x-user-id", identity.id);
-    if (identity?.name) headers.set("x-user-name", identity.name);
-    return forward(request, backend, base, headers);
+    if (authenticate) {
+      const signed = await authenticate(request, backend.origin);
+      if (!signed) return context.json({ error: "Unauthorized" }, 401);
+      identity = signed.identity;
+      for (const [key, value] of Object.entries(signed.headers)) headers.set(key, value);
+    } else {
+      const legacy = await identifyUser?.(request);
+      if (legacy?.id) {
+        identity = { userId: legacy.id };
+        headers.set("x-user-id", legacy.id);
+      }
+      if (legacy?.name) headers.set("x-user-name", legacy.name);
+    }
+    if (rateLimit) {
+      const { allowed, retryAfterSeconds = 1 } = await rateLimit({ request, identity });
+      if (!allowed || typeof allowed !== "boolean") {
+        const seconds = Math.ceil(retryAfterSeconds);
+        context.header("Retry-After", String(Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 1));
+        return context.json({ error: "Too many requests" }, 429);
+      }
+    }
+    const body = await validate(request);
+    if (body instanceof Response) return body;
+    return forward(request, backend, base, headers, body);
   });
   return async request => app.fetch(stripIdentity(request));
 }

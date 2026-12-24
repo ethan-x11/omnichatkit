@@ -122,9 +122,8 @@ function inlineSchemaValues(code, body) {
 
 // Ajv still emits CommonJS references to format and equality helpers in ESM mode.
 // Bundle those helpers now so the browser needs no Ajv installation or loader.
-const source = standaloneCode(ajv, validators);
 const entry = normalizePath(fileURLToPath(new URL("validators.js", output)));
-const result = await build({
+const bundle = source => build({
   configFile: false,
   publicDir: false,
   logLevel: "warn",
@@ -160,9 +159,13 @@ const result = await build({
     },
   },
 });
-const [chunk] = result.output;
-if (result.output.length !== 1 || chunk.type !== "chunk" || chunk.imports.length || chunk.dynamicImports.length) {
-  throw new Error("Expected one self-contained A2UI validator module");
+async function compile(entries) {
+  const result = await bundle(standaloneCode(ajv, entries));
+  const [chunk] = result.output;
+  if (result.output.length !== 1 || chunk.type !== "chunk" || chunk.imports.length || chunk.dynamicImports.length) {
+    throw new Error("Expected one self-contained A2UI validator module");
+  }
+  return chunk;
 }
 
 const declarations = `export interface ValidationError {
@@ -190,7 +193,12 @@ async function emit(name, contents) {
   }
 }
 
+const chunk = await compile(validators);
+// Ajv's top-level initializers keep unrelated catalog validators in server bundles.
+const renderer = await compile({ validateRendererToAgent: validators.validateRendererToAgent });
 await mkdir(output, { recursive: true });
+await emit("renderer.d.ts", 'export { validateRendererToAgent } from "./validators";\n');
+await emit("renderer.js", renderer.code);
 await emit("validators.d.ts", declarations);
 await emit("validators.js", chunk.code);
 console.log(`Generated ${chunk.exports.length} standalone A2UI validators and declarations.`);

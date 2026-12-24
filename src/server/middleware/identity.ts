@@ -36,6 +36,9 @@ export function signedIdentity(authenticate: Authenticate, key?: string) {
     if (!roles.every(valid)) return null;
     const iat = Math.floor(Date.now() / 1000);
     const signature = await sign({ userId, tenantId, roles, aud: audience, iat, exp: iat + 60 }, key, "HS256");
-    return { "x-user-id": userId, "x-tenant-id": tenantId, "x-user-roles": roles.join(","), "x-identity-signature": signature };
+    return {
+      identity: { userId, tenantId, roles },
+      headers: { "x-user-id": userId, "x-tenant-id": tenantId, "x-user-roles": roles.join(","), "x-identity-signature": signature },
+    };
   };
 }

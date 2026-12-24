@@ -8,13 +8,12 @@ export function parseBackend(value: string) {
   return url;
 }
 
-export async function forward(request: Request, backend: URL, base: string, identity: HeadersInit) {
+export async function forward(request: Request, backend: URL, base: string, headers: Headers, body: BodyInit | null) {
   const incoming = new URL(request.url);
   const target = new URL(backend);
   // Assign the pathname rather than resolving a client-controlled URL against the backend.
   target.pathname = backend.pathname.replace(/\/$/, "") + (incoming.pathname.slice(base.length) || "/");
   target.search = incoming.search;
-  const headers = new Headers(identity);
   for (const key of protocolHeaders) {
     const value = request.headers.get(key);
     if (value !== null) headers.set(key, value);
@@ -23,8 +22,8 @@ export async function forward(request: Request, backend: URL, base: string, iden
   const timeout = new AbortController();
   const timer = setTimeout(() => { timeout.abort(); }, 30_000);
   try {
-    const init: RequestInit & { duplex: "half" } = {
-      method: request.method, headers, body: request.body, duplex: "half", redirect: "manual",
+    const init: RequestInit = {
+      method: request.method, headers, body, redirect: "manual",
       signal: AbortSignal.any([request.signal, timeout.signal]),
     };
     return await fetch(new Request(target, init));
