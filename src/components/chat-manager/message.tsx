@@ -9,6 +9,7 @@ import { Button, Textarea } from "../../ui/forms";
 import { MarkdownView } from "../../ui/markdown-view";
 import { A2UICanvas } from "../a2ui-canvas";
 import type { MessageItemProps } from "../customization";
+import { ToolCallErrorBoundary } from "../provider/boundaries";
 import { ToolCallGroup } from "../tools/group";
 import { AttachmentCard } from "./attachment";
 import { ChatOptionsContext } from "./options";
@@ -27,8 +28,9 @@ export function ReasoningBlock({ part, className }: { part: Reasoning; className
   </div>;
 }
 
-export function MessageItem({ messageId, components = {}, classNames: names = {}, showEditLabel }: MessageItemProps) {
-  const { MessageAvatar, MessageHeader, MessageText, ReasoningBlock: Reasoning = ReasoningBlock,
+export function MessageItem({ messageId, components = {}, classNames: names = {}, showEditLabel,
+  showToolCalls = true, toolCallConfig }: MessageItemProps) {
+  const { MessageAvatar, MessageHeader, MessageText, ToolActivity, ReasoningBlock: Reasoning = ReasoningBlock,
     Attachment = AttachmentCard, MessageActions = "div", EditButton = "button", CopyButton = "button" } = components;
   const runtime = useOmniChat();
   const options = useContext(ChatOptionsContext);
@@ -36,7 +38,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
   const siblings = useChatStore(state => state.messagesById[messageId] && getSiblingInfo(state, messageId));
   const busy = useChatStore(state => !!state.stream.activeMessageId || state.models.negotiating) || options.saving || !!options.retry;
   const pending = useChatStore(state => state.stream.activeMessageId === messageId);
-  const calls = useChatStore(state => message?.parts.flatMap(part =>
+  const calls = useChatStore(state => !showToolCalls ? [] : message?.parts.flatMap(part =>
     part.type === "tool-call" ? state.toolCallsById[part.toolCallId] ?? [] : []) ?? []);
   const [edit, setEdit] = useState<string>();
   const [copied, setCopied] = useState<boolean>();
@@ -99,8 +101,17 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
             </Suspense> : text;
           }
           case "attachment": return <Attachment className={names.attachment} key={part.id} file={part} />;
-          case "tool-call": return part === group && <ToolCallGroup key={part.id} calls={calls}
-            {...(options.toolRenderers && { config: { renderers: options.toolRenderers } })} />;
+          case "tool-call": {
+            if (part !== group || !calls.length) return null;
+            const panels = <ToolCallGroup calls={calls} config={{
+              ...(options.toolRenderers && { renderers: options.toolRenderers }), ...toolCallConfig,
+            }} />;
+            return ToolActivity ? <ToolCallErrorBoundary key={part.id} fallback={panels} resetKey={ToolActivity}>
+              <ToolActivity message={message} calls={calls} streaming={pending} className={names.toolActivity}>
+                {panels}
+              </ToolActivity>
+            </ToolCallErrorBoundary> : <div key={part.id} data-slot="oc-tool-activity" className={names.toolActivity}>{panels}</div>;
+          }
           case "a2ui-surface": return (options.canvasMode ? options.canvasMode === "inline" || options.canvasMode === "modal"
             : part.placement === "inline") && <A2UICanvas key={part.id} processor={runtime.processor}
               mode={options.canvasMode === "modal" ? "modal" : "inline"} surfaceId={part.surfaceId} />;

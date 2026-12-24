@@ -1,6 +1,40 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+test("host activity shows tool details and toggles independently from the thought", async ({ page }) => {
+  await page.goto("/v2-preview/chat");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Standalone").click();
+  await page.getByLabel("Message", { exact: true }).fill("Next train to the coast?");
+  await button("Send").click();
+  const reply = page.getByRole("article", { name: "Assistant" });
+  await expect(reply).toContainText("Preparing an answer");
+  await expect(reply).toContainText("carriage 4");
+  const summary = reply.getByRole("button", { name: /3 tool calls · 1 model request/ });
+  const thought = reply.getByRole("button", { name: /Thought for/ });
+  await expect(thought).toHaveAttribute("aria-expanded", "false");
+  await expect(summary).toHaveAttribute("aria-expanded", "true");
+  const platform = reply.getByRole("button", { name: /Check platform/ });
+  await platform.press("Enter");
+  await expect(reply.getByText("Platform", { exact: true })).toBeVisible();
+  await expect(reply.getByText("Carriage", { exact: true })).toBeVisible();
+  await summary.click();
+  await expect(platform).toHaveCount(0);
+  await thought.click();
+  await button("Tool calls").click();
+  await expect(summary).toHaveCount(0);
+  await expect(thought).toHaveAttribute("aria-expanded", "true");
+  await expect(reply).toContainText("carriage 4");
+  await button("Tool calls").click();
+  await expect(summary).toBeVisible();
+  await button("Host style").click();
+  await expect(summary).toHaveCount(0);
+  await expect(platform).toBeVisible();
+  await expect(thought).toHaveAttribute("aria-expanded", "true");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(issue => issue.id)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
 test("standalone chat keeps sessions and replies across theme and session changes", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));

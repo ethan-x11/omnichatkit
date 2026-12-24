@@ -24,6 +24,12 @@ test("empty and single calls have no group chrome, and separate turns never merg
   expect(screen.queryByRole("button", { name: /tools/ })).toBeNull();
 });
 
+test("sequential calls keep individual panels without duplicating page landmarks", () => {
+  render(<ToolCallGroup calls={[done("one"), done("two", 30)]} />);
+  expect(screen.getAllByRole("group", { name: "Result" })).toHaveLength(2);
+  expect(screen.queryByRole("region")).toBeNull();
+});
+
 test("same-turn tools start collapsed and preserve disclosures as the last result arrives", () => {
   const calls = [done("train"), done("seats"), running("fare")];
   const view = render(<ToolCallGroup calls={calls} />);

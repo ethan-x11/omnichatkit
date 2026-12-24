@@ -65,11 +65,13 @@ export function MessageList(custom: MessageListProps = {}) {
 
 export type ChatManagerProps = ComposerProps & MessageListProps;
 
-export function ChatManager({ components = {}, classNames = {}, showEditLabel = false, ...composer }: ChatManagerProps = {}) {
+export function ChatManager({ components = {}, classNames = {}, showEditLabel = false,
+  showToolCalls = true, toolCallConfig, ...composer }: ChatManagerProps = {}) {
   const { ChatHeader, MessageList: List = MessageList, Composer: Input = Composer } = components;
   return <div data-slot="oc-chat-manager" className={classNames.chatManager}>
     {ChatHeader && <ChatHeader className={classNames.chatHeader} />}
-    <List components={components} classNames={classNames} showEditLabel={showEditLabel} />
+    <List components={components} classNames={classNames} showEditLabel={showEditLabel}
+      showToolCalls={showToolCalls} toolCallConfig={toolCallConfig} />
     <HITLInterruptBar />
     <Input components={components} classNames={classNames} {...composer} />
   </div>;

@@ -3,6 +3,7 @@ import type { ModelControllerOptions } from "../core/models/controller";
 import type { CanonicalMessage, MessagePart, ModelDefinition, ModelParameters, SessionRecord } from "../core/state/types";
 import type { InputProps, TextareaProps } from "../ui/forms";
 import type { VoiceInputProps } from "../ui/voice-input";
+import type { ToolCallCustomizationConfig, ToolGroupSlotProps } from "./tools/customization";
 
 export interface ManagerCustomization {
   /** Components are mounted as React elements and can use hooks. Forward className and control props. */
@@ -24,6 +25,10 @@ export interface ComposerProps extends ManagerCustomization {
 }
 
 export interface MessageListProps extends ManagerCustomization {
+  /** Display tool activity by default. Hiding it does not affect execution, approvals or reasoning. */
+  showToolCalls?: boolean;
+  /** Configure individual calls. Explicit renderers take precedence over OmniChat.toolRenderers. */
+  toolCallConfig?: ToolCallCustomizationConfig | undefined;
   /** Show “Edit” beside the pencil on messages. Defaults to icon only. */
   showEditLabel?: boolean;
 }
@@ -63,6 +68,10 @@ type Styled = { className?: string | undefined };
 type Container = ComponentPropsWithRef<"div">;
 type Action = ComponentType<ComponentPropsWithRef<"button">>;
 type MessageSlot = Styled & { message: CanonicalMessage };
+/** Wrap or replace this message's tool calls. Children contain the configured tool panels. */
+export interface ToolActivityProps extends MessageSlot, ToolGroupSlotProps {
+  streaming: boolean;
+}
 type SessionSlot = { session: SessionRecord; active: boolean };
 type SessionState = { archived: boolean; query: string };
 
@@ -72,6 +81,7 @@ export interface OmniChatSlotComponents {
   EmptyState: ComponentType<Styled>;
   MessageList: ComponentType<MessageListProps>;
   MessageItem: ComponentType<MessageItemProps>;
+  ToolActivity: ComponentType<ToolActivityProps>;
   MessageAvatar: ComponentType<MessageSlot>;
   MessageHeader: ComponentType<{ message: CanonicalMessage; children: ReactNode }>;
   MessageText: ComponentType<MessageSlot & { part: Extract<MessagePart, { type: "text" }> }>;

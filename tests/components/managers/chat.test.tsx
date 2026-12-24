@@ -97,6 +97,40 @@ test("assistant edits fork the reply without sending and preserve the original f
   expect(requests[2]?.messages.map(m => m.content)).toEqual(["First", "Revised", "Third"]);
 });
 
+test("hosts can hide and restyle tool activity independently of thoughts and replies", async () => {
+  const { customize, store } = setup(async function* () {
+    yield { type: "reasoning-delta", delta: "Checking options" };
+    yield { type: "tool-call", payload: { type: "input-available", toolCallId: "t", toolName: "departures", input: { station: "Harbour" } } };
+    yield { type: "tool-call", payload: { type: "output-available", toolCallId: "t", output: "Express" } };
+    yield { type: "text-delta", partId: "reply", delta: "Track six" };
+    yield await Promise.resolve({ type: "run-finished" as const });
+  });
+  customize({ showToolCalls: false });
+  submit("Departures?");
+  await screen.findByText("Track six");
+  expect(store.getState().toolCallsById.t?.status).toBe("output-available");
+  expect(screen.queryByText("departures")).toBeNull();
+  fireEvent.click(button(/Thought for/));
+  expect(screen.getByText("Checking options")).toBeTruthy();
+  customize({
+    showToolCalls: true,
+    classNames: { toolActivity: "rail-activity" },
+    components: { ToolActivity: ({ calls, children, className, streaming }) =>
+      <section className={className}>{streaming ? "Working" : "Done"} ({calls.length}){children}</section> },
+    toolCallConfig: { defaults: { showRawArguments: false }, slots: {
+      OutputViewer: ({ output }) => <strong>{output === "Express" ? "Express result" : "Unknown"}</strong>,
+    } },
+  });
+  expect(screen.getByText("Done (1)").closest(".rail-activity")).toBeTruthy();
+  expect(screen.getByText("Express result")).toBeTruthy();
+  expect(screen.queryByText(/Harbour/)).toBeNull();
+  expect(button(/Thought for/).getAttribute("aria-expanded")).toBe("true");
+  customize({ showToolCalls: false });
+  expect(screen.queryByText("Express result")).toBeNull();
+  expect(screen.getByText("Track six")).toBeTruthy();
+  expect(button(/Thought for/).getAttribute("aria-expanded")).toBe("true");
+});
+
 test("chat maps reach nested messages, the inline model picker and the composer without losing a draft", async () => {
   const { customize, requests } = setup();
   fireEvent.change(message(), { target: { value: "Keep this draft" } });

@@ -7,7 +7,8 @@ export type { CatalogDefinition } from "./a2ui/catalog-registry";
 export type { MotionPreset } from "./motion/tokens";
 export { LayoutShell, type ChatDisplayMode, type DockPosition, type LayoutShellProps } from "./components/layout-shell";
 export type {
-  ManagerCustomization, OmniChatSlotComponents, OmniChatClassNames, ComposerProps, MessageListProps, MessageItemProps, ModelControls, ModelProperty,
+  ManagerCustomization, OmniChatSlotComponents, OmniChatClassNames, ComposerProps, MessageListProps, MessageItemProps,
+  ToolActivityProps, ModelControls, ModelProperty,
 } from "./components/customization";
 export { ModelSelector, type ModelSelectorProps } from "./components/model-selector";
 export { SessionManager, type SessionManagerProps } from "./components/session-manager";

@@ -53,7 +53,7 @@ function Workspace({ storage, config }: { storage: SessionStorageAdapter | undef
   const { store } = useOmniChat();
   const { display = "embedded", sessionVariant = storage ? "inline-drawer" : "none", toolRenderers,
     a2uiCanvasMode = "inline", defaultModelId, components, classNames, modelSelector, attachments,
-    acceptedFileTypes, voiceInput, showVoiceLabel, showEditLabel = false } = config;
+    acceptedFileTypes, voiceInput, showVoiceLabel, showEditLabel = false, showToolCalls = true, toolCallConfig } = config;
   const canvas = useCanvas(a2uiCanvasMode);
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState<() => void>();
@@ -90,7 +90,8 @@ function Workspace({ storage, config }: { storage: SessionStorageAdapter | undef
   const custom = { ...(components && { components }), ...(classNames && { classNames }) };
   const sessions = sessionVariant !== "none" && <SessionManager {...custom} variant={sessionVariant}
     {...(storage && { storage })} />;
-  const chat = <ChatManager {...custom} showEditLabel={showEditLabel} {...(modelSelector && { modelSelector })}
+  const chat = <ChatManager {...custom} showToolCalls={showToolCalls} toolCallConfig={toolCallConfig}
+    showEditLabel={showEditLabel} {...(modelSelector && { modelSelector })}
     {...(attachments !== undefined && { attachments })} {...(acceptedFileTypes !== undefined && { acceptedFileTypes })}
     {...(voiceInput && { voiceInput })} {...(showVoiceLabel && { showVoiceLabel })} />;
   const panes = { sessions, canvas };

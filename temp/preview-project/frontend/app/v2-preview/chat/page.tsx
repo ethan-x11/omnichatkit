@@ -8,6 +8,8 @@ import { ChatManager, ModelSelector, OmniChat, OmniChatProvider, useChatStore, u
 import { Button, VoiceInput } from "omnichatkit/ui";
 import { createOmniChatStore, type ModelDefinition, type TransportAdapter } from "omnichatkit/core";
 import "omnichatkit/styles.css";
+import { createRailDemo, railTools } from "./activity";
+import activity from "./activity.module.css";
 import styles from "./chat.module.css";
 
 const models: ModelDefinition[] = ["Travel guide", "Text only"].map((displayName, index) => ({
@@ -153,21 +155,29 @@ const standaloneSlots = {
 } satisfies Partial<OmniChatSlotComponents>;
 
 function Standalone() {
+  const [demo] = useState(() => createRailDemo(transport));
+  const [showTools, setShowTools] = useState(true);
+  const [customTools, setCustomTools] = useState(true);
   const [dark, setDark] = useState(false);
   const [editLabel, setEditLabel] = useState(false);
   return <>
     <div className={styles.title}>
-      <div><h1>Coastal rail guide</h1><p>Chats stay in memory while this view is open.</p></div>
+      <div><h1>Coastal rail guide</h1><p>The sample guide simulates three rail lookups per reply.</p></div>
       <div className={styles.controls}>
+        <BaseButton aria-pressed={showTools} onClick={() => setShowTools(value => !value)}>Tool calls</BaseButton>
+        <BaseButton aria-pressed={customTools} disabled={!showTools}
+          onClick={() => setCustomTools(value => !value)}>Host style</BaseButton>
         <BaseButton aria-pressed={editLabel} onClick={() => setEditLabel(value => !value)}>Edit label</BaseButton>
         <BaseButton aria-pressed={dark} onClick={() => setDark(value => !value)}>Dark theme</BaseButton>
       </div>
     </div>
     <div className={styles.panel + " " + styles.standalone}>
-      <OmniChat transport={transport} models={models} defaultModelId="guide" modelSelector={selector}
+      <OmniChat transport={demo.transport} models={models} defaultModelId="guide" modelSelector={selector}
+        showToolCalls={showTools} toolCallConfig={customTools ? railTools : undefined}
         showEditLabel={editLabel}
         sessionStorage={{ mode: "memory" }} theme={{ mode: dark ? "dark" : "light" }}
-        components={standaloneSlots} classNames={{ chatHeader: styles.heading, messageHeader: styles.author,
+        components={customTools ? { ...standaloneSlots, ToolActivity: demo.ToolActivity } : standaloneSlots}
+        classNames={{ toolActivity: customTools ? activity.activity : "", chatHeader: styles.heading, messageHeader: styles.author,
           messageAvatar: styles.avatar, sendButton: styles.send, stopButton: styles.stop }} />
     </div>
   </>;

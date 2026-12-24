@@ -4,7 +4,7 @@ import type { ToolCallRecord } from "../../core/state/types";
 import { MotionAccordion } from "../../motion/accordion";
 import { ToolCallErrorBoundary } from "../provider/boundaries";
 import type { ToolCallCustomizationConfig } from "./customization";
-import { ResolvedCall, ToolCallContainer } from "./index";
+import { ResolvedCall } from "./index";
 import type { SurfaceOptions } from "./output";
 
 export interface ToolCallGroupProps extends SurfaceOptions {
@@ -84,7 +84,9 @@ export function ToolCallGroup({ calls, ...options }: ToolCallGroupProps) {
   return [...turns.values()].flatMap(batches).map(group => {
     const first = group[0];
     if (!first) return null;
-    if (group.length === 1) return <ToolCallContainer key={first.id} call={first} {...options} />;
+    // Sequential calls keep their own disclosures without repeating page landmarks.
+    if (group.length === 1) return <ResolvedCall key={first.id} call={first} grouped
+      defaultExpanded={options.config?.defaults?.defaultExpanded ?? true} {...options} />;
     const GroupContainer = options.config?.slots?.GroupContainer;
     const panel = <Group key={first.id} calls={group} {...options} />;
     if (!GroupContainer) return panel;
