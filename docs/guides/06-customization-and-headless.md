@@ -1,0 +1,219 @@
+# Customization, middleware and headless usage
+
+[OmniChatKit](../../README.md) · [Documentation](../README.md)
+
+Build a completely custom UI over the OmniChatKit store and hooks, override individual slots or classes inside the built-in components, observe requests with middleware and OpenTelemetry sinks, and redact private data before persistence.
+
+## Contents
+
+- [Build a headless chat](#build-a-headless-chat)
+- [Replace parts of the chat](#replace-parts-of-the-chat)
+- [Observe and change requests](#observe-and-change-requests)
+- [Mask saved text](#mask-saved-text)
+
+## Build a headless chat
+
+`OmniChatProvider` does not require `ChatManager`. This component appends its own messages, starts a stream via `useOmniChat`, and renders the reply directly from `useChatStore`:
+
+```tsx
+import { OmniChatProvider, useChatStore, useOmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import { getActiveThread } from "omnichatkit/core";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const sessionId = "quick-question";
+
+function QuickQuestion() {
+  const { store, startStream } = useOmniChat();
+  const state = useChatStore(current => current);
+  const reply = getActiveThread(state).findLast(message => message.role === "assistant");
+  const text = reply?.parts.flatMap(part => part.type === "text" ? [part.text] : []).join("");
+
+  function ask() {
+    const now = Date.now();
+    if (!store.getState().activeSessionId) {
+      store.dispatch({ type: "session/upsert", session: {
+        id: sessionId, title: "Quick question", createdAtMs: now, updatedAtMs: now,
+        pinned: false, archived: false, tags: [], modelId: null, modelParameters: {},
+      } });
+      store.dispatch({ type: "session/select", sessionId });
+    }
+    const parentId = getActiveThread(store.getState()).at(-1)?.id ?? null;
+    const id = crypto.randomUUID();
+    const replyId = crypto.randomUUID();
+    const content = "When is the next train?";
+    store.dispatch({ type: "message/append", message: {
+      id, sessionId, parentId, role: "user", createdAtMs: now,
+      parts: [{ type: "text", id: "text", text: content, isStreaming: false }],
+    } });
+    store.dispatch({ type: "message/append", message: {
+      id: replyId, sessionId, parentId: id, role: "assistant", createdAtMs: now, parts: [],
+    } });
+    startStream(replyId, {
+      threadId: sessionId, runId: crypto.randomUUID(), messages: [{ id, role: "user", content }],
+    });
+  }
+
+  return (
+    <>
+      <button type="button" onClick={ask} disabled={state.stream.activeMessageId !== null}>Next train?</button>
+      <p role="status">{text || state.stream.lastError?.message}</p>
+    </>
+  );
+}
+
+export function HeadlessChat() {
+  return <OmniChatProvider config={{ transport }}><QuickQuestion /></OmniChatProvider>;
+}
+```
+
+`startStream` runs registered browser tools and applies A2UI messages just as `ChatManager` does. Outside React, `createOmniChatStore` from `omnichatkit/core` provides the same vanilla store. Pass that external store to `OmniChatProvider` to share state across unmounts or external widgets:
+
+```tsx
+import { ChatManager, OmniChatProvider, useChatStore } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import { createOmniChatStore } from "omnichatkit/core";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const store = createOmniChatStore({ instanceId: "trip-chat" });
+
+function Status() {
+  const status = useChatStore(state => state.stream.status);
+  const count = useChatStore(state => Object.keys(state.messagesById).length);
+  return <p>{count} messages, {status}</p>;
+}
+
+export function ChatWithStatus() {
+  return (
+    <OmniChatProvider config={{ transport }} store={store}>
+      <Status />
+      <ChatManager />
+    </OmniChatProvider>
+  );
+}
+```
+
+## Replace parts of the chat
+
+Pass `components` to replace a UI slot and `classNames` to attach extra classes to specific parts. Both props work on `OmniChat` as well as on individual manager components.
+
+```tsx
+import { OmniChat, type OmniChatSlotComponents } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const components: Partial<OmniChatSlotComponents> = {
+  EmptyState: ({ className }) => <p className={className}>Ask about trains, seats or platforms.</p>,
+};
+
+export function CustomChat() {
+  return <OmniChat transport={transport} components={components} classNames={{ composer: "trip-composer" }} />;
+}
+```
+
+> [!TIP]
+> Define slot components at module scope (or memoize them) rather than inline during render. Creating a new function identity on every render causes React to remount the slot and lose its internal state.
+
+| Area | `components` keys |
+| --- | --- |
+| Chat | `ChatHeader`, `EmptyState`, `MessageList`, `MessageItem` |
+| Message | `MessageAvatar`, `MessageHeader`, `MessageText`, `ReasoningBlock`, `ToolActivity`, `Attachment`, `MessageActions`, `EditButton`, `CopyButton` |
+| Composer | `Composer`, `ComposerInput`, `ComposerToolbar`, `AttachButton`, `VoiceInput`, `SendButton`, `StopButton` |
+| Sessions | `SessionToolbar`, `SessionSearch`, `SessionItem`, `SessionActions`, `SessionLoading`, `SessionEmpty`, `SessionSearchEmpty`, `SessionError` |
+| Models | `ModelSelector`, `ModelTrigger`, `ModelItem`, `ParameterControls` |
+
+`classNames` uses the same slot names in lower camel case, such as `messageText`. It also accepts `chatManager`, `attachments`, `sessionManager`, `sessionPanel`, `sessionList`, `sessionRow`, `modelPanel`, `modelSearch` and `modelSwitch`.
+
+Forward `className` and any interactive props your control receives (`onClick`, `disabled`, etc.), and keep either visible text or an `aria-label` on buttons.
+
+## Observe and change requests
+
+Lifecycle middleware runs sequentially. Return a value to transform the input, return nothing to observe it, or throw to halt the operation.
+
+| Hook | Runs |
+| --- | --- |
+| `onBeforeSend(request)` | Before each request |
+| `onBeforePersist(input)` | Before `{ session }` or `{ messages }` is written to session storage |
+| `onStreamChunk(event)` | For each event from the adapter |
+| `onToolInvoke(call)` | Once for each tool call |
+| `onA2UIAction(action)` | Before an A2UI action is sent |
+| `onError(error)` | When a request, event or hook fails. A failed save calls it only if `onBeforePersist` failed |
+
+A `TelemetrySink` receives OpenTelemetry-compatible spans, metrics and immutable audit records. Audit records cover HITL approvals, rejections, edited arguments, client tool runs, A2UI actions, and links opened by surfaces via `openUrl`. Each audit record contains a SHA-256 `payloadHash` rather than raw user payloads. A tool execution or A2UI action is aborted if its audit record fails.
+
+| Metric | Measures |
+| --- | --- |
+| `chat.stream.ttft_ms`, `chat.stream.tokens_per_sec` | Time to the first token and speed of a reply |
+| `chat.stream.cleanup_error` | Connections that failed to close |
+| `chat.session.cache_hit` | `1` when a session was still in memory, else `0` |
+| `tool.execution.duration_ms`, `tool.status.count` | Time and outcome of each tool call |
+| `a2ui.message.validate_ms`, `a2ui.message.apply_ms` | Time to check and apply each A2UI message |
+| `a2ui.frame.dropped_count` | Rejected A2UI messages |
+| `ui.motion.frame_drop_count` | Frames missed at 60 fps during a reply |
+| `ui.render.error_count` | Interface parts that failed to render |
+
+```tsx
+import { OmniChat, type OmniChatMiddleware, type TelemetrySink } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+
+const middleware: OmniChatMiddleware[] = [{
+  onBeforeSend: request => ({ ...request, forwardedProps: { ...request.forwardedProps, locale: navigator.language } }),
+  onError: error => { console.error("Chat request failed", error); },
+}];
+
+const telemetry: TelemetrySink = {
+  startSpan(name) {
+    const startedAt = performance.now();
+    return { end: () => { console.debug(name, performance.now() - startedAt); } };
+  },
+  recordMetric: (name, value) => { console.debug(name, value); },
+  recordAudit: event => { console.info(event.eventType, event.payloadHash); },
+};
+
+export function ObservedChat() {
+  return <OmniChat transport={transport} middleware={middleware} telemetry={telemetry} />;
+}
+```
+
+## Mask saved text
+
+Use `onBeforePersist` to redact sensitive data before it reaches session storage. The hook receives either `{ messages }` or `{ session }`. Mask both because a new session derives its default title from the first user prompt. If the hook throws, nothing is written and the user can retry.
+
+```tsx
+import { OmniChat, type OmniChatMiddleware } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const sessionStorage = { mode: "memory" } as const;
+const mask = (text: string) => text.replace(/\b(?:\d[ -]?){13,19}\b/g, "[card number]");
+
+const middleware: OmniChatMiddleware[] = [{
+  onBeforePersist(input) {
+    if ("session" in input) {
+      const { title } = input.session;
+      return { session: { ...input.session, ...(title && { title: mask(title) }) } };
+    }
+    return { messages: input.messages.map(message => ({
+      ...message,
+      parts: message.parts.map(part => part.type === "text" ? { ...part, text: mask(part.text) } : part),
+    })) };
+  },
+}];
+
+export function MaskedChat() {
+  return <OmniChat transport={transport} sessionStorage={sessionStorage} middleware={middleware} />;
+}
+```
+
+- Messages can also contain sensitive data in reasoning, tool, and attachment parts—mask every part type your application uses.
+- The active in-memory chat keeps the original text until the session reloads from storage. To redact what the agent receives over the wire, use `onBeforeSend`.
+- `SessionManager` applies `onBeforePersist` automatically on its own writes. If you persist turns manually in a custom layout, wrap your adapter with `useOmniChat().wrapStorage(storage)` and write through the wrapped adapter.
+
+## Related guides
+
+- [React hooks reference](11-hooks.md)
+- [Core and A2UI engine reference](15-core-and-a2ui-engine.md)
+- [Layouts and theming](02-layouts-and-theming.md)
+- [Sessions, models and input](03-sessions-and-models.md)

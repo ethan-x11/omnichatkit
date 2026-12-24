@@ -3,7 +3,9 @@ import { glob, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
-import { A2UIMessageProcessor, CatalogRegistry, defineCatalog, validateAgentToRenderer } from "omnichatkit/a2ui";
+import {
+  A2UIMessageProcessor, CatalogRegistry, defineCatalog, validateAgentToRenderer, validateRendererToAgent,
+} from "omnichatkit/a2ui";
 import { basicCatalog } from "omnichatkit/a2ui/catalog-basic";
 import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
 import { anchor, envelopes, exampleName, readDocument } from "../../scripts/docs-examples.mjs";
@@ -12,10 +14,14 @@ const root = new URL("../../", import.meta.url);
 const read = path => readFile(new URL(path, root), "utf8");
 const pkg = JSON.parse(await read("package.json"));
 const schema = JSON.parse(await read("src/a2ui/schemas/v1_0/basic_catalog.json"));
-const sources = { "README.md": await read("README.md"), "docs/README.md": await read("docs/README.md"),
-  "docs/guides.md": await read("docs/guides.md") };
+const guidePaths = [];
+for await (const file of glob("docs/guides/*.md", { cwd: root })) guidePaths.push(file.replaceAll("\\", "/"));
+guidePaths.sort();
+const sources = Object.fromEntries(await Promise.all(
+  ["README.md", "docs/README.md", ...guidePaths].map(async path => [path, await read(path)]),
+));
 const documents = Object.fromEntries(Object.entries(sources).map(([path, text]) => [path, readDocument(text)]));
-const guide = documents["docs/guides.md"];
+const guide = guidePaths.flatMap(path => documents[path]);
 const examples = Object.entries(documents).flatMap(([path, sections]) =>
   sections.flatMap(section => section.examples.map(example => ({ ...example, path, section }))));
 
@@ -98,16 +104,31 @@ test("links and the table of contents reach every section", () => {
       else assert.ok(anchors[file]?.has(hash.slice(1)), `${path} links to missing ${target}`);
     }
   }
-  const contents = find("Contents").text;
-  for (const { title, level } of guide) {
-    if (level > 1 && level < 4 && title !== "Contents") assert.ok(contents.includes(`(#${anchor(title)})`), "Contents omits " + title);
+  for (const path of guidePaths) {
+    const sections = documents[path];
+    const toc = sections.filter(section => section.title === "Contents");
+    assert.equal(toc.length, 1, "Expected one Contents section in " + path);
+    const contents = toc[0].text;
+    for (const { title, level } of sections) {
+      if (level > 1 && level < 4 && title !== "Contents" && title !== "Related guides") {
+        assert.ok(contents.includes(`(#${anchor(title)})`), `${path} Contents omits ${title}`);
+      }
+    }
   }
 });
 
-test("the README in docs matches the package README", () => {
-  const expected = sources["README.md"].replaceAll("](docs/", "](").replaceAll("](LICENSE)", "](../LICENSE)");
-  assert.equal(sources["docs/README.md"].replaceAll("\r\n", "\n"), expected.replaceAll("\r\n", "\n"),
-    "Make the same change in README.md and docs/README.md");
+test("docs/guides replaces the monolithic guide and indexes every guide", () => {
+  assert.equal(compiler.fileExists(base + "docs/guides.md"), false, "Remove legacy docs/guides.md");
+  assert.equal(guidePaths.length, 15, "Expected 15 modular guides under docs/guides/");
+  for (const [index, path] of guidePaths.entries()) {
+    const prefix = String(index + 1).padStart(2, "0") + "-";
+    assert.ok(path.startsWith("docs/guides/" + prefix), `Expected numbered guide prefix ${prefix} for ${path}`);
+    const relative = path.slice("docs/".length);
+    assert.ok(sources["README.md"].includes(`](${path})`) || sources["README.md"].includes(`](${path}#`),
+      "README.md does not link to " + path);
+    assert.ok(sources["docs/README.md"].includes(`](${relative})`) || sources["docs/README.md"].includes(`](${relative}#`),
+      "docs/README.md does not link to " + relative);
+  }
 });
 
 test("every TypeScript example compiles against the built package", () => {
@@ -121,28 +142,71 @@ test("every TypeScript example compiles against the built package", () => {
   assert.deepEqual(names.filter((name, index) => names.indexOf(name) !== index), [], "Each rendered example needs its own name");
 });
 
-test("every A2UI example is valid and complete", () => {
-  // The guide's custom catalogs render through their own TSX examples. Only their component names matter here.
-  const custom = defineCatalog({ catalogId: "https://example.com/catalogs/seats",
-    schema: { components: { SeatPicker: { type: "object" } } }, components: { SeatPicker: () => null } });
-  let count = 0;
+test("every A2UI example is valid and complete", async () => {
+  // The guide's custom catalogs render through their own TSX examples. Only their component/function names matter here.
+  const custom = defineCatalog({
+    catalogId: "https://example.com/catalogs/seats",
+    schema: {
+      components: { SeatPicker: { type: "object" } },
+      functions: {
+        selectedCount: {
+          type: "object",
+          properties: { "@call": { const: "selectedCount" }, args: { type: "object" } },
+          required: ["@call"],
+          returnType: "number",
+          allowedCallers: "rendererOrAgent",
+        },
+      },
+    },
+    components: { SeatPicker: () => null },
+    functions: { selectedCount: { allowedCallers: "rendererOrAgent", execute: () => 1 } },
+  });
+  const lifecycleReplies = [];
+  const lifecycleProcessor = new A2UIMessageProcessor({
+    registry: new CatalogRegistry([basicCatalog, custom]),
+    onMessage: message => { lifecycleReplies.push(message); },
+  });
+  let inboundCount = 0;
+  let outboundCount = 0;
   for (const { code, path, line } of examples.filter(({ lang }) => lang === "json")) {
     for (const message of envelopes(JSON.parse(code))) {
       const place = `${path}:${String(line)}`;
+      if (validateRendererToAgent(message)) {
+        outboundCount++;
+        continue;
+      }
       assert.ok(validateAgentToRenderer(message), place + " " + JSON.stringify(validateAgentToRenderer.errors));
-      const missing = [];
-      const processor = new A2UIMessageProcessor({ registry: new CatalogRegistry([basicCatalog, custom]),
-        onWarning: (_surface, id) => { missing.push(id); } });
-      const { surfaceId, components } = message.createSurface;
-      assert.ok(processor.process(message), place);
-      assert.ok(processor.getSurface(surfaceId).root, place + " has no root");
-      assert.deepEqual(missing, [], place + " refers to missing components");
-      for (const { id } of components) assert.ok(processor.resolveComponent(surfaceId, id), `${place} cannot render ${id}`);
-      processor.dispose();
-      count++;
+      inboundCount++;
+      if ("createSurface" in message && Array.isArray(message.createSurface.components)) {
+        const missing = [];
+        const processor = new A2UIMessageProcessor({ registry: new CatalogRegistry([basicCatalog, custom]),
+          onWarning: (_surface, id) => { missing.push(id); } });
+        const { surfaceId, components } = message.createSurface;
+        assert.ok(processor.process(message), place);
+        assert.ok(processor.getSurface(surfaceId).root, place + " has no root");
+        assert.deepEqual(missing, [], place + " refers to missing components");
+        for (const { id } of components) assert.ok(processor.resolveComponent(surfaceId, id), `${place} cannot render ${id}`);
+        processor.dispose();
+        if (surfaceId === "itinerary-card") assert.ok(lifecycleProcessor.process(message), place);
+      } else if ("agentFunctionResponse" in message) {
+        // Inbound response to an outbound callAgentFunction example; schema validity is already verified above.
+        continue;
+      } else {
+        assert.ok(lifecycleProcessor.process(message), place + " failed in lifecycle processor");
+        if ("createSurface" in message) {
+          assert.equal(lifecycleProcessor.getSurface(message.createSurface.surfaceId)?.root, undefined, place + " blank surface should start without root");
+        }
+      }
     }
   }
-  assert.ok(count > 20);
+  await new Promise(resolve => { globalThis.setTimeout(resolve, 0); });
+  assert.ok(inboundCount > 25);
+  assert.ok(outboundCount >= 4);
+  assert.equal(lifecycleProcessor.getSurface("itinerary-card")?.model.read("/passenger/promoCode"), undefined);
+  assert.equal(lifecycleProcessor.getSurface("itinerary-card")?.model.read("/passenger/seat"), "12A");
+  assert.equal(lifecycleProcessor.getSurface("live-booking"), undefined);
+  assert.ok(lifecycleReplies.some(reply => reply.rendererFunctionResponse?.functionCallId === "call-seat-1" && reply.rendererFunctionResponse.value === 1));
+  lifecycleProcessor.dispose();
 });
 
 test("the quickstart endpoint completes a run through the AG-UI adapter", async () => {

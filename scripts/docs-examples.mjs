@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** GitHub's heading anchor for plain text and inline code. */
@@ -40,7 +40,10 @@ export function envelopes(value) {
 /** A TSX example is named after its component without props, and a JSON example after the surface that it creates. */
 export function exampleName({ lang, code }) {
   if (lang === "tsx") return /^export function ([A-Z]\w*)\(\)/mu.exec(code)?.[1];
-  if (lang === "json") return envelopes(JSON.parse(code))[0]?.createSurface.surfaceId;
+  if (lang === "json") {
+    const create = envelopes(JSON.parse(code))[0]?.createSurface;
+    return Array.isArray(create?.components) ? create.surfaceId : undefined;
+  }
   return undefined;
 }
 
@@ -51,7 +54,11 @@ const local = code => code.replaceAll('"/api/', '"/v1-docs/api/').replaceAll('"/
 export async function writePreview(root) {
   const target = new URL("temp/preview-project/frontend-modules-test/app/v1-docs/examples/", root);
   const items = [];
-  for (const [path, prefix] of [["README.md", "Quickstart"], ["docs/guides.md", ""]]) {
+  const guideFiles = (await readdir(new URL("docs/guides/", root)))
+    .filter(name => name.endsWith(".md"))
+    .sort()
+    .map(name => [`docs/guides/${name}`, ""]);
+  for (const [path, prefix] of [["README.md", "Quickstart"], ...guideFiles]) {
     for (const { title, examples } of readDocument(await readFile(new URL(path, root), "utf8"))) {
       for (const example of examples) {
         const name = exampleName(example);
@@ -68,13 +75,13 @@ export async function writePreview(root) {
       ? `Component: dynamic(() => import("./${key}").then(file => file.${name}), { ssr: false })`
       : `message: () => import("./${key}.json")`;
     // The other messages belong inside an event, a tool result or a custom catalog. The preview's agent sends those.
-    if (lang === "tsx" || (JSON.parse(code).createSurface && !code.includes("@catalogId"))) {
+    if (lang === "tsx" || (Array.isArray(JSON.parse(code).createSurface?.components) && !code.includes("@catalogId"))) {
       entries.push(`  ${JSON.stringify(key)}: { title: ${JSON.stringify(title)}, ${load} },`);
     }
   }
   await writeFile(new URL("index.ts", target), `"use client";
 
-// Generated from README.md and docs/guides.md by "pnpm docs:preview". Do not edit.
+// Generated from README.md and docs/guides/*.md by "pnpm docs:preview". Do not edit.
 import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
 
