@@ -3,6 +3,36 @@ import { expect, test } from "@playwright/test";
 
 const route = "/v2-preview/chat";
 
+test("typing dots animate only while waiting and respect reduced motion", async ({ page }) => {
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/models", request => request.fulfill({ json: { data: [{ id: "local/test" }] } }));
+  await page.route("**/api/chat", async request => {
+    await waiting;
+    await request.fulfill({ body: "The train is on time." });
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(route);
+  await page.getByRole("button", { name: "Standalone" }).click();
+  await page.getByRole("button", { name: "Travel guide Medium" }).click();
+  await page.getByRole("option", { name: /local\/test/ }).click();
+  await page.getByLabel("Message", { exact: true }).fill("Train status?");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const typing = page.getByRole("status", { name: "Assistant is typing" });
+  const animations = () => typing.evaluate(el => el.getAnimations({ subtree: true }).length);
+  try {
+    await expect(typing).toBeVisible();
+    await expect.poll(animations).toBe(3);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(animations).toBe(0);
+    await expect(typing).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByText("The train is on time.")).toBeVisible();
+  await expect(typing).toHaveCount(0);
+});
+
 test("hover and focus reveal message actions below the bubble and edits preserve assistant branches", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: {

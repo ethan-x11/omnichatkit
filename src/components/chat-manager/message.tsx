@@ -5,6 +5,7 @@ import type { MessagePart } from "../../core/state/types";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { useOmniChat } from "../../hooks/use-omni-chat";
 import { MotionAccordion } from "../../motion/accordion";
+import { useOmniMotion } from "../../motion/provider";
 import { Button, Textarea } from "../../ui/forms";
 import { MarkdownView } from "../../ui/markdown-view";
 import { A2UICanvas } from "../a2ui-canvas";
@@ -14,6 +15,13 @@ import { ToolCallGroup } from "../tools/group";
 import { AttachmentCard } from "./attachment";
 import { ChatOptionsContext } from "./options";
 import { startTurn, textOf } from "./turn";
+
+function TypingIndicator() {
+  const { preset } = useOmniMotion();
+  return <span role="status" aria-label="Assistant is typing" data-slot="oc-typing" data-motion={preset}>
+    <i /><i /><i />
+  </span>;
+}
 
 type Reasoning = Extract<MessagePart, { type: "reasoning" }>;
 export function ReasoningBlock({ part, className }: { part: Reasoning; className?: string | undefined }) {
@@ -118,7 +126,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
           case "error": return <div key={part.id} role="alert">{part.message}</div>;
         }
       })}
-      {!parts.length && role === "assistant" && <div>{pending ? "Responding…" : "No response"}</div>}
+      {!parts.length && assistant && (pending ? <TypingIndicator /> : <div>No response</div>)}
     </>}
   </div>;
   return <article className={names.messageItem} data-slot="oc-message" data-role={role} aria-label={label}>

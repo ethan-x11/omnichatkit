@@ -228,7 +228,11 @@ test("a pending stream can be stopped without submitting twice", async () => {
   });
   submit("Hello");
   await act(async () => { await Promise.resolve(); });
+  const typing = screen.getByRole("status", { name: "Assistant is typing" });
+  expect(typing.textContent).toBe("");
   fireEvent.click(button("Stop"));
+  expect(typing.isConnected).toBe(false);
+  expect(screen.getByText("No response")).toBeTruthy();
   expect(aborted).toHaveBeenCalledOnce();
   expect(store.getState().stream.status).toBe("idle");
 });

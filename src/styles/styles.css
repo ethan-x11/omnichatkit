@@ -1301,6 +1301,30 @@
     margin-block-end: .75rem;
   }
   [data-omnichat-root] [data-slot="oc-message-text"] { white-space: pre-wrap; }
+  [data-omnichat-root] [data-slot="oc-typing"] {
+    display: flex;
+    align-items: center;
+    gap: .3em;
+    height: 1lh;
+    color: var(--oc-fg-muted);
+  }
+  [data-omnichat-root] [data-slot="oc-typing"] i {
+    width: .45em;
+    height: .45em;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-omnichat-root] [data-slot="oc-typing"]:is([data-motion="fluid"], [data-motion="snappy"]) i {
+      animation: oc-typing 1.2s ease-in-out infinite;
+    }
+    [data-omnichat-root] [data-slot="oc-typing"] i:nth-child(2) { animation-delay: .15s; }
+    [data-omnichat-root] [data-slot="oc-typing"] i:last-child { animation-delay: .3s; }
+  }
+  @keyframes oc-typing {
+    0%, 50%, 100% { opacity: .5; transform: translateY(0); }
+    25% { opacity: 1; transform: translateY(-.28em); }
+  }
   [data-omnichat-root] [data-slot="oc-reasoning"] { color: var(--oc-fg-muted); font-size: .875rem; }
   [data-omnichat-root] [data-slot="oc-reasoning"] [data-slot="oc-message-text"] {
     padding: .75rem;
