@@ -198,3 +198,26 @@ test.each(["inline", "docked", "modal", "tabs"] as const)("renders streamed %s s
   expect(!!text.closest("article")).toBe(mode === "inline" || mode === "modal");
   if (mode === "tabs") expect(text.closest("[role=tabpanel]")).toBeTruthy();
 });
+
+test("a chat masks saved text while the open conversation keeps it", async () => {
+  const storage = createMemorySessionAdapter();
+  const mask = (text: string) => text.replaceAll("Secret", "[hidden]");
+  render(<OmniChat transport={transport} sessionStorage={storage} middleware={[{ onBeforePersist: input => "messages" in input
+    ? { messages: input.messages.map(message => ({ ...message, parts: message.parts.map(part =>
+      part.type === "text" ? { ...part, text: mask(part.text) } : part) })) }
+    : { session: { ...input.session, ...(input.session.title && { title: mask(input.session.title) }) } } }]} />);
+  send("Secret trip");
+  await screen.findByText("Answer from default");
+  expect(within(screen.getByRole("article", { name: "You" })).getByText("Secret trip")).toBeTruthy();
+  await waitFor(async () => {
+    const id = (await storage.list({ limit: 1 })).sessions[0]?.id ?? "";
+    expect((await storage.get(id))?.messages).toHaveLength(2);
+  });
+  const row = await screen.findByRole("button", { name: "[hidden] trip" });
+  fireEvent.keyDown(row, { key: "F2" });
+  fireEvent.change(screen.getByLabelText("Session title"), { target: { value: "Secret plan" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("button", { name: "[hidden] plan" });
+  const { sessions } = await storage.list({ limit: 5 });
+  expect(JSON.stringify([sessions, await storage.get(sessions[0]?.id ?? "")])).not.toContain("Secret");
+});

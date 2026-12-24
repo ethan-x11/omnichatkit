@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import { A2UICanvas, OmniChatProvider, useOmniChat, type TelemetrySink, type TransportAdapter } from "../../../src";
 import { A2UIMessageProcessor, CatalogRegistry } from "../../../src/a2ui";
 import { basicCatalog } from "../../../src/a2ui/catalog-basic";
+import type { AuditEvent } from "../../../src/core";
 import { mockTopLayer } from "../ui/top-layer";
 
 mockTopLayer();
@@ -202,6 +203,49 @@ test("a catalog button opens web links only during a user action and records a h
     fireEvent.click(screen.getByRole("button", { name: "map" }));
     await waitFor(() => { expect(screen.getAllByRole("alert")).toHaveLength(2); });
     expect(open).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("one URL policy covers the links and media of a surface, and surface actions are audited", async () => {
+  const open = vi.fn();
+  vi.stubGlobal("open", open);
+  vi.stubGlobal("navigator", { userActivation: { isActive: true } });
+  const recordAudit = vi.fn<(event: AuditEvent) => void>();
+  const sendProtocolEnvelope = vi.fn<NonNullable<TransportAdapter["sendProtocolEnvelope"]>>().mockResolvedValue([]);
+  const urlPolicy = vi.fn((url: string) => new URL(url).host === "rail.example");
+  const button = (id: string, action: object) => [{ id, component: "Button", child: id + "Label", action },
+    { id: id + "Label", component: "Text", text: id }];
+  const link = (url: string) => ({ functionCall: { "@call": "openUrl", args: { url } } });
+  function Links() {
+    const { processor } = useOmniChat();
+    const [ready] = useState(() => processor.process({ version: "1.0", createSurface: { surfaceId: "policy", components: [
+      { id: "root", component: "Column", children: ["map", "other", "book", "good", "bad"] },
+      ...button("map", link("https://rail.example/map")), ...button("other", link("https://other.example/")),
+      ...button("book", { event: { name: "book" } }),
+      { id: "good", component: "Image", url: "https://rail.example/a.png", description: "Allowed" },
+      { id: "bad", component: "Image", url: "https://other.example/a.png", description: "Blocked" },
+    ] } }));
+    return ready && <A2UICanvas processor={processor} surfaceId="policy" />;
+  }
+  const transport: TransportAdapter = { protocol: "custom", sendProtocolEnvelope,
+    async *send() { yield await Promise.resolve({ type: "run-finished" }); } };
+  render(<OmniChatProvider config={{ transport, urlPolicy,
+    telemetry: { recordAudit, recordMetric: vi.fn(), startSpan: () => ({ end: vi.fn() }) } }}><Links /></OmniChatProvider>);
+  try {
+    expect(screen.getByRole("img", { name: "Allowed" })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Blocked" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "other" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Action failed");
+    expect(recordAudit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "map" }));
+    await waitFor(() => { expect(recordAudit).toHaveBeenCalledOnce(); });
+    expect(open.mock.calls).toEqual([["https://rail.example/map", "_blank", "noopener,noreferrer"]]);
+    fireEvent.click(screen.getByRole("button", { name: "book" }));
+    await waitFor(() => { expect(sendProtocolEnvelope).toHaveBeenCalledOnce(); });
+    expect(recordAudit.mock.calls.map(([event]) => event.eventType)).toEqual(["openUrl", "action"]);
+    expect(urlPolicy).toHaveBeenCalledWith("https://rail.example/map", { sessionId: "" });
   } finally {
     vi.unstubAllGlobals();
   }

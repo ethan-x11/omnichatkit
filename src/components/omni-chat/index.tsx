@@ -19,7 +19,7 @@ export interface ThemeConfig {
 }
 
 export interface OmniChatProps extends ChatManagerProps,
-  Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "motionPreset" | "telemetry" | "middleware">,
+  Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">,
   Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "open" | "defaultOpen" | "onOpenChange"> {
   ref?: Ref<HTMLDivElement>;
   display?: ChatDisplayMode;
@@ -49,8 +49,9 @@ function useCanvas(mode: ChatOptions["canvasMode"]) {
     <A2UICanvas processor={processor} surfaceId={last.surfaceId} />;
 }
 
-function Workspace({ storage, config }: { storage: SessionStorageAdapter | undefined; config: OmniChatProps }) {
-  const { store } = useOmniChat();
+function Workspace({ source, config }: { source: SessionStorageAdapter | undefined; config: OmniChatProps }) {
+  const { store, wrapStorage } = useOmniChat();
+  const storage = useMemo(() => source && wrapStorage(source), [source, wrapStorage]);
   const { display = "embedded", sessionVariant = storage ? "inline-drawer" : "none", toolRenderers,
     a2uiCanvasMode = "inline", defaultModelId, components, classNames, modelSelector, attachments,
     acceptedFileTypes, voiceInput, showVoiceLabel, showEditLabel = false, showToolCalls = true, toolCallConfig } = config;
@@ -93,7 +94,7 @@ function Workspace({ storage, config }: { storage: SessionStorageAdapter | undef
 
   const custom = { ...(components && { components }), ...(classNames && { classNames }) };
   const sessions = sessionVariant !== "none" && <SessionManager {...custom} variant={sessionVariant}
-    {...(storage && { storage })} />;
+    {...(source && { storage: source })} />;
   const chat = <ChatManager {...custom} showToolCalls={showToolCalls} toolCallConfig={toolCallConfig}
     streaming={config.streaming} mapReasoning={config.mapReasoning} a2ui={config.a2ui} showJumpLabel={config.showJumpLabel}
     showReasoningAfterGeneration={config.showReasoningAfterGeneration}
@@ -117,6 +118,6 @@ export function OmniChat(props: OmniChatProps) {
   const { mode, seed } = typeof theme === "string" ? { mode: theme } : theme ?? {};
   return <OmniChatProvider config={{ ...props, theme: mode ?? "light", ...(seed && { seed }),
     ...(storage && { rehydrate: (id: string) => storage.get(id) }) }}>
-    <div data-slot="oc-omni-chat" ref={ref}><Workspace storage={storage} config={props} /></div>
+    <div data-slot="oc-omni-chat" ref={ref}><Workspace source={storage} config={props} /></div>
   </OmniChatProvider>;
 }

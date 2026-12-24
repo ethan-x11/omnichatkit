@@ -156,7 +156,7 @@ interface BasicNavigation {
             timestamp: number;
             sessionId: string;
             actor: string;
-            eventType: "openUrl";
+            eventType: "openUrl" | "action";
             payloadHash: string;
         }): void;
     };
@@ -621,6 +621,12 @@ interface ProcessorOptions extends DataModelLimits, FunctionOptions, CapabilityO
     // (undocumented)
     onWarning?: (surfaceId: string, missingId: string) => void;
     registry?: CatalogRegistry;
+    telemetry?: {
+        startSpan(name: "a2ui.message.validate" | "a2ui.message.apply"): {
+            end(): void;
+        } | undefined;
+        recordMetric(name: "a2ui.message.validate_ms" | "a2ui.message.apply_ms" | "a2ui.frame.dropped_count", value: number): void;
+    };
     transport?: {
         sendProtocolEnvelope?(message: A2UIRendererToAgentMessage, metadata: ActionMetadata, signal: AbortSignal): Promise<unknown>;
     };

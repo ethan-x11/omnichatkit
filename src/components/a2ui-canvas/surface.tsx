@@ -114,10 +114,15 @@ export function SurfaceView(props: ViewProps) {
   const runtime = useContext(OmniChatContext);
   const telemetry = useContext(RenderTelemetry);
   // Catalog buttons need these to run openUrl. The browser confirms that a recent user action allows it.
+  const sessionId = runtime?.store.getState().activeSessionId ?? "";
+  const allows = (url: string) => !runtime?.urlPolicy || (runtime.urlPolicy(url, { sessionId }) as unknown) === true;
   const navigation: BasicNavigation = {
-    sessionId: runtime?.store.getState().activeSessionId ?? "",
+    sessionId,
     isActive: () => navigator.userActivation.isActive,
-    open: (url, target, features) => { window.open(url, target, features); },
+    open: (url, target, features) => {
+      if (!allows(url)) throw new Error("Navigation blocked");
+      window.open(url, target, features);
+    },
     ...(telemetry && { telemetry }),
   };
   function render(id: string, template?: TemplateScope): ReactNode {
@@ -133,7 +138,7 @@ export function SurfaceView(props: ViewProps) {
     function renderChild(child: string, scope = template): ReactNode {
       return scope === template ? render(child, scope) : inScope(child, scope);
     }
-    const context = { ...props, navigation, renderChild, ...(template && { template }) };
+    const context = { ...props, navigation, urlPolicy: allows, renderChild, ...(template && { template }) };
     return <BasicCatalogContext value={context}>{render(id, template)}</BasicCatalogContext>;
   }
   return inScope("root");

@@ -6,6 +6,7 @@ import type { A2UIAgentToRendererMessage, A2UIOutboundMetadata, TransportAdapter
 /** Carry A2UI messages between surfaces and the agent, outside a chat turn. */
 export function createAgentChannel(
   store: OmniChatStore, registry: ProcessorOptions["registry"], transport: () => TransportAdapter,
+  telemetry: NonNullable<ProcessorOptions["telemetry"]>,
 ) {
   // Agents address surfaces and calls by ID. Transports also need the chat, even after the user opens another one.
   const owners = new Map<string, string>();
@@ -48,7 +49,7 @@ export function createAgentChannel(
   }
 
   const processor = new A2UIMessageProcessor({
-    ...(registry && { registry }), transport: { sendProtocolEnvelope: send },
+    ...(registry && { registry }), telemetry, transport: { sendProtocolEnvelope: send },
     onMessage(message) { void notify(message); },
   });
 

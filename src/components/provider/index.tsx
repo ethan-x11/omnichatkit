@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { basicCatalog } from "../../a2ui/catalog-basic/catalog";
 import { CatalogRegistry, type CatalogDefinition } from "../../a2ui/catalog-registry";
+import type { UrlPolicy } from "../../a2ui/functions/navigation";
 import { createOmniChatStore, type OmniChatStore, type OmniChatStoreConfig } from "../../core/store/create-store";
 import type { StreamHandle } from "../../core/stream/lifecycle";
 import type { A2UIAgentToRendererMessage, TransportAdapter } from "../../core/transport";
@@ -10,16 +11,19 @@ import { ToolContext } from "../../hooks/use-tool-action";
 import { OmniMotionProvider, type OmniMotionProviderProps } from "../../motion/provider";
 import { ThemeScope, type ThemeScopeProps } from "../../ui/theme-scope";
 import { createAgentChannel } from "./agent-channel";
-import { withMiddleware, type OmniChatMiddleware } from "./middleware";
+import { trackFrameDrops } from "./frame-drops";
+import { withMiddleware, withPersistence, type OmniChatMiddleware } from "./middleware";
 import { RenderTelemetry } from "./render-telemetry";
 
-export type { OmniChatMiddleware } from "./middleware";
+export type { OmniChatMiddleware, PersistInput } from "./middleware";
 
 export interface OmniChatConfig extends Partial<OmniChatStoreConfig>, Pick<ThemeScopeProps, "theme" | "seed"> {
   transport: TransportAdapter;
   motionPreset?: OmniMotionProviderProps["preset"];
   a2uiCatalogs?: readonly CatalogDefinition[];
   middleware?: readonly OmniChatMiddleware[];
+  /** Return false to block a link or media address in a surface. Unsafe addresses are always blocked. */
+  urlPolicy?: UrlPolicy;
 }
 
 export interface OmniChatProviderProps {
@@ -29,14 +33,19 @@ export interface OmniChatProviderProps {
   children?: ReactNode;
 }
 
-function createScope(store: OmniChatStore, registry: CatalogRegistry, transport: TransportAdapter, telemetry: OmniChatConfig["telemetry"]) {
+function createScope(store: OmniChatStore, registry: CatalogRegistry, transport: TransportAdapter, config: OmniChatConfig) {
   const tools = createToolRuntime(store);
   let current = transport;
+  let { telemetry, middleware } = config;
   let active: StreamHandle | undefined;
-  const channel = createAgentChannel(store, registry, () => current);
+  const channel = createAgentChannel(store, registry, () => current, {
+    startSpan: name => telemetry?.startSpan(name),
+    recordMetric: (name, value) => telemetry?.recordMetric(name, value),
+  });
   const { processor } = channel;
   const startStream: OmniChatRuntime["startStream"] = (messageId, request, onEvent) => {
     const adapter = current;
+    const endFrames = telemetry && trackFrameDrops(telemetry);
     active = store.startStream({
       messageId,
       streaming: request.streaming,
@@ -49,13 +58,15 @@ function createScope(store: OmniChatStore, registry: CatalogRegistry, transport:
         onEvent?.(event);
       },
     });
+    if (endFrames) void active.done.then(endFrames);
     return active;
   };
+  const wrapStorage: OmniChatRuntime["wrapStorage"] = storage => withPersistence(storage, () => middleware ?? []);
 
   let mounted = false;
   return {
-    processor, startStream, tools,
-    update(adapter: TransportAdapter, sink: OmniChatConfig["telemetry"]) { current = adapter; telemetry = sink; },
+    processor, startStream, tools, wrapStorage,
+    update(adapter: TransportAdapter, next: OmniChatConfig) { current = adapter; ({ telemetry, middleware } = next); },
     mount() {
       mounted = true;
       return () => {
@@ -76,12 +87,13 @@ function CatalogRegistryProvider({ store, config, children }: Required<Pick<Omni
   }
   const registry = useMemo(() => new CatalogRegistry([basicCatalog, ...catalogs]), [catalogs]);
   const transport = useMemo(() => withMiddleware(config.transport, config.middleware ?? []), [config.transport, config.middleware]);
-  const scope = useMemo(() => createScope(store, registry, transport, config.telemetry), [store, registry]);
-  useLayoutEffect(() => { scope.update(transport, config.telemetry); }, [scope, transport, config.telemetry]);
+  const scope = useMemo(() => createScope(store, registry, transport, config), [store, registry]);
+  useLayoutEffect(() => { scope.update(transport, config); }, [scope, transport, config]);
   useLayoutEffect(() => scope.mount(), [scope]);
   const value = useMemo(() => ({
-    store, registry, transport, processor: scope.processor, startStream: scope.startStream,
-  }), [store, registry, transport, scope]);
+    store, registry, transport, processor: scope.processor, startStream: scope.startStream, wrapStorage: scope.wrapStorage,
+    urlPolicy: config.urlPolicy,
+  }), [store, registry, transport, scope, config.urlPolicy]);
   return <OmniChatContext value={value}><ToolContext value={scope.tools}>{children}</ToolContext></OmniChatContext>;
 }
 

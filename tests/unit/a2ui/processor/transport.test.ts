@@ -71,3 +71,35 @@ test("a pending send is cancelled on deletion even if the adapter ignores the si
   await Promise.resolve();
   expect(processor.getSurface("trip")?.model.read("/platform")).toBeUndefined();
 });
+
+test("a user action is audited before it is sent, without its content", async () => {
+  const order: string[] = [];
+  const recordAudit = vi.fn(() => { order.push("audit"); });
+  const processor = new A2UIMessageProcessor({ transport: { sendProtocolEnvelope() { order.push("send"); return Promise.resolve([]); } } });
+  processor.process(create());
+  const navigation = { sessionId: "chat", isActive: () => true, open: vi.fn(), telemetry: { recordAudit } };
+  await processor.dispatchAction("trip", "root", { event: { name: "book", context: { card: "4111 1111" } } }, undefined, navigation);
+  expect(order).toEqual(["audit", "send"]);
+  expect(recordAudit).toHaveBeenCalledExactlyOnceWith({ timestamp: expect.any(Number) as number, sessionId: "chat",
+    actor: "user", eventType: "action", payloadHash: expect.stringMatching(/^[\da-f]{64}$/) as string });
+  recordAudit.mockImplementation(() => { throw new Error("Audit log offline"); });
+  await expect(processor.dispatchAction("trip", "root", { event: { name: "book" } }, undefined, navigation)).rejects.toThrow("offline");
+  expect(order).toEqual(["audit", "send"]);
+});
+
+test("telemetry times valid messages and counts rejected ones", () => {
+  const end = vi.fn();
+  const startSpan = vi.fn(() => ({ end }));
+  const recordMetric = vi.fn();
+  const processor = new A2UIMessageProcessor({ telemetry: { startSpan, recordMetric } });
+  const names = () => recordMetric.mock.calls.splice(0).map(([name]) => String(name));
+  expect(processor.process(create())).toBe(true);
+  expect(names()).toEqual(["a2ui.message.validate_ms", "a2ui.message.apply_ms"]);
+  expect(processor.process({ version: "0.9" })).toBe(false);
+  expect(names()).toEqual(["a2ui.message.validate_ms", "a2ui.frame.dropped_count"]);
+  expect(processor.process(create())).toBe(false);
+  expect(names()).toEqual(["a2ui.message.validate_ms", "a2ui.message.apply_ms", "a2ui.frame.dropped_count"]);
+  expect(startSpan.mock.calls).toEqual([["a2ui.message.validate"], ["a2ui.message.apply"], ["a2ui.message.validate"],
+    ["a2ui.message.validate"], ["a2ui.message.apply"]]);
+  expect(end).toHaveBeenCalledTimes(5);
+});

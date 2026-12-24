@@ -1,4 +1,5 @@
 import { readDataModel } from "../a2ui/data-model/pointer";
+import { payloadHash } from "../a2ui/functions/navigation";
 import { validateAgentToRenderer } from "../a2ui/validation";
 import { childPath } from "../a2ui/validation/rules";
 import type { JsonValue, ToolCallRecord } from "../core/state/types";
@@ -85,12 +86,10 @@ export function createToolRuntime(store: OmniChatStore) {
     };
     async function audit(eventType: AuditEvent["eventType"], payload: JsonValue) {
       if (!sink?.recordAudit) return;
-      const bytes = new TextEncoder().encode(JSON.stringify([id, toolName, eventType, payload]));
-      const hash = await crypto.subtle.digest("SHA-256", bytes);
-      const payloadHash = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+      const hash = await payloadHash(JSON.stringify([id, toolName, eventType, payload]));
       check();
       telemetry.recordAudit({ eventType, timestamp: Date.now(), sessionId,
-        actor: eventType === "tool-execution" ? "client" : "user", payloadHash });
+        actor: eventType === "tool-execution" ? "client" : "user", payloadHash: hash });
     }
     let release: (() => void) | undefined;
     const cancel = () => {

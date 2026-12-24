@@ -21,6 +21,8 @@ This is the detailed guide to `omnichatkit@1`. If you are installing it for the 
   - [Build a headless chat](#build-a-headless-chat)
   - [Replace parts of the chat](#replace-parts-of-the-chat)
   - [Observe and change requests](#observe-and-change-requests)
+  - [Mask saved text](#mask-saved-text)
+  - [Limit links and media](#limit-links-and-media)
   - [Theming](#theming)
   - [Adapters](#adapters)
   - [Server configuration](#server-configuration)
@@ -707,12 +709,24 @@ Middleware runs in order. Return a value to replace the input, return nothing to
 | Hook | Runs |
 | --- | --- |
 | `onBeforeSend(request)` | Before each request |
+| `onBeforePersist(input)` | Before `{ session }` or `{ messages }` is written to session storage |
 | `onStreamChunk(event)` | For each event from the adapter |
 | `onToolInvoke(call)` | Once for each tool call |
 | `onA2UIAction(action)` | Before an A2UI action is sent |
-| `onError(error)` | When a request, event or hook fails |
+| `onError(error)` | When a request, event or hook fails. A failed save calls it only if `onBeforePersist` failed |
 
-A telemetry sink receives spans, metrics and audit records. Audit records cover approvals, rejections, edited arguments, tool runs and links that a surface opens. They contain a SHA-256 hash of the payload and never the payload itself.
+A telemetry sink receives spans, metrics and audit records. Audit records cover approvals, rejections, edited arguments, tool runs, A2UI actions and links that a surface opens. They contain a SHA-256 hash of the payload and never the payload itself. A tool run or A2UI action is stopped if its audit record fails.
+
+| Metric | Measures |
+| --- | --- |
+| `chat.stream.ttft_ms`, `chat.stream.tokens_per_sec` | Time to the first token and speed of a reply |
+| `chat.stream.cleanup_error` | Connections that failed to close |
+| `chat.session.cache_hit` | `1` when a session was still in memory, else `0` |
+| `tool.execution.duration_ms`, `tool.status.count` | Time and outcome of each tool call |
+| `a2ui.message.validate_ms`, `a2ui.message.apply_ms` | Time to check and apply each A2UI message |
+| `a2ui.frame.dropped_count` | Rejected A2UI messages |
+| `ui.motion.frame_drop_count` | Frames missed at 60 fps during a reply |
+| `ui.render.error_count` | Interface parts that failed to render |
 
 ```tsx
 import { OmniChat, type OmniChatMiddleware, type TelemetrySink } from "omnichatkit";
@@ -738,6 +752,64 @@ export function ObservedChat() {
   return <OmniChat transport={transport} middleware={middleware} telemetry={telemetry} />;
 }
 ```
+
+### Mask saved text
+
+Use `onBeforePersist` to remove private data before it reaches session storage. The input is either `{ messages }` or `{ session }`. Mask both, because a session takes its title from the first message. If the hook throws, nothing is saved and the user can retry.
+
+```tsx
+import { OmniChat, type OmniChatMiddleware } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const sessionStorage = { mode: "memory" } as const;
+const mask = (text: string) => text.replace(/\b(?:\d[ -]?){13,19}\b/g, "[card number]");
+
+const middleware: OmniChatMiddleware[] = [{
+  onBeforePersist(input) {
+    if ("session" in input) {
+      const { title } = input.session;
+      return { session: { ...input.session, ...(title && { title: mask(title) }) } };
+    }
+    return { messages: input.messages.map(message => ({
+      ...message,
+      parts: message.parts.map(part => part.type === "text" ? { ...part, text: mask(part.text) } : part),
+    })) };
+  },
+}];
+
+export function MaskedChat() {
+  return <OmniChat transport={transport} sessionStorage={sessionStorage} middleware={middleware} />;
+}
+```
+
+- Messages can also hold private data in reasoning, tool and file parts. Mask every part type that your app uses.
+- The open chat keeps the original text until the session is loaded again. To mask what the agent receives, use `onBeforeSend`.
+- `SessionManager` applies the hook to its own writes. If you save turns yourself, wrap your storage with `useOmniChat().wrapStorage(storage)` and write through the result.
+
+### Limit links and media
+
+Surfaces only open HTTP(S) links and load safe media addresses. Set `urlPolicy` to allow fewer. It receives the full link, or the media address from the agent, and `{ sessionId }`. Return `true` to allow the address.
+
+```tsx
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const hosts = new Set(["example.com", "images.example.com"]);
+
+export function TrustedLinksChat() {
+  return (
+    <OmniChat transport={transport} urlPolicy={url => {
+      // Relative media addresses belong to your own site.
+      const { host } = new URL(url, window.location.href);
+      return host === window.location.host || hosts.has(host);
+    }} />
+  );
+}
+```
+
+A blocked link shows "Action failed. Try again." and blocked media is left out. The policy covers Basic Catalog components. Check addresses in your own catalog components yourself.
 
 ### Theming
 
@@ -1084,6 +1156,7 @@ A complete chat with layout, sessions, model selection, tools and A2UI. It creat
 | `a2uiCatalogs` | `readonly CatalogDefinition[]` | None | [Custom catalogs](#add-a-custom-catalog) |
 | `a2uiCanvasMode` | `"inline" \| "docked" \| "modal" \| "tabs"` | `"inline"` | Where surfaces appear |
 | `middleware` | `readonly OmniChatMiddleware[]` | None | [Request hooks](#observe-and-change-requests) |
+| `urlPolicy` | `UrlPolicy` | None | [Limits links and media](#limit-links-and-media) in surfaces |
 | `telemetry` | `TelemetrySink` | None | Spans, metrics and audit records |
 | `components` | `Partial<OmniChatSlotComponents>` | None | Replacement parts |
 | `classNames` | `Partial<OmniChatClassNames>` | None | Classes for parts |
@@ -1128,6 +1201,7 @@ Owns one chat: its store, transport, A2UI processor, tools, theme and motion set
 | `motionPreset` | `MotionPreset` | `"fluid"` | Animation style |
 | `a2uiCatalogs` | `readonly CatalogDefinition[]` | None | Custom catalogs |
 | `middleware` | `readonly OmniChatMiddleware[]` | None | Request hooks |
+| `urlPolicy` | `UrlPolicy` | None | [Limits links and media](#limit-links-and-media) in surfaces |
 
 `models` and `rehydrate` apply when the store is created. Use a new React `key` to start again with different values. The provider renders a `ThemeScope`, so its element is `[data-omnichat-root]`.
 
@@ -1149,7 +1223,7 @@ export function ProviderExample() {
 }
 ```
 
-`SessionManager` only lists and loads sessions. `OmniChat` also saves each turn. In your own layout, call `storage.create` and `storage.appendMessages` when a turn ends.
+`SessionManager` only lists and loads sessions. `OmniChat` also saves each turn. In your own layout, call `storage.create` and `storage.appendMessages` when a turn ends. Wrap the storage with [`wrapStorage`](#mask-saved-text) first if you use `onBeforePersist`.
 
 ### ChatManager
 
@@ -1667,7 +1741,7 @@ Import these from `omnichatkit` and call them below `OmniChatProvider`.
 
 | Hook | Returns |
 | --- | --- |
-| `useOmniChat()` | `{ store, transport, processor, registry, startStream }`. Does not re-render on store changes |
+| `useOmniChat()` | `{ store, transport, processor, registry, startStream, wrapStorage, urlPolicy }`. Does not re-render on store changes |
 | `useChatStore(selector)` | The selected part of the [chat state](#core). Re-renders when it changes |
 | `useSessions()` | `{ sessions, activeSessionId, activeSession, selectSession }` |
 | `useModelSelection({ switchPolicy })` | `{ models, activeModel, activeModelId, parameters, negotiating, effective, registry, switchModel, setParameters }` |
@@ -3148,6 +3222,7 @@ A fixed `min` or `max` with a time needs seconds and an offset. Otherwise the su
 | `maxDataModelBytes`, `maxDepth` | 2 MiB, `32` | Limits of the data model |
 | `agentCapabilities`, `includeInlineCatalogs` | None, `false` | Controls whether actions include catalog definitions |
 | `onWarning` | None | Reports a child that is not defined yet |
+| `telemetry` | None | Receives [message timings and rejections](#observe-and-change-requests) |
 
 The validators return `true` or `false` and narrow the type. After a failure, `errors` describes each problem.
 

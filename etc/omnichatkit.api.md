@@ -203,7 +203,7 @@ interface BasicNavigation {
             timestamp: number;
             sessionId: string;
             actor: string;
-            eventType: "openUrl";
+            eventType: "openUrl" | "action";
             payloadHash: string;
         }): void;
     };
@@ -893,6 +893,7 @@ export interface OmniChatConfig extends Partial<OmniChatStoreConfig>, Pick<Theme
     motionPreset?: OmniMotionProviderProps["preset"];
     // (undocumented)
     transport: TransportAdapter;
+    urlPolicy?: UrlPolicy;
 }
 
 // @public (undocumented)
@@ -912,6 +913,7 @@ interface OmniChatError {
 export interface OmniChatMiddleware {
     // (undocumented)
     onA2UIAction?: Transform<Action>;
+    onBeforePersist?: Transform<PersistInput>;
     // (undocumented)
     onBeforeSend?: Transform<TransportSendRequest>;
     // (undocumented)
@@ -922,7 +924,7 @@ export interface OmniChatMiddleware {
 }
 
 // @public (undocumented)
-export interface OmniChatProps extends ChatManagerProps, Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "motionPreset" | "telemetry" | "middleware">, Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "open" | "defaultOpen" | "onOpenChange"> {
+export interface OmniChatProps extends ChatManagerProps, Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">, Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "open" | "defaultOpen" | "onOpenChange"> {
     // (undocumented)
     a2uiCanvasMode?: NonNullable<ChatOptions["canvasMode"]>;
     // (undocumented)
@@ -965,6 +967,9 @@ export interface OmniChatRuntime {
     readonly store: OmniChatStore;
     // (undocumented)
     readonly transport: TransportAdapter;
+    // (undocumented)
+    readonly urlPolicy?: UrlPolicy | undefined;
+    readonly wrapStorage: (storage: SessionStorageAdapter) => SessionStorageAdapter;
 }
 
 // @public
@@ -1185,6 +1190,13 @@ interface PendingFunctionCall {
     surfaceId: string;
 }
 
+// @public
+export type PersistInput = {
+    session: SessionCreateInput | SessionPatchInput;
+} | {
+    messages: CanonicalMessage[];
+};
+
 // @public (undocumented)
 const presets: readonly ["fluid", "snappy", "minimal", "none"];
 
@@ -1202,6 +1214,12 @@ interface ProcessorOptions extends DataModelLimits, FunctionOptions, CapabilityO
     // (undocumented)
     onWarning?: (surfaceId: string, missingId: string) => void;
     registry?: CatalogRegistry;
+    telemetry?: {
+        startSpan(name: "a2ui.message.validate" | "a2ui.message.apply"): {
+            end(): void;
+        } | undefined;
+        recordMetric(name: "a2ui.message.validate_ms" | "a2ui.message.apply_ms" | "a2ui.frame.dropped_count", value: number): void;
+    };
     transport?: {
         sendProtocolEnvelope?(message: A2UIRendererToAgentMessage_2, metadata: ActionMetadata, signal: AbortSignal): Promise<unknown>;
     };

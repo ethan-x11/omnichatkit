@@ -9,4 +9,5 @@ Initial release.
 - A2UI v1.0 renders interactive cards and forms from agents, with the 18 components and 15 functions of the Basic Catalog.
 - Tool calls show their progress and results, and can wait for the user's approval.
 - Hooks, a store without React, UI primitives and motion helpers support custom chats.
+- Middleware can change requests and mask saved text, a URL policy limits links and media, and telemetry records audit events without their content.
 - The server handler keeps credentials out of the browser and expands A2UI macros.

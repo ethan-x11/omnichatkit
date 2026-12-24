@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { prepareSessionFork } from "../../core/sessions/controller";
 import type { SessionPage, SessionPatchInput, SessionSnapshot, SessionStorageAdapter } from "../../core/sessions/types";
 import type { SessionRecord } from "../../core/state/types";
@@ -43,8 +43,9 @@ function usePage(storage: SessionStorageAdapter | undefined, query: string, arch
   return { page, loading: !!storage && loading, failed: !!storage && failed, refresh: () => { setVersion(v => v + 1); }, read };
 }
 
-export function useDirectory(storage: SessionStorageAdapter | undefined, close: () => void) {
-  const { store } = useOmniChat();
+export function useDirectory(source: SessionStorageAdapter | undefined, close: () => void) {
+  const { store, wrapStorage } = useOmniChat();
+  const storage = useMemo(() => source && wrapStorage(source), [source, wrapStorage]);
   const { sessions, activeSessionId } = useSessions();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");

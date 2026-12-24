@@ -85,7 +85,8 @@ test("a canvas failure stays inside its surface and reports only safe fields to 
   expect(screen.getByText("Ticket details")).toBeTruthy();
   expect(screen.getByRole("alert").textContent).toContain("Journey");
   fireEvent.click(screen.getByRole("button", { name: "Inspect error" }));
-  expect(record).toHaveBeenCalledExactlyOnceWith(metric, 1, { boundary: "surface", category: "TypeError", phase: "render" });
+  expect(record.mock.calls.filter(([name]) => name === metric))
+    .toEqual([[metric, 1, { boundary: "surface", category: "TypeError", phase: "render" }]]);
   expect(parent).not.toHaveBeenCalled();
 });
 

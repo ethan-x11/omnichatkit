@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
-import { withMiddleware } from "../../../src/components/provider/middleware";
-import type { NormalizedStreamEvent, TransportAdapter, TransportSendRequest } from "../../../src/core";
+import { withMiddleware, withPersistence, type OmniChatMiddleware } from "../../../src/components/provider/middleware";
+import { createMemorySessionAdapter, type NormalizedStreamEvent, type TransportAdapter, type TransportSendRequest } from "../../../src/core";
 
 const request = { threadId: "chat", runId: "1", messages: [{ id: "a", role: "user", content: "private" }] };
 const signal = new AbortController().signal;
@@ -84,4 +84,40 @@ test("action middleware transforms only actions and preserves metadata and adapt
   expect(sendProtocolEnvelope).toHaveBeenLastCalledWith(call, {}, signal);
   await transport.negotiateCapabilities?.({}, "model");
   expect(negotiateCapabilities).toHaveBeenCalledWith({}, "model");
+});
+
+test("persistence hooks mask every write in order and leave reads alone", async () => {
+  const storage = createMemorySessionAdapter();
+  const mask = (text: string) => text.replace(/\d{4}/g, "****");
+  const masks: OmniChatMiddleware = { onBeforePersist: input => "messages" in input
+    ? { messages: input.messages.map(message => ({ ...message, parts: message.parts.map(part =>
+      part.type === "text" ? { ...part, text: mask(part.text) } : part) })) }
+    : Promise.resolve({ session: { ...input.session, ...(input.session.title && { title: mask(input.session.title) }) } }) };
+  let hooks: OmniChatMiddleware[] = [masks];
+  const wrapped = withPersistence(storage, () => hooks);
+  const session = { title: "Card 4111", createdAtMs: 1, updatedAtMs: 1, modelId: null, modelParameters: {}, tags: [], pinned: false, archived: false };
+  const { id } = await wrapped.create(session, "key");
+  await wrapped.appendMessages(id, [{ id: "a", sessionId: id, role: "user", parentId: null, createdAtMs: 1,
+    parts: [{ id: "t", type: "text", text: "Pay with 4111", isStreaming: false }] }]);
+  expect(await wrapped.get(id)).toMatchObject({ session: { title: "Card ****" }, messages: [{ parts: [{ text: "Pay with ****" }] }] });
+  hooks = [masks, { onBeforePersist: input => { if ("session" in input) expect(input.session.title).toBe("Now ****"); } }];
+  await wrapped.update(id, { title: "Now 5500" });
+  expect((await wrapped.list({ limit: 5 })).sessions[0]?.title).toBe("Now ****");
+  await wrapped.delete(id);
+  expect(await wrapped.get(id)).toBeNull();
+  expect(wrapped.mode).toBe("memory");
+});
+
+test("a failed or malformed persistence hook blocks the write instead of saving the original", async () => {
+  const storage = createMemorySessionAdapter();
+  const update = vi.spyOn(storage, "update");
+  const append = vi.spyOn(storage, "appendMessages");
+  const onError = vi.fn();
+  const failing = withPersistence(storage, () => [{ onBeforePersist: () => { throw new Error("No key"); }, onError }]);
+  await expect(failing.appendMessages("a", [])).rejects.toThrow("No key");
+  const malformed = withPersistence(storage, () => [{ onBeforePersist: () => ({ messages: [] }), onError }]);
+  await expect(malformed.update("a", { title: "Private" })).rejects.toThrow("Invalid middleware write");
+  expect(onError).toHaveBeenCalledTimes(2);
+  expect(update).not.toHaveBeenCalled();
+  expect(append).not.toHaveBeenCalled();
 });

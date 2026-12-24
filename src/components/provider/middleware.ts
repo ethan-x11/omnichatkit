@@ -1,5 +1,6 @@
 import { validateRendererToAgent, type A2UIRendererToAgentMessage } from "../../a2ui/validation";
-import type { JsonValue } from "../../core/state/types";
+import type { SessionCreateInput, SessionPatchInput, SessionStorageAdapter } from "../../core/sessions/types";
+import type { CanonicalMessage, JsonValue } from "../../core/state/types";
 import type { NormalizedStreamEvent } from "../../core/stream/frames";
 import type { TransportAdapter, TransportSendRequest } from "../../core/transport";
 
@@ -7,9 +8,14 @@ type Action = Extract<A2UIRendererToAgentMessage, { action: unknown }>["action"]
 // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- Observers can omit a return value, including async observers.
 type Transform<T> = (value: T) => T | void | Promise<T | void>;
 
+/** One write to session storage. Session titles can contain text from the first message. */
+export type PersistInput = { session: SessionCreateInput | SessionPatchInput } | { messages: CanonicalMessage[] };
+
 /** Hooks run in registration order. Return a replacement, observe without returning, or throw to block delivery. */
 export interface OmniChatMiddleware {
   onBeforeSend?: Transform<TransportSendRequest>;
+  /** Before session details or messages are saved. The open chat keeps the original messages. */
+  onBeforePersist?: Transform<PersistInput>;
   onStreamChunk?: Transform<NormalizedStreamEvent>;
   /** Once per tool call, at start or when a complete input arrives without a start frame. */
   onToolInvoke?: (call: Readonly<Record<string, JsonValue>>) => void | Promise<void>;
@@ -28,19 +34,44 @@ async function transform<T>(value: T, hooks: readonly OmniChatMiddleware[], sele
   return value;
 }
 
-export function withMiddleware(adapter: TransportAdapter, hooks: readonly OmniChatMiddleware[]): TransportAdapter {
-  async function report(error: unknown) {
-    const failures: unknown[] = [];
-    for (const hook of hooks) {
-      try {
-        await hook.onError?.(error);
-      } catch (failure) {
-        failures.push(failure);
-      }
+async function report(hooks: readonly OmniChatMiddleware[], error: unknown) {
+  const failures: unknown[] = [];
+  for (const hook of hooks) {
+    try {
+      await hook.onError?.(error);
+    } catch (failure) {
+      failures.push(failure);
     }
-    if (failures.length) throw new AggregateError([error, ...failures], "Chat error observer failed", { cause: error });
   }
+  if (failures.length) throw new AggregateError([error, ...failures], "Chat error observer failed", { cause: error });
+}
 
+export function withPersistence(storage: SessionStorageAdapter, current: () => readonly OmniChatMiddleware[]): SessionStorageAdapter {
+  async function prepare<T>(key: "session" | "messages", value: T): Promise<T> {
+    const hooks = current();
+    try {
+      const input = { [key]: value } as unknown as PersistInput;
+      const output = await transform(input, hooks, hook => hook.onBeforePersist);
+      // Never fall back to the original value, which a hook may have meant to mask.
+      if (!(key in output)) throw new TypeError("Invalid middleware write");
+      return (output as unknown as Record<string, T>)[key] as T;
+    } catch (error) {
+      await report(hooks, error);
+      throw error;
+    }
+  }
+  return {
+    mode: storage.mode,
+    list: params => storage.list(params),
+    get: id => storage.get(id),
+    delete: (id, etag) => storage.delete(id, etag),
+    create: async (session, key) => storage.create(await prepare("session", session), key),
+    update: async (id, patch, etag) => storage.update(id, await prepare("session", patch), etag),
+    appendMessages: async (id, messages, etag) => storage.appendMessages(id, await prepare("messages", messages), etag),
+  };
+}
+
+export function withMiddleware(adapter: TransportAdapter, hooks: readonly OmniChatMiddleware[]): TransportAdapter {
   return {
     protocol: adapter.protocol,
     async *send(request) {
@@ -64,14 +95,14 @@ export function withMiddleware(adapter: TransportAdapter, hooks: readonly OmniCh
             }
           } else if (event.type === "error") {
             reporting = true;
-            await report(event.payload);
+            await report(hooks, event.payload);
             reporting = false;
           }
           signal?.throwIfAborted();
           yield event;
         }
       } catch (error) {
-        if (!reporting && !signal?.aborted) await report(error);
+        if (!reporting && !signal?.aborted) await report(hooks, error);
         throw error;
       }
     },
@@ -89,7 +120,7 @@ export function withMiddleware(adapter: TransportAdapter, hooks: readonly OmniCh
           signal.throwIfAborted();
           return await adapter.sendProtocolEnvelope?.(envelope, metadata, signal);
         } catch (error) {
-          if (!signal.aborted) await report(error);
+          if (!signal.aborted) await report(hooks, error);
           throw error;
         }
       },

@@ -4,10 +4,10 @@ import { SurfaceDataModel } from "../data-model/surface";
 import { evaluateDynamic, resolve, type Kinds } from "../expressions/evaluate";
 import { checkResult, type ValidationResult } from "../expressions/coercion";
 import { basicCatalogId, type BasicOptions } from "../functions/basic";
-import type { BasicNavigation } from "../functions/navigation";
+import { auditUser, type BasicNavigation } from "../functions/navigation";
 import {
   validateAction, validateAgentToRenderer, validateCheckRule, validateFunctionCall,
-  validateRendererDataModel, validateRendererToAgent, type Action, type A2UIRendererToAgentMessage,
+  validateRendererDataModel, validateRendererToAgent, type Action, type A2UIAgentToRendererMessage, type A2UIRendererToAgentMessage,
   type CheckRule, type Component, type Dynamic, type FunctionCall,
 } from "../validation";
 import { ExpressionError, FunctionRouter, type ActionMetadata, type FunctionOptions } from "./functions";
@@ -21,6 +21,11 @@ export interface ProcessorOptions extends DataModelLimits, FunctionOptions, Capa
     sendProtocolEnvelope?(message: A2UIRendererToAgentMessage, metadata: ActionMetadata, signal: AbortSignal): Promise<unknown>;
   };
   maxComponentsPerSurface?: number;
+  /** Receives the validation and update time of each message, and the number of rejected messages. */
+  telemetry?: {
+    startSpan(name: "a2ui.message.validate" | "a2ui.message.apply"): { end(): void } | undefined;
+    recordMetric(name: "a2ui.message.validate_ms" | "a2ui.message.apply_ms" | "a2ui.frame.dropped_count", value: number): void;
+  };
   onWarning?: (surfaceId: string, missingId: string) => void;
 }
 
@@ -146,6 +151,11 @@ export class A2UIMessageProcessor {
         if (!validateRendererDataModel(model)) throw new TypeError("Invalid renderer data model");
         metadata.a2uiRendererDataModel = model;
       }
+      if (navigation) {
+        // Like a tool call, an action without its audit record is not sent.
+        await auditUser(navigation, "action", JSON.stringify(message.action));
+        surface.signal.throwIfAborted();
+      }
       if (!send) {
         onMessage?.(message, metadata);
         return;
@@ -207,28 +217,49 @@ export class A2UIMessageProcessor {
 
   /** Returns false on a rejected wire message. No partial graph is published. */
   process(input: unknown): boolean {
-    if (!validateAgentToRenderer(input)) {
-      // Only address a wire error when the malformed envelope identifies a surface.
-      if (input && typeof input === "object") {
-        if ("version" in input && input.version === "1.0" && "callRendererFunction" in input) {
-          const request = input.callRendererFunction;
-          if (request && typeof request === "object" && "functionCallId" in request && typeof request.functionCallId === "string") {
-            this.#functions.invalid(request.functionCallId);
-          }
-          return false;
+    const valid = this.#timed("validate", () => validateAgentToRenderer(input));
+    const accepted = valid ? this.#timed("apply", () => this.#apply(input as A2UIAgentToRendererMessage)) : this.#reject(input);
+    if (!accepted) this.#options.telemetry?.recordMetric("a2ui.frame.dropped_count", 1);
+    return accepted;
+  }
+
+  #timed(phase: "validate" | "apply", run: () => boolean) {
+    const { telemetry } = this.#options;
+    if (!telemetry) return run();
+    const span = telemetry.startSpan(`a2ui.message.${phase}`);
+    const start = performance.now();
+    try {
+      return run();
+    } finally {
+      span?.end();
+      telemetry.recordMetric(`a2ui.message.${phase}_ms`, performance.now() - start);
+    }
+  }
+
+  #reject(input: unknown) {
+    // Only address a wire error when the malformed envelope identifies a surface.
+    if (input && typeof input === "object") {
+      if ("version" in input && input.version === "1.0" && "callRendererFunction" in input) {
+        const request = input.callRendererFunction;
+        if (request && typeof request === "object" && "functionCallId" in request && typeof request.functionCallId === "string") {
+          this.#functions.invalid(request.functionCallId);
         }
-        for (const key of ["createSurface", "updateComponents", "updateDataModel", "deleteSurface"]) {
-          const payload = (input as Record<string, unknown>)[key];
-          if (payload && typeof payload === "object" && "surfaceId" in payload && typeof payload.surfaceId === "string") {
-            this.#options.onMessage?.({ version: "1.0", error: {
-              surfaceId: payload.surfaceId, code: "VALIDATION_FAILED", path: "/" + key, message: "Invalid surface message",
-            } });
-            break;
-          }
+        return false;
+      }
+      for (const key of ["createSurface", "updateComponents", "updateDataModel", "deleteSurface"]) {
+        const payload = (input as Record<string, unknown>)[key];
+        if (payload && typeof payload === "object" && "surfaceId" in payload && typeof payload.surfaceId === "string") {
+          this.#options.onMessage?.({ version: "1.0", error: {
+            surfaceId: payload.surfaceId, code: "VALIDATION_FAILED", path: "/" + key, message: "Invalid surface message",
+          } });
+          break;
         }
       }
-      return false;
     }
+    return false;
+  }
+
+  #apply(input: A2UIAgentToRendererMessage): boolean {
     if ("deleteSurface" in input) {
       this.#remove(input.deleteSurface.surfaceId);
       return true;

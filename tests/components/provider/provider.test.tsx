@@ -152,3 +152,31 @@ test("unmount cancels a provider stream before pending middleware can send", asy
   await expect(handle.done).resolves.toBe("stopped");
   expect(host.send).not.toHaveBeenCalled();
 });
+
+test("a sink receives surface timings and frames missed while a reply streams", async () => {
+  try {
+    const callbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => callbacks.push(run));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const recordMetric = vi.fn();
+    let finish!: () => void;
+    const paused = new Promise<void>(resolve => { finish = resolve; });
+    let runtime!: OmniChatRuntime;
+    render(<OmniChatProvider config={{ telemetry: { recordMetric, startSpan: () => ({ end: vi.fn() }) },
+      transport: { protocol: "custom", async *send(input) { await paused; yield* transport.send(input); } } }}>
+      <Probe read={value => { runtime = value; }} /></OmniChatProvider>);
+    seed(runtime);
+    const paint = (time: number) => { callbacks.pop()?.(time); };
+    const { done } = runtime.startStream("reply", request);
+    // 60 and 120 Hz frames are on time. A 50 ms frame misses two.
+    for (const time of [1000, 1016.7, 1025, 1033.4, 1083.4]) paint(time);
+    document.dispatchEvent(new Event("visibilitychange"));
+    paint(9000);
+    finish();
+    await done;
+    await vi.waitFor(() => { expect(recordMetric).toHaveBeenCalledWith("ui.motion.frame_drop_count", 2); });
+    expect(recordMetric).toHaveBeenCalledWith("a2ui.message.apply_ms", expect.any(Number));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

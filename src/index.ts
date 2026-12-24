@@ -23,7 +23,7 @@ export type {
   ToolHeaderSlotProps, ToolStatusSlotProps, ToolArgsSlotProps, ToolOutputSlotProps, ToolApprovalSlotProps, ToolGroupSlotProps,
 } from "./components/tools/customization";
 export { ToolCallGroup, type ToolCallGroupProps } from "./components/tools/group";
-export { OmniChatProvider, type OmniChatConfig, type OmniChatProviderProps, type OmniChatMiddleware } from "./components/provider";
+export { OmniChatProvider, type OmniChatConfig, type OmniChatProviderProps, type OmniChatMiddleware, type PersistInput } from "./components/provider";
 export { MessageErrorBoundary, ToolCallErrorBoundary,
   type MessageErrorBoundaryProps, type ToolCallErrorBoundaryProps } from "./components/provider/boundaries";
 export { OmniChatContext, useOmniChat, useChatStore, useSessions, useModelSelection, type OmniChatRuntime } from "./hooks";

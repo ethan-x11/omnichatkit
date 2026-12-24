@@ -61,6 +61,28 @@ test("the quickstart chat answers and confirms an A2UI action", async ({ page })
   await accessible(page);
 });
 
+test("saved titles hide card numbers while the open chat keeps them", async ({ page }) => {
+  await ask(page, "MaskedChat", "Pay with 4111 1111 1111 1111");
+  await expect(example(page).getByRole("article", { name: "You" })).toContainText("4111 1111 1111 1111");
+  await expect(example(page)).toContainText("The next train leaves from platform 6.");
+  const saved = example(page).locator('[data-slot="oc-session-title"]');
+  if (!await saved.isVisible()) await button(page, "Sessions").click();
+  await expect(page.locator('[data-slot="oc-session-title"]')).toHaveText("Pay with [card number]");
+  await accessible(page);
+});
+
+test("the URL policy opens listed hosts and blocks others", async ({ page, context }) => {
+  await context.route(/^https:\/\/(?:example\.com|other\.test)\//, route => route.fulfill({ body: "Timetable" }));
+  await ask(page, "TrustedLinksChat", "Show me the links");
+  await button(page, "Other site").click();
+  await expect(example(page).getByRole("alert")).toContainText("Action failed. Try again.");
+  expect(context.pages()).toHaveLength(1);
+  const popup = context.waitForEvent("page");
+  await button(page, "Timetable").click();
+  expect((await popup).url()).toBe("https://example.com/timetable");
+  await accessible(page);
+});
+
 test("a named tool result and a custom catalog render their surfaces", async ({ page }) => {
   await ask(page, "TrainChat", "Find a train");
   await expect(example(page).getByText("Platform 6", { exact: true })).toBeVisible();
