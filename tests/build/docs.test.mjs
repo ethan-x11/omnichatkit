@@ -12,7 +12,8 @@ const root = new URL("../../", import.meta.url);
 const read = path => readFile(new URL(path, root), "utf8");
 const pkg = JSON.parse(await read("package.json"));
 const schema = JSON.parse(await read("src/a2ui/schemas/v1_0/basic_catalog.json"));
-const sources = { "README.md": await read("README.md"), "docs/guides.md": await read("docs/guides.md") };
+const sources = { "README.md": await read("README.md"), "docs/README.md": await read("docs/README.md"),
+  "docs/guides.md": await read("docs/guides.md") };
 const documents = Object.fromEntries(Object.entries(sources).map(([path, text]) => [path, readDocument(text)]));
 const guide = documents["docs/guides.md"];
 const examples = Object.entries(documents).flatMap(([path, sections]) =>
@@ -101,6 +102,12 @@ test("links and the table of contents reach every section", () => {
   for (const { title, level } of guide) {
     if (level > 1 && level < 4 && title !== "Contents") assert.ok(contents.includes(`(#${anchor(title)})`), "Contents omits " + title);
   }
+});
+
+test("the README in docs matches the package README", () => {
+  const expected = sources["README.md"].replaceAll("](docs/", "](").replaceAll("](LICENSE)", "](../LICENSE)");
+  assert.equal(sources["docs/README.md"].replaceAll("\r\n", "\n"), expected.replaceAll("\r\n", "\n"),
+    "Make the same change in README.md and docs/README.md");
 });
 
 test("every TypeScript example compiles against the built package", () => {
