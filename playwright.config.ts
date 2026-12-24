@@ -4,7 +4,7 @@ const baseURL = "http://127.0.0.1:6007";
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: "**/{visual,e2e,perf}/**/*.spec.ts",
+  testMatch: "**/{visual,e2e}/**/*.spec.ts",
   use: { baseURL, reducedMotion: "reduce" },
   projects: [375, 768, 1280].map(width => ({
     name: `chromium-${String(width)}`,

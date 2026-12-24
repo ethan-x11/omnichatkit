@@ -39,7 +39,8 @@ function Thread({ ids, showJumpLabel, ...custom }: MessageListProps & { ids: str
   const viewport = useRef<HTMLDivElement>(null);
   const windowed = ids.length > 100;
   const virtual = useVirtualizer({
-    enabled: windowed, count: ids.length, overscan: 8, estimateSize: () => 128,
+    // TanStack adds the overscan on each side of the visible range.
+    enabled: windowed, count: ids.length, overscan: 4, estimateSize: () => 128,
     getScrollElement: () => viewport.current,
     getItemKey: useCallback((index: number) => ids[index] ?? index, [ids]),
     initialRect: { width: 0, height: 480 },
