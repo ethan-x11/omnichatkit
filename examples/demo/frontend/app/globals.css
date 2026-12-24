@@ -1,6 +1,7 @@
 @layer theme, base, omnichat, components, utilities;
 @import "tailwindcss";
 @import "./workspace.css";
+@import "./companion.css";
 
 @theme inline {
   --font-sans: "Geist Variable", Arial, sans-serif;

@@ -16,6 +16,8 @@ Open [the playground](http://127.0.0.1:3000/demo). The frontend alone supports a
 
 Reload a page to cycle through lime, sky, coral, lilac, gold and mint. Each tab keeps its accent as you navigate. Your light or dark preference is saved separately. The Accent slider in Advanced lab changes the chat preview only.
 
+The small chat bubble that follows visitors around offers tips and searches the guides. It needs no model. Edit its tips in `frontend/lib/companion-tips.ts`. Visitors can turn off unprompted tips or tuck it away, and it stays still when the system asks for reduced motion.
+
 ## Start the agents
 
 Install uv and open a second terminal from the repository root.

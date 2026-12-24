@@ -6,6 +6,7 @@ import {OmniChat,useToolAction,useOmniChat,useChatStore} from "omnichatkit";
 import {createAGUIAdapter} from "omnichatkit/adapters/ag-ui";
 import {ArrowUpRight,SlidersHorizontal,RefreshCw,Trash2} from "lucide-react";
 import {gallery,mediaPolicy,promptFor,prompts,simulate} from "@/lib/simulation";
+import {signal} from "@/lib/companion";
 import {analytics} from "./analytics";
 import {BrandMark,repo,useAccent,useTheme} from "./shell";
 import {accentSeed} from "@/lib/palette";
@@ -88,6 +89,11 @@ export function Playground(){
   const [surface,inspect]=useState<unknown[]>([]);
   const [busy,setBusy]=useState(false);
   const token=useRef("");
+  useEffect(()=>{
+    if(!busy)return;
+    signal("busy");
+    return ()=>signal("done");
+  },[busy]);
   const change=useCallback((next:Connection)=>{
     token.current=next.token;setConnection(next);setStatus("");
   },[]);

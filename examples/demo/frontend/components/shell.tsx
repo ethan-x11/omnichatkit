@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {usePathname} from "next/navigation";
 import {Suspense, createContext, useContext, useState, useSyncExternalStore} from "react";
@@ -19,6 +20,7 @@ export function useAccent(){
     ()=>palette.find(color=>color.name===document.documentElement.dataset.accent)??palette[0],
     ()=>palette[0]);
 }
+const Companion=dynamic(()=>import("./companion"),{ssr:false});
 const links = [["/","Home"],["/explorer","Package Explorer"],["/docs","Documentation"]];
 
 export function BrandMark(){
@@ -61,5 +63,6 @@ export function Shell({children}:{children:React.ReactNode}){
       </div>
     </div></header>
     <motion.main id="main" initial={{opacity:0.85,y:6}} animate={{opacity:1,y:0}}>{children}</motion.main>
+    <Suspense><Companion/></Suspense>
   </div></Theme></MotionConfig>;
 }

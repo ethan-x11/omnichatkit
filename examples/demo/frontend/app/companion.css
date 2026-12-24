@@ -1,0 +1,124 @@
+.companion {position:fixed;left:0;top:0;width:76px;height:71px;z-index:40;pointer-events:none;--turn-x:-2.8;--turn-y:.4;--look-x:0;--look-y:0;--left-hand:16;--right-hand:26}
+.companion button {display:block;width:100%;height:100%;border-radius:45%;pointer-events:none;transition:transform .34s cubic-bezier(.3,1.5,.5,1),opacity .2s,visibility 0s}
+.companion:is([data-mode=home],[data-mode=nap]) button {pointer-events:auto}
+.companion[data-hidden=true] button {transform:scale(.2);opacity:0;visibility:hidden;transition:transform .3s,opacity .3s,visibility 0s .3s}
+.companion-pose {display:block;width:100%;height:100%;transform-origin:50% 80%}
+.companion-life {display:block;height:100%;transform-origin:50% 85%;animation:companion-breathe 3.6s ease-in-out infinite alternate}
+.companion button:hover .companion-life {animation:companion-squish .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes companion-breathe {from{transform:none}to{transform:translateY(-1.5px) scale(1.02,1.035)}}
+@keyframes companion-squish {40%{transform:scale(1.13,.84)}to{transform:scale(1.05,1.02)}}
+@keyframes companion-hop {25%{transform:scale(1.12,.84)}55%{transform:translateY(-15px) scale(.95,1.08)}85%{transform:scale(1.07,.92)}}
+@keyframes companion-wobble {25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+
+.mascot {width:100%;height:100%;overflow:visible}
+.mascot-rim {stroke:#10110d;stroke-width:17}
+.site[data-theme=dark] .mascot-rim {stroke:#fff9e7}
+.mascot-face {transform:translate(calc(var(--look-x)*9px),calc(var(--look-y)*6px))}
+.mascot-eyes {transform:translate(calc(var(--look-x)*6px),calc(var(--look-y)*6px))}
+.mascot-eyes {transform-origin:0 -17px;animation:companion-blink 4.7s infinite}
+@keyframes companion-blink {0%,94%,100%{scale:1}97%{scale:1 .08}}
+.mascot-glasses,.mascot-book,.mascot-shades,.mascot-cap,.mascot-sun,.mascot-moon,.mascot-yawn,.mascot-shut,.mascot-joy,.mascot-dizzy,.mascot-laugh,.mascot-hum,.mascot-snore,.mascot-dots,.mascot-sparks,.mascot-zeds,.mascot-stars {display:none}
+.mascot-dots {fill:var(--a)}
+.mascot-sparks,.mascot-stars {stroke:var(--a)}
+.mascot-zeds {stroke:var(--ink)}
+.mascot-sun,.mascot-moon {fill:var(--a);stroke:var(--a)}
+.mascot-edge {stroke:#10110d;stroke-width:20}
+.site[data-theme=dark] .mascot-edge {stroke:#fff9e7}
+[data-mood=cheer] .mascot-sparks {transform:translateY(8px) scale(1.42)}
+
+/* Sleeves start behind the body, so hands can swing anywhere without a visible joint. */
+.mascot-arm[data-side=right] {transform:rotate(calc(var(--right-hand)*1deg))}
+.mascot-arm[data-side=left] {transform:scaleX(-1) rotate(calc(var(--left-hand)*1deg))}
+[data-snug=true] .mascot-arm[data-side=left] {display:none}
+.mascot-sleeve {stroke:var(--ink);stroke-width:9}
+.glove {display:none}
+[data-hand=rest] .glove-rest,[data-hand=open] .glove-open,[data-hand=point] .glove-point,[data-hand=thumb] .glove-thumb {display:inline}
+.mascot-arm>g {animation:companion-sway 2.6s ease-in-out infinite alternate}
+.mascot-arm[data-side=left]>g {animation-delay:-1.1s}
+[data-mode=trail] .mascot-arm>g {animation-duration:.38s}
+[data-mood=wave] .mascot-arm[data-side=right]>g {animation:companion-wave .3s ease-in-out infinite alternate}
+[data-mood=poke] .mascot-arm[data-hand=point]>g {animation:companion-poke .3s ease-in-out infinite alternate}
+:is([data-mood=cheer],[data-mood=gasp],[data-mood=giggle],[data-mood=dizzy]) .mascot-arm>g {animation:companion-wave .2s ease-in-out infinite alternate}
+@keyframes companion-sway {from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
+@keyframes companion-wave {from{transform:rotate(-13deg)}to{transform:rotate(15deg)}}
+@keyframes companion-poke {from{transform:translateX(-14px)}to{transform:translateX(12px)}}
+
+:is([data-mood=nap],[data-mood=shades],[data-mood=nightcap],[data-mood=giggle],[data-mood=cheer],[data-mood=dizzy]) .mascot-eyes {display:none}
+:is([data-mood=nap],[data-mood=nightcap]) .mascot-shut {display:inline}
+[data-mood=wink] .mascot-right-eye {display:none}
+[data-mood=wink] .mascot-wink {display:inline}
+:is([data-mood=giggle],[data-mood=cheer]) .mascot-joy {display:inline}
+:is([data-mood=giggle],[data-mood=cheer]) .mascot-laugh {display:inline}
+[data-mood=dizzy] :is(.mascot-dizzy,.mascot-hum) {display:inline}
+[data-mood=nap] .mascot-snore,[data-mood=think] .mascot-hum {display:inline}
+:is([data-mood=nap],[data-mood=gasp],[data-mood=nightcap],[data-mood=giggle],[data-mood=cheer],[data-mood=dizzy],[data-mood=think]) .mascot-smile {display:none}
+[data-mood=think] .mascot-dots,:is([data-mood=wink],[data-mood=cheer]) .mascot-sparks,[data-mood=nap] .mascot-zeds,[data-mood=dizzy] .mascot-stars {display:inline}
+[data-mood=think] .mascot-dots circle {animation:companion-type .5s ease-in-out infinite alternate}
+[data-mood=think] .mascot-dots circle:nth-child(2) {animation-delay:.16s}
+[data-mood=think] .mascot-dots circle:nth-child(3) {animation-delay:.32s}
+@keyframes companion-type {to{transform:translateY(-11px)}}
+[data-mood=nap] .mascot-zeds path {animation:companion-type 1.6s ease-in-out infinite alternate}
+[data-mood=nap] .mascot-zeds path+path {animation-delay:.8s}
+[data-mood=dizzy] .mascot-stars {transform-origin:0 -110px;animation:companion-wobble .5s infinite}
+:is([data-mood=cheer],[data-mood=hop]) .companion-life {animation:companion-hop .55s ease-in-out 2}
+[data-mood=hop] .companion-life {animation-iteration-count:1}
+:is([data-mood=giggle],[data-mood=dizzy]) .companion-life {animation:companion-wobble .22s ease-in-out infinite}
+[data-mood=dizzy] .companion-life {animation-duration:.7s}
+[data-mood=nap] .companion-life {animation-duration:5s}
+
+/* Light on: startled, then sunglasses. Light off: startled, then a nightcap and a yawn. */
+[data-mood=gasp] .mascot-snore,[data-mood=shades] :is(.mascot-shades,.mascot-sun),[data-mood=nightcap] :is(.mascot-cap,.mascot-moon,.mascot-yawn) {display:inline}
+[data-mood=gasp] .mascot-eyes {animation:none;scale:1.18}
+[data-mood=gasp] .companion-life {animation:companion-hop .5s ease-in-out}
+.mascot-glasses,.mascot-shades,.mascot-cap {animation:companion-drop .55s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes companion-drop {from{opacity:0;transform:translateY(-90px) rotate(-14deg)}40%{opacity:1}}
+.mascot-sun {transform-origin:118px -112px;animation:companion-spin 5s linear infinite}
+@keyframes companion-spin {to{transform:rotate(1turn)}}
+.mascot-moon {animation:companion-type 1.5s ease-in-out infinite alternate}
+.mascot-yawn {transform-origin:3px 28px;animation:companion-yawn 1.4s .3s ease-in-out both}
+@keyframes companion-yawn {from,to{transform:scale(.45,.35)}35%,70%{transform:scale(1.2,1.25)}}
+[data-mood=shades] .companion-life {animation:companion-groove .36s ease-in-out infinite alternate}
+@keyframes companion-groove {from{transform:rotate(-4deg)}to{transform:translateY(-3px) rotate(4deg)}}
+
+/* Reading along: glasses on, eyes following the lines, and a page turned now and then. */
+[data-mood=read] :is(.mascot-glasses,.mascot-book) {display:inline}
+[data-mood=read] .mascot-arm {display:none}
+[data-mood=read] .mascot-eyes {animation:companion-blink 4.7s infinite,companion-scan 2.3s ease-in-out infinite}
+@keyframes companion-scan {0%,6%{translate:-6px 2px}80%{translate:6px 2px}92%,100%{translate:-6px 2px}}
+.mascot-book {animation:companion-lift .4s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes companion-lift {from{opacity:0;transform:translateY(46px)}}
+.mascot-leaf {opacity:0}
+[data-leaf=even] .mascot-leaf {animation:companion-leaf-even .55s ease-in-out}
+[data-leaf=odd] .mascot-leaf {animation:companion-leaf-odd .55s ease-in-out}
+@keyframes companion-leaf-even {from{opacity:1}99%{opacity:1;transform:scaleX(-1)}}
+@keyframes companion-leaf-odd {from{opacity:1}99%{opacity:1;transform:scaleX(-1)}}
+
+.companion-note {position:fixed;left:var(--note-x,12px);top:var(--note-top,auto);bottom:var(--note-bottom,auto);z-index:40;width:min(330px,calc(100vw - 24px));padding:16px 18px 14px;color:#15160f;background:#fff9e5 url(/grain.svg);background-blend-mode:soft-light;border:1.6px solid #161810;border-radius:14px 9px 16px 8px;box-shadow:3px 3px #161810;font-size:14px;line-height:1.5;animation:companion-note .24s cubic-bezier(.2,.9,.3,1.2)}
+.site[data-theme=dark] .companion-note {box-shadow:3px 3px var(--site-accent)}
+@keyframes companion-note {from{opacity:0;transform:translateY(8px) rotate(-1.5deg)}}
+.companion-note h2 {font:700 25px/1.05 "Caveat Variable",cursive;padding-right:26px}
+.companion-note p {margin:6px 0 0}
+.companion-note .icon {position:absolute;right:8px;top:8px;color:#565747}
+.companion-note .icon:hover {background:#1618100f;color:#15160f}
+.companion-note a,.companion-note-row button {color:var(--site-accent-deep);font-weight:560;text-underline-offset:3px}
+.companion-note a:hover,.companion-note-row button:hover {text-decoration:underline}
+.companion-note :focus-visible {outline-color:#15160f}
+.companion-note-row {display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:10px}
+.companion-note-row button:first-child {margin-right:auto}
+.companion-note form {margin-top:14px;padding-top:13px;border-top:1.5px dashed #3f4038}
+.companion-note label {display:block;font-weight:560}
+.companion-note input {display:block;width:100%;margin-top:7px;padding:9px 12px;font-size:16px;color:inherit;background:#fffef4;border:1.6px solid #161810;border-radius:9px 7px 10px 6px}
+.companion-note input::placeholder {color:#6b6c5b}
+.companion-note ul {margin:10px 0 0;max-height:min(230px,34svh);overflow:auto}
+.companion-note li a {display:block;padding:7px 8px;border-radius:7px;color:#15160f}
+.companion-note li a:hover {background:#1618100f;text-decoration:none}
+.companion-note small {display:block;font-weight:400;color:#565747}
+.companion-note footer {display:flex;flex-wrap:nowrap;gap:18px;padding:12px 0 0;margin-top:12px;border-top:1.5px dashed #3f4038;font-size:13px}
+.companion-note footer button {color:#565747}
+.companion-note footer button:hover {color:#15160f;text-decoration:underline;text-underline-offset:3px}
+
+.columns>.directory:not(.toc) {transition:max-height .35s}
+@media(min-width:821px){.site:has(.companion[data-corner=left]) .columns>.directory:not(.toc) {max-height:calc(100svh - 222px)}}
+@media(max-width:740px){.companion {width:56px;height:52px}}
+@media(prefers-reduced-motion:reduce){.companion *,.companion-note {animation:none!important}}
+@media print {.companion,.companion-note {display:none}}

@@ -7,14 +7,12 @@ import type {Element} from "hast";
 import guides from "@/generated/guides.json";
 import {DocsSearch} from "@/components/docs-search";
 import {CopyButton} from "@/components/copy";
+import {anchor} from "@/lib/guides";
 
 export const metadata={title:"Developer guides"};
 export const generateStaticParams=()=>guides.map(({slug})=>({slug}));
 const languages=["tsx","ts","json","bash","sh","js","css","html","python","shell"];
 const colors=createHighlighter({langs:languages,themes:["github-dark"]});
-function anchor(text:string){
-  return text.toLowerCase().replace(/[^\p{L}\p{N}_\- ]/gu,"").trim().replaceAll(" ","-");
-}
 function href(url=""){
   if(url.startsWith("../../README"))return "/";
   if(url.startsWith("../README"))return "/docs";
