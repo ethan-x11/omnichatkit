@@ -97,7 +97,9 @@ test("layouts, a docked surface and a custom tool view follow the guide", async 
   if (await canvas.isVisible()) await canvas.click();
   await expect(button(page, "Confirm seat")).toBeVisible();
   await ask(page, "ChatWithToolRenderer", "Find a train");
-  await expect(example(page).getByText("Train search: Kyoto")).toBeVisible();
+  await expect(example(page).getByText("Found trains to Kyoto")).toBeVisible();
+  await ask(page, "Chat", "Find a train");
+  await expect(example(page).getByText("Complete", { exact: true })).toBeVisible();
 });
 
 test("models load from the documented endpoint and reach the agent", async ({ page }) => {

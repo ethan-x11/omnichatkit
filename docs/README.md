@@ -399,7 +399,7 @@ export function BookingChat() {
 
 `ChatManager` shows pending approvals above the composer. If you build your own layout without it, render [`HITLInterruptBar`](#hitlinterruptbar).
 
-Tools that run on your server appear as they stream in. The Classic adapter displays their results. The AG-UI adapter reads `TOOL_CALL_RESULT` only for the tool named in [`a2ui.toolName`](#display-a-tool-result-as-a2ui), so any other server tool keeps the status "Running" and shows no result. Give such a tool its own renderer, as below, or hide it.
+Tools that run on your server appear as they stream in, with their results. Send a result for each call. Without one, the call keeps the status "Running".
 
 Hide tool activity with `showToolCalls={false}`. Tools, approvals and surfaces still work. To change how a call looks, register a renderer by tool name.
 
@@ -409,7 +409,9 @@ import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
 
 const transport = createAGUIAdapter({ url: "/api/chat" });
 const toolRenderers: ToolRendererRegistry = {
-  lookupTrain: ({ args }) => <p>Train search: {String(args?.city ?? "choosing a city")}</p>,
+  lookupTrain: ({ args, status }) => (
+    <p>{status === "output-available" ? "Found trains to" : "Searching trains to"} {String(args?.city ?? "your city")}</p>
+  ),
 };
 
 export function ChatWithToolRenderer() {
@@ -782,7 +784,7 @@ The request body contains `threadId`, `runId`, `messages`, `state`, `tools`, `co
 | `RUN_ERROR` | Shows `message` as an error |
 | `TEXT_MESSAGE_CONTENT` | Adds `delta` to the reply |
 | `TOOL_CALL_START`, `TOOL_CALL_ARGS`, `TOOL_CALL_END` | A tool call and its streamed arguments |
-| `TOOL_CALL_RESULT` | Result of the tool named in `a2ui.toolName`. Ignored for other tools |
+| `TOOL_CALL_RESULT` | Result of a server tool. Send it after `TOOL_CALL_END`, in the same run |
 | `STATE_DELTA` | Sent to middleware as a `state-delta` event |
 | `CUSTOM` with `name: "a2ui"` | One A2UI message, or an array of them, in `value` |
 

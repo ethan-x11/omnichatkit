@@ -26,7 +26,9 @@ function agentMessages(value: unknown): A2UIAgentToRendererMessage[] {
   return messages;
 }
 
-function normalize(value: unknown, name: string, toolName: string | undefined, calls: Map<string, boolean>): NormalizedStreamEvent[] {
+type CallInput = "empty" | "partial" | "ended";
+
+function normalize(value: unknown, name: string, calls: Map<string, CallInput>): NormalizedStreamEvent[] {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid AG-UI event");
   const frame = value as Record<string, JsonValue>;
   const type = required(frame.type ?? name);
@@ -41,28 +43,31 @@ function normalize(value: unknown, name: string, toolName: string | undefined, c
       return [{ type: "text-delta", partId: required(frame.messageId), delta: frame.delta }];
     case "TOOL_CALL_START": {
       const toolCallId = required(frame.toolCallId);
-      const toolCallName = required(frame.toolCallName);
-      if (toolCallName === toolName) calls.set(toolCallId, false);
+      calls.set(toolCallId, "empty");
       return [{ type: "tool-call", payload: {
-        type: "start", toolCallId, toolName: toolCallName,
+        type: "start", toolCallId, toolName: required(frame.toolCallName),
         ...(frame.parentMessageId != null && { parentMessageId: required(frame.parentMessageId) }),
       } }];
     }
     case "TOOL_CALL_ARGS": {
       if (typeof frame.delta !== "string") throw new Error("Invalid AG-UI tool delta");
       const toolCallId = required(frame.toolCallId);
-      if (frame.delta && calls.has(toolCallId)) calls.set(toolCallId, true);
+      if (frame.delta && calls.has(toolCallId)) calls.set(toolCallId, "partial");
       return [{ type: "tool-call", payload: {
         type: "input-delta", toolCallId, delta: frame.delta,
       } }];
     }
     case "TOOL_CALL_END": {
       const toolCallId = required(frame.toolCallId);
-      return [{ type: "tool-call", payload: calls.get(toolCallId) === false
+      const empty = calls.get(toolCallId) === "empty";
+      if (calls.has(toolCallId)) calls.set(toolCallId, "ended");
+      return [{ type: "tool-call", payload: empty
         ? { type: "input-available", toolCallId, input: {} } : { type: "input-end", toolCallId } }];
     }
     case "TOOL_CALL_RESULT":
-      if (typeof frame.toolCallId !== "string" || !calls.delete(frame.toolCallId) || frame.content === undefined) return [];
+      // An early, repeated or unknown result must not interrupt the reply.
+      if (typeof frame.toolCallId !== "string" || calls.get(frame.toolCallId) !== "ended" || frame.content === undefined) return [];
+      calls.delete(frame.toolCallId);
       return [{ type: "tool-call", payload: {
         type: "output-available", toolCallId: frame.toolCallId, output: frame.content,
       } }];
@@ -82,12 +87,12 @@ export function createAGUIAdapter(options: AGUIAdapterOptions): AGUIAdapter {
   if (options.envelopeUrl !== undefined) required(options.envelopeUrl);
   return {
     protocol: "ag-ui",
-    async *send({ threadId, runId, messages, state, tools = [], context = [], forwardedProps = {}, signal, a2ui }) {
-      // Track only opted-in calls, including whether argument chunks arrived, within this run.
-      const calls = new Map<string, boolean>();
+    async *send({ threadId, runId, messages, state, tools = [], context = [], forwardedProps = {}, signal }) {
+      // Tools without arguments may send no argument chunks, and results refer only to calls of this run.
+      const calls = new Map<string, CallInput>();
       const payload = { threadId: required(threadId), runId: required(runId), messages, state, tools, context, forwardedProps };
       for await (const { data, event } of readSSE(post("AG-UI", options, payload, signal, true), maxFrameBytes)) {
-        for (const item of normalize(parseJSON(data), event, a2ui?.toolName, calls)) {
+        for (const item of normalize(parseJSON(data), event, calls)) {
           yield item;
           if (item.type === "run-finished" || item.type === "error") return;
           if (signal?.aborted) throw new Error("AG-UI request aborted");

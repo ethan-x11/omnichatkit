@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
 import { expect, test, vi } from "vitest";
-import { OmniChat, useModelSelection, type OmniChatProps } from "../../../src";
+import { ChatManager, OmniChat, OmniChatProvider, useModelSelection, useToolAction, type OmniChatProps } from "../../../src";
 import { createAGUIAdapter } from "../../../src/adapters/ag-ui";
 import { createMemorySessionAdapter, type TransportAdapter } from "../../../src/core";
 import { mockTopLayer } from "../ui/top-layer";
@@ -154,6 +154,34 @@ test("an AG-UI tool result renders in the facade alongside native custom events"
   send("Where?");
   await screen.findByText("From lookup");
   await screen.findByText("From custom");
+});
+
+test("AG-UI server tools finish with their results while a browser tool keeps its own", async () => {
+  const call = (toolCallId: string, toolCallName: string, args = "") => [
+    { type: "TOOL_CALL_START", toolCallId, toolCallName },
+    ...(args ? [{ type: "TOOL_CALL_ARGS", toolCallId, delta: args }] : []),
+    { type: "TOOL_CALL_END", toolCallId },
+  ];
+  const runs = [[
+    ...call("s", "lookupTrain", '{"city":"Kyoto"}'), { type: "TOOL_CALL_RESULT", toolCallId: "s", content: "Platform six" },
+    ...call("n", "clock"), { type: "TOOL_CALL_RESULT", toolCallId: "n", content: "Nine sharp" },
+    ...call("c", "reserveSeats"), { type: "TOOL_CALL_RESULT", toolCallId: "c", content: "From the server" },
+  ], [{ type: "TEXT_MESSAGE_CONTENT", messageId: "m", delta: "All done" }]];
+  const adapter = createAGUIAdapter({ url: "/agent", fetch: () => Promise.resolve(new Response(
+    [...runs.shift() ?? [], { type: "RUN_FINISHED" }].map(frame => "data: " + JSON.stringify(frame) + "\n\n").join(""),
+    { headers: { "content-type": "text/event-stream" } },
+  )) });
+  function Booking() {
+    useToolAction({ name: "reserveSeats", parameters: { type: "object" }, execute: () => "Reserved here" });
+    return null;
+  }
+  render(<OmniChatProvider config={{ transport: adapter }}><Booking /><ChatManager /></OmniChatProvider>);
+  send("Find a train");
+  await screen.findByText("All done");
+  for (const result of ["Platform six", "Nine sharp", "Reserved here"]) expect(screen.getByText(result)).toBeTruthy();
+  expect(screen.queryByText("From the server")).toBeNull();
+  expect(screen.queryByText("Running")).toBeNull();
+  expect(screen.getAllByText("Complete")).toHaveLength(3);
 });
 
 test.each(["inline", "docked", "modal", "tabs"] as const)("renders streamed %s surfaces", async mode => {

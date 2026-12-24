@@ -52,24 +52,35 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("correlates opted-in tool results by ID once per run without forwarding lookup settings", async () => {
+test("delivers each server tool result once per run, with or without a surface lookup", async () => {
   const { fetch, adapter } = fixture();
-  const match = { type: "TOOL_CALL_RESULT", toolCallId: "a", content: JSON.stringify(surface) };
+  const result = (toolCallId: string, content: string) => ({ type: "TOOL_CALL_RESULT", toolCallId, content });
   const events = [
     { type: "TOOL_CALL_START", toolCallId: "a", toolCallName: "display" },
-    { type: "TOOL_CALL_START", toolCallId: "b", toolCallName: "Display" },
+    { type: "TOOL_CALL_START", toolCallId: "b", toolCallName: "clock" },
+    // A result can only complete a call whose arguments have ended.
+    result("b", "too early"),
     { type: "TOOL_CALL_ARGS", toolCallId: "a", delta: "{}" },
-    { type: "TOOL_CALL_END", toolCallId: "a" },
-    { ...match, toolCallId: "b" }, match, match, end,
+    { type: "TOOL_CALL_END", toolCallId: "a" }, { type: "TOOL_CALL_END", toolCallId: "b" },
+    result("b", "09:00"), result("a", JSON.stringify(surface)), result("a", "again"), result("unknown", "stray"), end,
   ].map(frame).join("");
-  fetch.mockResolvedValueOnce(stream(events)).mockResolvedValueOnce(stream(events)).mockResolvedValueOnce(stream(frame(match) + frame(end)));
-  const optedIn = { ...request, a2ui: { toolName: "display" } };
-  const output = { type: "tool-call", payload: { type: "output-available", toolCallId: "a", output: match.content } };
+  fetch.mockResolvedValueOnce(stream(events)).mockResolvedValueOnce(stream(events))
+    .mockResolvedValueOnce(stream(frame(result("a", "stale")) + frame(end)));
   const ordinary = await collect(adapter);
-  expect(ordinary).not.toContainEqual(output);
-  expect(await collect(adapter, undefined, optedIn)).toEqual([...ordinary.slice(0, -1), output, { type: "run-finished" }]);
+  expect(ordinary).toEqual([
+    { type: "tool-call", payload: { type: "start", toolCallId: "a", toolName: "display" } },
+    { type: "tool-call", payload: { type: "start", toolCallId: "b", toolName: "clock" } },
+    { type: "tool-call", payload: { type: "input-delta", toolCallId: "a", delta: "{}" } },
+    { type: "tool-call", payload: { type: "input-end", toolCallId: "a" } },
+    { type: "tool-call", payload: { type: "input-available", toolCallId: "b", input: {} } },
+    { type: "tool-call", payload: { type: "output-available", toolCallId: "b", output: "09:00" } },
+    { type: "tool-call", payload: { type: "output-available", toolCallId: "a", output: JSON.stringify(surface) } },
+    { type: "run-finished" },
+  ]);
+  const lookup = { ...request, a2ui: { toolName: "display" } };
+  expect(await collect(adapter, undefined, lookup)).toEqual(ordinary);
   expect(readBody(fetch.mock.calls[1]?.[1])).not.toHaveProperty("a2ui");
-  expect(await collect(adapter, undefined, optedIn)).toEqual([{ type: "run-finished" }]);
+  expect(await collect(adapter)).toEqual([{ type: "run-finished" }]);
 });
 
 test("posts an AG-UI run and normalizes split UTF-8, tool fragments, patches and custom A2UI in order", async () => {
