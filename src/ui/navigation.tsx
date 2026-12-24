@@ -44,10 +44,15 @@ export interface TabsProps extends ContainerProps {
   orientation?: "horizontal" | "vertical";
 }
 
-export function Tabs({
+export function Tabs(props: TabsProps) {
+  return <TabPanels {...props} />;
+}
+
+/** Keep both children mounted when a responsive workspace switches between tabs and columns. */
+export function TabPanels({
   label, items, value, defaultValue, onValueChange, orientation = "horizontal",
-  asChild, children, className, ...props
-}: TabsProps) {
+  asChild, children, className, split = false, ...props
+}: TabsProps & { split?: boolean }) {
   const id = useId();
   const enabled = enabledItems(items);
   const [local, setLocal] = useState(defaultValue);
@@ -61,7 +66,7 @@ export function Tabs({
   return (
     <Root {...props} data-slot="oc-tabs" data-orientation={orientation} className={twMerge(className)}>
       {asChild && <Slottable>{children}</Slottable>}
-      <div role="tablist" aria-label={label} aria-orientation={orientation} data-slot="oc-tab-list">
+      {!split && <div role="tablist" aria-label={label} aria-orientation={orientation} data-slot="oc-tab-list">
         {items.map((item, index) => (
           <button key={item.value} type="button" role="tab" data-slot="oc-tab" disabled={item.disabled}
             id={id + "-tab-" + String(index)} aria-controls={id + "-panel-" + String(index)}
@@ -77,10 +82,10 @@ export function Tabs({
             {item.title}
           </button>
         ))}
-      </div>
+      </div>}
       {items.map((item, index) => (
-        <div key={item.value} id={id + "-panel-" + String(index)} role="tabpanel" data-slot="oc-tab-panel"
-          aria-labelledby={id + "-tab-" + String(index)} hidden={active !== item} tabIndex={0}>
+        <div key={item.value} id={id + "-panel-" + String(index)} data-slot="oc-tab-panel"
+          {...(!split && { role: "tabpanel", "aria-labelledby": id + "-tab-" + String(index), hidden: active !== item, tabIndex: 0 })}>
           {item.content}
         </div>
       ))}

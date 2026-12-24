@@ -41,7 +41,7 @@ export interface TooltipProps extends OverlayProps {
   ref?: Ref<HTMLDivElement>;
 }
 
-function useOverlay({ open, defaultOpen = false, onOpenChange }: OverlayProps) {
+export function useOverlay({ open, defaultOpen = false, onOpenChange }: Pick<OverlayProps, "open" | "defaultOpen" | "onOpenChange">) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const [local, setLocal] = useState(defaultOpen);
@@ -84,7 +84,7 @@ function Heading({ title, description, closeLabel = "Close", headerAction, state
   );
 }
 
-function modalKeys(event: KeyboardEvent<HTMLDialogElement>, state: OverlayState) {
+export function modalKeys(event: KeyboardEvent<HTMLDialogElement>, state: OverlayState) {
   if (event.defaultPrevented) return;
   if (event.key === "Escape") {
     event.preventDefault();

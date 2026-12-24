@@ -7,6 +7,7 @@ import { Dialog, Drawer, Sheet } from "../../ui/overlays";
 import { Skeleton } from "../../ui/skeleton";
 import { Toast } from "../../ui/toast";
 import type { ManagerCustomization } from "../customization";
+import { useLayoutWidth } from "../layout-shell/use-layout-width";
 import { useDirectory } from "./directory";
 
 export interface SessionManagerProps extends ManagerCustomization {
@@ -167,25 +168,12 @@ export function SessionManager({ storage, variant = "inline-drawer", defaultOpen
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
-  const [small, setSmall] = useState(false);
+  const small = useLayoutWidth(root, "parent") < 768;
   const kind = small ? "drawer" : variant;
   const inline = kind.startsWith("inline");
   const [visible, show] = useState(defaultOpen);
   const open = visible ?? inline;
   const data = useDirectory(storage?.mode === "disabled" ? undefined : storage, () => { if (!inline) show(false); });
-
-  useLayoutEffect(() => {
-    const parent = root.current?.parentElement;
-    function measure() {
-      const width = parent?.clientWidth || window.innerWidth;
-      setSmall(Math.min(window.innerWidth, width) < 768);
-    }
-    measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    if (parent) observer?.observe(parent);
-    window.addEventListener("resize", measure);
-    return () => { observer?.disconnect(); window.removeEventListener("resize", measure); };
-  }, []);
 
   useEffect(() => {
     let frame: number;

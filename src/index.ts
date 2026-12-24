@@ -1,3 +1,4 @@
+export { LayoutShell, type ChatDisplayMode, type DockPosition, type LayoutShellProps } from "./components/layout-shell";
 export type {
   ManagerCustomization, OmniChatSlotComponents, OmniChatClassNames, ComposerProps, MessageItemProps, ModelControls, ModelProperty,
 } from "./components/customization";

@@ -1,0 +1,49 @@
+.main { width: min(1220px, 96%); margin-bottom: 22px; }
+.main [data-omnichat-root] { background: transparent; }
+.main [data-slot="oc-layout"] :is(button, input, textarea, h2, p) { all: revert-layer; box-sizing: border-box; }
+.main [data-slot="oc-layout-host"] {
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 22px;
+  padding: 1rem;
+  background: radial-gradient(#d0d9e7 1px, transparent 1px) 0 0 / 16px 16px, #f5f8fe;
+}
+.controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 24px 0; }
+.controls h1 { margin: 0 auto 0 0; font-size: clamp(23px, 4vw, 30px); }
+.controls label { padding: 0; margin: 0; border: 0; font-weight: 600; font-size: 14px; color: #38465d; }
+.controls select { width: auto; background-color: white; }
+.stage { height: clamp(480px, 100dvh - 200px, 740px); border-radius: 18px; border: 1px solid #d7deed; overflow: hidden; background: white; }
+.ticket {
+  width: min(100%, 370px);
+  margin: 16px auto;
+  padding: clamp(16px, 2vw, 26px);
+  border: 1px solid #dbe3ef;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 6px 26px #1523420c;
+  color: #162445;
+}
+.service { display: flex; gap: 8px; align-items: center; color: #4040b0; font-weight: 650; }
+.route { display: flex; align-items: center; justify-content: space-between; margin-top: 22px; font-size: 14px; }
+.route strong { display: block; font-size: clamp(19px, 3vw, 28px); }
+.main [data-slot="oc-layout"] .ticket p {
+  color: #52617f;
+  font-size: 14px;
+  margin: 10px 0 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px dashed #ccd5e1;
+}
+.main [data-slot="oc-layout"] .ticket > button { width: 100%; }
+.main [data-push="true"] [data-slot="oc-layout-host"]:has(> [aria-expanded="true"]) { gap: 0; }
+.main [data-slot="oc-layout"] > [data-slot="oc-tabs"] > [data-slot="oc-tab-panel"]:last-child {
+  padding: 8px 16px;
+  background: #f5f8fe;
+}
+@media (width < 768px) {
+  .controls { margin: 14px 0; gap: 8px; }
+  .controls h1 { flex-basis: 100%; }
+  .controls label { flex: 1; display: grid; gap: 2px; }
+  .controls select { width: 100%; }
+  .stage { height: max(440px, 100dvh - 234px); }
+}
