@@ -20,10 +20,11 @@ export default defineConfig({
     ],
     coverage: {
       provider: "v8",
-      include: ["src/{core,a2ui}/**/*.{ts,tsx}"],
+      include: ["src/{core,a2ui,server}/**/*.{ts,tsx}"],
       thresholds: {
         "src/core/**": { branches: 95 },
         "src/a2ui/**": { branches: 95 },
+        "src/server/**": { branches: 95 },
       },
     },
   },
