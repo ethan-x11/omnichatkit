@@ -1,3 +1,5 @@
+import { protocolHeaders } from "../middleware/origin";
+
 export function parseBackend(value: string) {
   const url = URL.parse(value);
   if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
@@ -6,23 +8,17 @@ export function parseBackend(value: string) {
   return url;
 }
 
-const forwarded = [
-  "accept", "content-type", "content-encoding", "if-match", "if-none-match", "idempotency-key", "last-event-id",
-];
-
-export async function forward(request: Request, backend: URL, base: string, identity?: { id?: string; name?: string }) {
+export async function forward(request: Request, backend: URL, base: string, identity: HeadersInit) {
   const incoming = new URL(request.url);
   const target = new URL(backend);
   // Assign the pathname rather than resolving a client-controlled URL against the backend.
   target.pathname = backend.pathname.replace(/\/$/, "") + (incoming.pathname.slice(base.length) || "/");
   target.search = incoming.search;
-  const headers = new Headers();
-  for (const key of forwarded) {
+  const headers = new Headers(identity);
+  for (const key of protocolHeaders) {
     const value = request.headers.get(key);
     if (value !== null) headers.set(key, value);
   }
-  if (identity?.id) headers.set("x-user-id", identity.id);
-  if (identity?.name) headers.set("x-user-name", identity.name);
 
   const timeout = new AbortController();
   const timer = setTimeout(() => { timeout.abort(); }, 30_000);

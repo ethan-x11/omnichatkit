@@ -4,6 +4,8 @@ import { HTTPException } from "hono/http-exception";
 import { jwt } from "hono/jwt";
 import { timingSafeEqual } from "hono/utils/buffer";
 import type { SignatureAlgorithm } from "hono/utils/jwt/jwa";
+import { signedIdentity, stripIdentity, type Authenticate } from "../middleware/identity";
+import { originPolicy, type OmniChatCorsOptions } from "../middleware/origin";
 import { forward, parseBackend } from "./upstream";
 
 type Credential = string | ((value: string) => boolean | Promise<boolean>);
@@ -14,6 +16,17 @@ export interface OmniChatServerOptions {
   backendUrl?: string;
   /** Literal mount path stripped from incoming URLs. Defaults to /api. */
   basePath?: string;
+  /** Defaults to same-origin browser requests. Requests without Origin still undergo authentication. */
+  cors?: OmniChatCorsOptions;
+  /** Authenticate the sanitized request using its headers. Return null to deny. Supersedes identifyUser. */
+  authenticate?: Authenticate;
+  /**
+   * Dedicated random server-side secret of at least 32 bytes, required with authenticate.
+   * The backend must verify the HS256 JWT in X-Identity-Signature, including its 60-second
+   * expiry and the backend origin as audience. Use its userId, tenantId and roles claims
+   * as authoritative. X-User-Id, X-Tenant-Id and comma-separated X-User-Roles mirror them.
+   */
+  identitySigningKey?: string;
   /** Legacy identity hook. Only server-supplied identity is forwarded. */
   identifyUser?: (request: Request) => Identity | Promise<Identity>;
   security?: {
@@ -23,8 +36,6 @@ export interface OmniChatServerOptions {
     customMiddleware?: MiddlewareHandler | MiddlewareHandler[];
   };
 }
-
-const methods = ["GET", "POST", "PATCH", "PUT", "DELETE"];
 
 function credential(header: string, expected: Credential): MiddlewareHandler {
   if (!expected) throw new TypeError("Missing credential for " + header);
@@ -42,6 +53,7 @@ function credential(header: string, expected: Credential): MiddlewareHandler {
  * Create a Fetch handler for a fixed backend. Set backendUrl explicitly on the server.
  * For example, mounting at /api with backendUrl https://example.com/v2 forwards
  * /api/chat?stream=true to https://example.com/v2/chat?stream=true.
+ * Mount this handler for OPTIONS as well as the enabled methods for browser preflights.
  */
 export function createOmniChatHandler(options: OmniChatServerOptions = {}): (request: Request) => Promise<Response> {
   const { backendUrl, identifyUser, security = {} } = options;
@@ -52,16 +64,12 @@ export function createOmniChatHandler(options: OmniChatServerOptions = {}): (req
     throw new TypeError("Expected a literal absolute basePath");
   }
   const backend = backendUrl === undefined ? undefined : parseBackend(backendUrl);
+  const authenticate = options.authenticate && signedIdentity(options.authenticate, options.identitySigningKey);
   // Route and strip the same encoded pathname. Never decode a separator into a new path segment.
   const app = new Hono({ getPath: request => new URL(request.url).pathname }).basePath(base || "/");
   app.onError(error => error instanceof HTTPException ? error.getResponse() :
     Response.json({ error: "Request failed" }, { status: 500 }));
-  app.use("/*", async (context, next) => {
-    if (!methods.includes(context.req.raw.method)) {
-      return new Response(null, { status: 405, headers: { Allow: methods.join(", ") } });
-    }
-    await next();
-  });
+  app.use("/*", originPolicy(options.cors));
 
   const { apiKey, bearerToken, customMiddleware, jwt: token } = security;
   if (customMiddleware) {
@@ -74,10 +82,18 @@ export function createOmniChatHandler(options: OmniChatServerOptions = {}): (req
   app.all("/*", async context => {
     if (!backend) return context.json({ error: "No backend configured" }, 503);
     const request = context.req.raw;
+    if (authenticate) {
+      const headers = await authenticate(request, backend.origin);
+      if (!headers) return context.json({ error: "Unauthorized" }, 401);
+      return forward(request, backend, base, headers);
+    }
     const identity = await identifyUser?.(request);
-    return forward(request, backend, base, identity);
+    const headers = new Headers();
+    if (identity?.id) headers.set("x-user-id", identity.id);
+    if (identity?.name) headers.set("x-user-name", identity.name);
+    return forward(request, backend, base, headers);
   });
-  return async request => app.fetch(request);
+  return async request => app.fetch(stripIdentity(request));
 }
 
 /** @deprecated Use createOmniChatHandler instead. */

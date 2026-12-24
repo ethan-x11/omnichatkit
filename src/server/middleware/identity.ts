@@ -1,0 +1,41 @@
+import { sign } from "hono/utils/jwt/jwt";
+
+/** Nonempty printable ASCII identifiers without spaces or commas. An empty roles list is allowed. */
+export interface OmniChatIdentity {
+  userId: string;
+  tenantId: string;
+  roles: readonly string[];
+}
+
+type Result = OmniChatIdentity | null;
+export type Authenticate = (request: Request) => Result | Promise<Result>;
+
+export function stripIdentity(request: Request) {
+  const headers = new Headers(request.headers);
+  for (const name of ["x-user-id", "x-user-name", "x-tenant-id", "x-roles", "x-user-roles", "x-identity-signature"]) {
+    headers.delete(name);
+  }
+  return new Request(request, { headers });
+}
+
+function valid(value: unknown): value is string {
+  return typeof value === "string" && /^[!-~]+$/.test(value) && !value.includes(",");
+}
+
+export function signedIdentity(authenticate: Authenticate, key?: string) {
+  if (typeof key !== "string" || new TextEncoder().encode(key.trim()).length < 32) {
+    throw new TypeError("authenticate requires an identitySigningKey of at least 32 bytes");
+  }
+  return async (request: Request, audience: string) => {
+    const identity = await authenticate(request);
+    if (!identity) return null;
+    const { userId, tenantId } = identity;
+    if (!valid(userId) || !valid(tenantId) || !Array.isArray(identity.roles)) return null;
+    // Keep the signed claims and their header representation identical across the async signature.
+    const roles: unknown[] = Array.from(identity.roles);
+    if (!roles.every(valid)) return null;
+    const iat = Math.floor(Date.now() / 1000);
+    const signature = await sign({ userId, tenantId, roles, aud: audience, iat, exp: iat + 60 }, key, "HS256");
+    return { "x-user-id": userId, "x-tenant-id": tenantId, "x-user-roles": roles.join(","), "x-identity-signature": signature };
+  };
+}

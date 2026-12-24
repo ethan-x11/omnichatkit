@@ -1,4 +1,6 @@
 export { createOmniChatHandler, type OmniChatServerOptions } from "./handler";
+export type { OmniChatIdentity } from "./middleware/identity";
+export type { OmniChatCorsOptions } from "./middleware/origin";
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- Preserve Next.js route exports during migration.
 export { serveOmniChat } from "./handler";
 
