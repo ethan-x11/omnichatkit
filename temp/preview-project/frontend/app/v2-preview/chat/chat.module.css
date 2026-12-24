@@ -34,7 +34,7 @@
 .heading svg { color: light-dark(#5053d6, #bcbcff); }
 .author { display: flex; gap: 7px; align-items: center; }
 .avatar { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; color: #fff; background: #5049c6; }
-[data-role="user"] .avatar { background: #176b76; }
+[data-role="user"] .author { display: none; }
 .panel [data-slot="oc-composer-actions"] button.send { background: #2646ad; color: white; }
 .panel [data-slot="oc-composer-actions"] button.send:enabled:hover { background: #1d378a; }
 .panel [data-slot="oc-composer-actions"] button.stop { background: #a62a42; color: white; }

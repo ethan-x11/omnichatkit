@@ -8,7 +8,7 @@ export interface ChatOptions {
   storage?: SessionStorageAdapter | undefined;
   saving?: boolean;
   retry?: (() => void) | undefined;
-  save?: (replyId: string, regenerate: boolean) => void;
+  save?: (replyId: string, replyOnly: boolean) => void;
 }
 
 export const ChatOptionsContext = createContext<ChatOptions>({});

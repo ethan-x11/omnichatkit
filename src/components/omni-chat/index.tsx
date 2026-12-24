@@ -66,7 +66,7 @@ function Workspace({ storage, config }: { storage: SessionStorageAdapter | undef
     store.dispatch({ type: "model/switch", modelId: model.id, discovered: model, timestamp: Date.now(), effective: model.capabilities });
   }, [defaultModelId, draft, store]);
 
-  async function save(replyId: string, regenerate: boolean) {
+  async function save(replyId: string, replyOnly: boolean) {
     if (!storage) return;
     const { messagesById, sessionsById } = store.getState();
     const reply = messagesById[replyId];
@@ -76,12 +76,12 @@ function Workspace({ storage, config }: { storage: SessionStorageAdapter | undef
     if (!session) return;
     setSaving(true);
     try {
-      const version = await storage.appendMessages(session.id, !regenerate && parent ? [parent, reply] : [reply], session.etag);
+      const version = await storage.appendMessages(session.id, !replyOnly && parent ? [parent, reply] : [reply], session.etag);
       const current = store.getState().sessionsById[session.id];
       if (current && version.etag) store.dispatch({ type: "session/upsert", session: { ...current, etag: version.etag } });
       setRetry(undefined);
     } catch {
-      setRetry(() => () => { void save(replyId, regenerate); });
+      setRetry(() => () => { void save(replyId, replyOnly); });
     } finally {
       setSaving(false);
     }
@@ -95,7 +95,7 @@ function Workspace({ storage, config }: { storage: SessionStorageAdapter | undef
     {...(voiceInput && { voiceInput })} {...(showVoiceLabel && { showVoiceLabel })} />;
   const panes = { sessions, canvas };
   return <ChatOptionsContext value={{ toolRenderers, canvasMode: a2uiCanvasMode, storage, saving, retry,
-    ...(storage && { save: (id, regenerate) => { void save(id, regenerate); } }) }}>
+    ...(storage && { save: (id, replyOnly) => { void save(id, replyOnly); } }) }}>
     {display === "embedded" ? <LayoutShell {...panes}>{chat}</LayoutShell> :
       <LayoutShell mode={display} {...config}><LayoutShell {...panes}>{chat}</LayoutShell></LayoutShell>}
   </ChatOptionsContext>;

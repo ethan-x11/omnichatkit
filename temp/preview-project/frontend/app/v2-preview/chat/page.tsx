@@ -100,6 +100,7 @@ const chatSlots = {
   SendButton: Action,
   StopButton: Action,
   EditButton: BaseButton,
+  CopyButton: BaseButton,
 } satisfies Partial<OmniChatSlotComponents>;
 
 function ModelTrigger() {

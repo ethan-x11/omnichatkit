@@ -8,6 +8,15 @@ function message(id: string, parentId: string | null = null): CanonicalMessage {
     parts: [{ id: "body", type: "text", text: id, isStreaming: false }] };
 }
 
+test("reopening an unordered conversation selects the most recently saved branch", () => {
+  const { dispatch, getState } = createOmniChatStore({ instanceId: "branches" });
+  dispatch({ type: "session/load", snapshot: { session, messages: [
+    message("original", "root"), { ...message("edited", "root"), createdAtMs: 2 }, message("root"),
+  ] } });
+  expect(getActiveThread(getState()).map(m => m.id)).toEqual(["root", "edited"]);
+  expect(getState().branchGraph.root).toEqual(["original", "edited"]);
+});
+
 test("load accepts unordered branches, replaces an existing thread and removes only the chosen session", () => {
   const store = createOmniChatStore({ instanceId: "test", models: [{
     id: "guide", displayName: "Guide", provider: "local", modalities: ["text"], contextWindowTokens: 1024,

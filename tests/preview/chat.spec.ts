@@ -3,33 +3,76 @@ import { expect, test } from "@playwright/test";
 
 const route = "/v2-preview/chat";
 
+test("hover and focus reveal message actions below the bubble and edits preserve assistant branches", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: (text: string) => { document.body.dataset.copied = text; return Promise.resolve(); },
+    } });
+  });
+  await page.goto(route);
+  await page.mouse.move(0, 0);
+  for (const name of ["You", "Assistant"]) {
+    const message = page.getByRole("article", { name });
+    const actions = message.locator('[data-slot="oc-message-actions"]');
+    const bubble = message.locator('[data-slot="oc-message-bubble"]');
+    const copy = message.getByRole("button", { name: "Copy" });
+    const edit = message.getByRole("button", { name: "Edit" });
+    if (await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) {
+      await expect(actions).toHaveCSS("opacity", "0");
+    }
+    await bubble.hover();
+    await expect(actions).toHaveCSS("opacity", "1");
+    expect(await copy.evaluate(node => node.getBoundingClientRect().top))
+      .toBeGreaterThanOrEqual(await bubble.evaluate(node => node.getBoundingClientRect().bottom));
+    await copy.click();
+    await expect(page.locator("body")).toHaveAttribute("data-copied", name === "You" ? /fastest train/ : /^The \*\*08:40/);
+    await expect(message.getByRole("button", { name: "Copied" })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await edit.focus();
+    await expect(actions).toHaveCSS("opacity", "1");
+  }
+  const assistant = page.getByRole("article", { name: "Assistant" });
+  await page.keyboard.press("Enter");
+  await assistant.getByLabel("Edit message").fill("Revised departure");
+  await assistant.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(assistant).toContainText("Revised departure");
+  await assistant.hover();
+  await assistant.getByRole("button", { name: "Previous branch" }).click();
+  await expect(assistant).toContainText("later departure");
+});
+
 test("review, branch, edit and interrupt a streaming reply", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => { errors.push(error.message); });
   await page.goto(route);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const messages = page.getByRole("region", { name: "Messages" });
+  const user = page.getByRole("article", { name: "You" });
+  const edit = user.getByRole("button", { name: "Edit" });
   await button("Thought for 4.2s").click();
   await expect(button("Thought for 4.2s")).toHaveAttribute("aria-expanded", "true");
   await expect(messages).toContainText("Compared three sample departures");
   await button("Next branch").press("Enter");
   await expect(messages).toContainText("2 / 2");
   await expect(messages).toContainText("later departure");
-  await button("Previous branch").click();
-  await button("Regenerate").click();
+  await button("Previous branch").press("Enter");
+  await button("Regenerate").press("Enter");
   await expect(messages).toContainText("3 / 3");
-  await expect(button("Edit")).toBeDisabled();
+  await expect(edit).toBeDisabled();
   await button("Stop").click();
-  await button("Edit").click();
+  await user.hover();
+  await edit.click();
   const editor = page.getByLabel("Edit message");
   await editor.fill("Earlier departure?");
   await editor.press("Escape");
   await expect(editor).toHaveCount(0);
-  await button("Edit").click();
+  await user.hover();
+  await edit.click();
   await editor.fill("Later train?");
   await button("Save and send").click();
   await expect(messages).toContainText("carriage 4");
   await expect(messages).toContainText("Later train?");
+  await user.hover();
   await button("Previous branch").click();
   await expect(messages).toContainText("fastest train");
   await expect(messages).toContainText("3 / 3");
@@ -136,9 +179,9 @@ test("model search, parameters and negotiated limits work by keyboard", async ({
   await expect(picker).toContainText("Unavailable for Text only: attachments");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await button("Close").click();
-  await button("Next branch").click();
+  await button("Next branch").press("Enter");
   await expect(page.getByText("Switched to Text only")).toHaveCount(0);
-  await button("Previous branch").click();
+  await button("Previous branch").press("Enter");
   await expect(page.getByText("Switched to Text only")).toHaveCount(1);
 });
 

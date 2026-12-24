@@ -1,5 +1,5 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
-import { Suspense, useContext, useId, useState } from "react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Pencil, RefreshCw } from "lucide-react";
+import { Suspense, useContext, useEffect, useId, useState } from "react";
 import { getSiblingInfo } from "../../core/branching/branches";
 import type { MessagePart } from "../../core/state/types";
 import { useChatStore } from "../../hooks/use-chat-store";
@@ -29,7 +29,7 @@ export function ReasoningBlock({ part, className }: { part: Reasoning; className
 
 export function MessageItem({ messageId, components = {}, classNames: names = {}, showEditLabel }: MessageItemProps) {
   const { MessageAvatar, MessageHeader, MessageText, ReasoningBlock: Reasoning = ReasoningBlock,
-    Attachment = AttachmentCard, MessageActions = "div", EditButton = "button" } = components;
+    Attachment = AttachmentCard, MessageActions = "div", EditButton = "button", CopyButton = "button" } = components;
   const runtime = useOmniChat();
   const options = useContext(ChatOptionsContext);
   const message = useChatStore(state => state.messagesById[messageId]);
@@ -39,27 +39,53 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
   const calls = useChatStore(state => message?.parts.flatMap(part =>
     part.type === "tool-call" ? state.toolCallsById[part.toolCallId] ?? [] : []) ?? []);
   const [edit, setEdit] = useState<string>();
+  const [copied, setCopied] = useState<boolean>();
+  useEffect(() => {
+    if (copied === undefined) return;
+    const timer = setTimeout(() => { setCopied(undefined); }, 2000);
+    return () => { clearTimeout(timer); };
+  }, [copied]);
   if (!message || !siblings) return null;
   const { parts, role } = message;
   const user = role === "user";
+  const assistant = role === "assistant";
+  const text = textOf(message);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
   const label = user ? "You" : role === "assistant" ? "Assistant" : role;
   const group = parts.find(part => part.type === "tool-call");
   function branch(id: string | null) {
     if (id) runtime.store.dispatch({ type: "branch/switch", messageId: id });
   }
-  return <article className={names.messageItem} data-slot="oc-message" data-role={role} aria-label={label}>
-    <strong className={names.messageHeader}>
+  const bubble = <div data-slot="oc-message-bubble">
+    {(!user || MessageHeader || MessageAvatar) && <strong className={names.messageHeader}>
       {MessageAvatar && <MessageAvatar className={names.messageAvatar} message={message} />}
       {MessageHeader ? <MessageHeader message={message}>{label}</MessageHeader> : label}
-    </strong>
+    </strong>}
     {edit !== undefined ? <form onSubmit={event => {
       event.preventDefault();
-      startTurn(runtime, { edit: messageId, text: edit.trim(), files: parts.filter(p => p.type === "attachment") }, options);
+      const value = edit.trim();
+      if (busy || !value) return;
+      const files = parts.filter(p => p.type === "attachment");
+      if (user) startTurn(runtime, { edit: messageId, text: value, files }, options);
+      else {
+        // Fork a completed reply without running the transport or overwriting later turns.
+        const id = crypto.randomUUID();
+        runtime.store.dispatch({ type: "message/regenerate", messageId, draft: { id, createdAtMs: Date.now(),
+          parts: [...files, { type: "text", id: "text", text: value, isStreaming: false }] } });
+        options.save?.(id, true);
+      }
       setEdit(undefined);
     }}>
       <Textarea autoFocus aria-label="Edit message" value={edit} onChange={event => { setEdit(event.target.value); }}
         onKeyDown={event => { if (event.key === "Escape") setEdit(undefined); }} />
-      <Button type="submit" disabled={busy || !edit.trim()}>Save and send</Button>
+      <Button type="submit" disabled={busy || !edit.trim()}>{user ? "Save and send" : "Save"}</Button>
       <Button variant="borderless" onClick={() => { setEdit(undefined); }}>Cancel</Button>
     </form> : <>
       {parts.map(part => {
@@ -82,7 +108,11 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
         }
       })}
       {!parts.length && role === "assistant" && <div>{pending ? "Responding…" : "No response"}</div>}
-      <MessageActions data-slot="oc-message-actions" className={names.messageActions}>
+    </>}
+  </div>;
+  return <article className={names.messageItem} data-slot="oc-message" data-role={role} aria-label={label}>
+    {bubble}
+    {edit === undefined && <MessageActions data-slot="oc-message-actions" className={names.messageActions}>
         {siblings.count > 1 && <>
           <Button variant="borderless" aria-label="Previous branch" disabled={busy || !siblings.previousId}
             onClick={() => { branch(siblings.previousId); }}><ChevronLeft size={16} aria-hidden /></Button>
@@ -90,15 +120,21 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
           <Button variant="borderless" aria-label="Next branch" disabled={busy || !siblings.nextId}
             onClick={() => { branch(siblings.nextId); }}><ChevronRight size={16} aria-hidden /></Button>
         </>}
-        {user && <Button variant="borderless" asChild>
+        {(user || assistant) && text && <Button variant="borderless" asChild>
+          <CopyButton type="button" title="Copy message" aria-label={copied ? "Copied" : "Copy"} aria-live="polite"
+            onClick={() => { void copy(); }}>
+            {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
+          </CopyButton>
+        </Button>}
+        {(user || (assistant && text)) && <Button variant="borderless" asChild>
           <EditButton type="button" aria-label="Edit" title={showEditLabel ? undefined : "Edit message"}
-            disabled={busy} onClick={() => { setEdit(textOf(message)); }}>
-            <Pencil size={16} aria-hidden />{showEditLabel && "Edit"}
+            disabled={busy} onClick={() => { setEdit(text); }}>
+            <Pencil size={17} aria-hidden />{showEditLabel && "Edit"}
           </EditButton>
         </Button>}
-        {role === "assistant" && <Button variant="borderless" disabled={busy}
-          onClick={() => { startTurn(runtime, { regenerate: messageId }, options); }}>Regenerate</Button>}
-      </MessageActions>
-    </>}
+        {assistant && <Button variant="borderless" disabled={busy} aria-label="Regenerate" title="Regenerate"
+          onClick={() => { startTurn(runtime, { regenerate: messageId }, options); }}><RefreshCw size={16} aria-hidden /></Button>}
+        {copied === false && <span role="alert">Copy failed</span>}
+    </MessageActions>}
   </article>;
 }

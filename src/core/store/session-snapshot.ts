@@ -56,13 +56,27 @@ export function loadThread(state: OmniChatState, snapshot: SessionSnapshot) {
     graph[key]?.forEach(child => queue.push(child));
   }
   if (queue.length !== children.size) throw new Error("Cyclic session messages");
+  const messages = Object.fromEntries(snapshot.messages.map(m => [m.id, m]));
+  // Reopen the branch with the newest saved turn, retaining sibling order for navigation.
+  const selections = new Map<string, string>();
+  let latest: typeof snapshot.messages[number] | undefined;
+  for (const message of snapshot.messages) {
+    if (graph[message.id]?.length) continue;
+    if (!latest || message.createdAtMs > latest.createdAtMs) latest = message;
+  }
   const path: string[] = [];
-  for (let key = roots[0]; key !== undefined; key = children.get(key)?.[0]) path.push(key);
+  while (latest) {
+    path.push(latest.id);
+    if (latest.parentId === null) break;
+    selections.set(latest.parentId, latest.id);
+    latest = messages[latest.parentId];
+  }
   return restoreBodies({
     ...state,
-    messagesById: { ...state.messagesById, ...Object.fromEntries(snapshot.messages.map(m => [m.id, m])) },
+    selectedChildByParent: { ...state.selectedChildByParent, ...Object.fromEntries(selections) },
+    messagesById: { ...state.messagesById, ...messages },
     branchGraph: { ...state.branchGraph, ...graph },
     branchRoots: { ...state.branchRoots, [id]: roots },
-    threadIndex: { ...state.threadIndex, [id]: path },
+    threadIndex: { ...state.threadIndex, [id]: path.reverse() },
   }, id, snapshot);
 }

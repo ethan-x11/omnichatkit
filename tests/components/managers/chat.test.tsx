@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ChatManager, Composer, MessageItem, OmniChatProvider, useChatStore, type ChatManagerProps } from "../../../src";
 import { createOmniChatStore, getActiveThread, type ModelDefinition, type TransportAdapter, type TransportSendRequest } from "../../../src/core";
@@ -51,6 +51,50 @@ test("the pencil keeps its accessible name with or without visible Edit text", (
   expect(button("Edit").querySelector("svg")).toBeTruthy();
   fireEvent.click(button("Edit"));
   expect(screen.getByLabelText<HTMLTextAreaElement>("Edit message").value).toBe("Message 1");
+});
+
+test("copy uses only the selected message text and recovers from clipboard denial", async () => {
+  const writeText = vi.fn().mockRejectedValueOnce(new Error("private")).mockResolvedValue(undefined);
+  setup();
+  submit("First");
+  await screen.findByText("Answer 1");
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  try {
+    const copy = (name: string) => within(screen.getByRole("article", { name })).getByRole("button", { name: "Copy" });
+    fireEvent.click(copy("You"));
+    await screen.findByText("Copy failed");
+    expect(screen.queryByText(/private/)).toBeNull();
+    fireEvent.click(copy("You"));
+    await screen.findByLabelText("Copied");
+    fireEvent.click(copy("Assistant"));
+    expect(writeText.mock.calls).toEqual([["First"], ["First"], ["Answer 1"]]);
+    await waitFor(() => { expect(screen.getAllByLabelText("Copied")).toHaveLength(2); });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("assistant edits fork the reply without sending and preserve the original follow-up", async () => {
+  const { requests, thread } = setup();
+  submit("First");
+  await screen.findByText("Answer 1");
+  submit("Second");
+  await screen.findByText("Answer 2");
+  const original = thread();
+  const reply = screen.getAllByRole("article", { name: "Assistant" })[0];
+  if (!reply) throw new Error("Missing reply");
+  fireEvent.click(within(reply).getByRole("button", { name: "Edit" }));
+  fireEvent.change(screen.getByDisplayValue("Answer 1"), { target: { value: "Revised" } });
+  fireEvent.click(button("Save"));
+  expect(requests).toHaveLength(2);
+  expect(thread().map(m => m.role)).toEqual(["user", "assistant"]);
+  await screen.findByText("Revised");
+  fireEvent.click(button("Previous branch"));
+  expect(thread()).toEqual(original);
+  fireEvent.click(button("Next branch"));
+  submit("Third");
+  await screen.findByText("Answer 3");
+  expect(requests[2]?.messages.map(m => m.content)).toEqual(["First", "Revised", "Third"]);
 });
 
 test("chat maps reach nested messages, the inline model picker and the composer without losing a draft", async () => {

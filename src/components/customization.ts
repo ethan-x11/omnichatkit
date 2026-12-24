@@ -24,7 +24,7 @@ export interface ComposerProps extends ManagerCustomization {
 }
 
 export interface MessageListProps extends ManagerCustomization {
-  /** Show “Edit” beside the pencil on user messages. Defaults to icon only. */
+  /** Show “Edit” beside the pencil on messages. Defaults to icon only. */
   showEditLabel?: boolean;
 }
 
@@ -78,6 +78,7 @@ export interface OmniChatSlotComponents {
   ReasoningBlock: ComponentType<Styled & { part: Extract<MessagePart, { type: "reasoning" }> }>;
   MessageActions: ComponentType<Container>;
   EditButton: Action;
+  CopyButton: Action;
   Attachment: ComponentType<Styled & { file: Extract<MessagePart, { type: "attachment" }>; remove?: () => void }>;
   Composer: ComponentType<ComposerProps>;
   ComposerInput: ComponentType<TextareaProps>;
