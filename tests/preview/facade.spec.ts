@@ -10,6 +10,8 @@ test("host activity shows tool details and toggles independently from the though
   const reply = page.getByRole("article", { name: "Assistant" });
   await expect(reply).toContainText("Preparing an answer");
   await expect(reply).toContainText("carriage 4");
+  const boarding = reply.getByText("Platform 6 · Carriage 4", { exact: true });
+  await expect(boarding).toBeVisible();
   const summary = reply.getByRole("button", { name: /1 tool call · 1 model request/ });
   const first = reply.getByRole("button", { name: "2 tool calls", exact: true });
   await expect(first).toBeVisible();
@@ -27,6 +29,7 @@ test("host activity shows tool details and toggles independently from the though
   await thought.click();
   await button("Tool calls").click();
   await expect(summary).toHaveCount(0);
+  await expect(boarding).toBeVisible();
   await expect(thought).toHaveAttribute("aria-expanded", "true");
   await expect(reply).toContainText("carriage 4");
   await button("Tool calls").click();

@@ -1,10 +1,12 @@
 import { createContext } from "react";
 import type { SessionStorageAdapter } from "../../core/sessions/types";
+import type { TransportSendRequest } from "../../core/transport";
 import type { ToolRendererRegistry } from "../tools/customization";
 
 export interface ChatOptions {
   title?: string | undefined;
   streaming?: boolean | undefined;
+  a2ui?: TransportSendRequest["a2ui"];
   toolRenderers?: ToolRendererRegistry | undefined;
   canvasMode?: "inline" | "docked" | "tabs" | "modal";
   storage?: SessionStorageAdapter | undefined;

@@ -1,5 +1,37 @@
 # OmniChatKit V1 server macros
 
+## Display a tool result as A2UI
+
+Pass the same optional `a2ui` prop to `ChatManager` or `OmniChat`. The example selects a nested field from the result of `lookupTrain`.
+
+```tsx
+<ChatManager a2ui={{ toolName: "lookupTrain", identifier: "/display/ui" }} />
+```
+
+The tool can return this JSON object. For AG-UI, send its JSON string in `TOOL_CALL_RESULT.content` with the same `toolCallId` used in `TOOL_CALL_START`, after `TOOL_CALL_END`.
+
+```json
+{
+  "platform": 6,
+  "display": {
+    "ui": {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "trip",
+        "components": [{ "id": "root", "component": "Text", "text": "Platform 6" }]
+      }
+    }
+  }
+}
+```
+
+- `toolName` matches exactly, including case. Omitting it disables lookup. Native A2UI events continue to work.
+- Omit `identifier` to use the entire result. Use `"ui"` for a top-level field or a JSON Pointer such as `"/items/0/ui"` for nested data. Use `~1` for a slash and `~0` for a tilde inside a pointer segment.
+- The selected value can be a V1 envelope, an ordered array of envelopes, or their JSON string. Missing fields and malformed or schema-invalid payloads produce no surface. The original tool output is preserved.
+- The setting also works with normalized `output-available` tool events and registered client tools. Hiding tool activity with `showToolCalls={false}` leaves the surface visible. Send each surface creation once and use updates for subsequent changes.
+
+## Expand server macros
+
 Create one `MacroExpander` per authenticated tenant and chat session. Keep that instance across turns, process turns in order and release it when the session ends. The host owns session storage and expiry.
 
 ```ts

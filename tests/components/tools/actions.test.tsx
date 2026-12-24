@@ -17,7 +17,7 @@ const schema = {
 const request = { threadId: "chat", runId: "run", messages: [] };
 const valid = { seats: 2 };
 
-function setup(definition: ToolActionDefinition, input: JsonValue = valid, streamed = false) {
+function setup(definition: ToolActionDefinition, input: JsonValue = valid, streamed = false, turn: TransportSendRequest = request) {
   const sent: TransportSendRequest[] = [];
   const audit: AuditEvent[] = [];
   const transport: TransportAdapter = {
@@ -64,11 +64,23 @@ function setup(definition: ToolActionDefinition, input: JsonValue = valid, strea
       parts: [], parentId: null, createdAtMs: 1 } });
   });
   let handle!: ReturnType<OmniChatRuntime["startStream"]>;
-  act(() => { handle = runtime.startStream("reply", request); });
-  return { sent, audit, view, store, handle, unregister: () => { view.rerender(tree(false)); },
+  act(() => { handle = runtime.startStream("reply", turn); });
+  return { sent, audit, view, store, handle, processor: runtime.processor, unregister: () => { view.rerender(tree(false)); },
     update: (action: ToolActionDefinition) => { view.rerender(tree(true, action)); },
     actions: () => actions, call: () => store.getState().toolCallsById.t };
 }
+
+test("a client tool can return a whole A2UI batch without changing its reply to the agent", async () => {
+  const output: JsonValue = [
+    { version: "1.0", createSurface: { surfaceId: "booking" } },
+    { version: "1.0", updateDataModel: { surfaceId: "booking", path: "/seats", value: 2 } },
+  ];
+  const run = setup({ name: "reserve", parameters: schema, execute: () => output },
+    valid, false, { ...request, a2ui: { toolName: "reserve" } });
+  await act(async () => { expect(await run.handle.done).toBe("complete"); });
+  expect(run.processor.getSurface("booking")?.model.read("/seats")).toBe(2);
+  expect(run.sent[1]?.messages.at(-1)?.content).toBe(JSON.stringify(output));
+});
 
 test("streamed arguments execute once and the tool response continues the assistant turn", async () => {
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- Check the compatibility alias.

@@ -7,7 +7,7 @@ import { HITLInterruptBar } from "../tools/interrupt-bar";
 import type { ComposerProps, MessageListProps } from "../customization";
 import { Composer } from "./composer";
 import { MessageItem } from "./message";
-import { ChatOptionsContext } from "./options";
+import { ChatOptionsContext, type ChatOptions } from "./options";
 
 export { Composer, MessageItem };
 export { ReasoningBlock } from "./message";
@@ -67,16 +67,18 @@ export function MessageList(custom: MessageListProps = {}) {
 }
 
 export type ChatManagerProps = ComposerProps & MessageListProps & {
+  /** Render A2UI from a named tool's result, optionally at a JSON field or pointer. */
+  a2ui?: ChatOptions["a2ui"];
   /** Set false to deliver text and reasoning together on completion. Applies from the next turn. */
   streaming?: boolean | undefined;
 };
 
 export function ChatManager({ components = {}, classNames = {}, showEditLabel = false,
-  showToolCalls = true, toolCallConfig, streaming, showJumpLabel, showReasoningAfterGeneration, ...composer }: ChatManagerProps = {}) {
+  showToolCalls = true, toolCallConfig, streaming, a2ui, showJumpLabel, showReasoningAfterGeneration, ...composer }: ChatManagerProps = {}) {
   const { ChatHeader, MessageList: List = MessageList, Composer: Input = Composer } = components;
   const options = useContext(ChatOptionsContext);
   const custom = { components, classNames };
-  return <ChatOptionsContext value={{ ...options, streaming }}>
+  return <ChatOptionsContext value={{ ...options, streaming, a2ui }}>
     <div data-slot="oc-chat-manager" className={classNames.chatManager}>
       {ChatHeader && <ChatHeader className={classNames.chatHeader} />}
       <List {...custom} showEditLabel={showEditLabel} showToolCalls={showToolCalls}

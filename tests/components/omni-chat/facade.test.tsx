@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { createRef } from "react";
 import { expect, test, vi } from "vitest";
 import { OmniChat, useModelSelection, type OmniChatProps } from "../../../src";
+import { createAGUIAdapter } from "../../../src/adapters/ag-ui";
 import { createMemorySessionAdapter, type TransportAdapter } from "../../../src/core";
 import { mockTopLayer } from "../ui/top-layer";
 
@@ -131,6 +132,28 @@ test("a streamed server tool uses the configured renderer without registering a 
     } }} />);
   send("Find a train");
   await screen.findByText("Rail lookup output-available");
+});
+
+test("an AG-UI tool result renders in the facade alongside native custom events", async () => {
+  const card = (surfaceId: string) => ({ version: "1.0", createSurface: {
+    surfaceId, components: [{ id: "root", component: "Text", text: "From " + surfaceId }],
+  } });
+  const frames = [
+    { type: "RUN_STARTED" },
+    { type: "TOOL_CALL_START", toolCallId: "t", toolCallName: "display" },
+    { type: "TOOL_CALL_END", toolCallId: "t" },
+    { type: "TOOL_CALL_RESULT", toolCallId: "t", content: JSON.stringify({ ui: card("lookup") }) },
+    { type: "CUSTOM", name: "a2ui", value: card("custom") },
+    { type: "RUN_FINISHED" },
+  ];
+  const adapter = createAGUIAdapter({ url: "/agent", fetch: () => Promise.resolve(new Response(
+    frames.map(frame => "data: " + JSON.stringify(frame) + "\n\n").join(""),
+    { headers: { "content-type": "text/event-stream" } },
+  )) });
+  render(<OmniChat transport={adapter} a2ui={{ toolName: "display", identifier: "ui" }} showToolCalls={false} />);
+  send("Where?");
+  await screen.findByText("From lookup");
+  await screen.findByText("From custom");
 });
 
 test.each(["inline", "docked", "modal", "tabs"] as const)("renders streamed %s surfaces", async mode => {

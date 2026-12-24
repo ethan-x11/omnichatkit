@@ -41,15 +41,35 @@ function fixture() {
   return { fetch, adapter };
 }
 
-async function collect(adapter: TransportAdapter, signal = new AbortController().signal) {
+async function collect(adapter: TransportAdapter, signal = new AbortController().signal, input = request) {
   const result: NormalizedStreamEvent[] = [];
-  for await (const event of adapter.send({ ...request, signal })) result.push(event);
+  for await (const event of adapter.send({ ...input, signal })) result.push(event);
   return result;
 }
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+test("correlates opted-in tool results by ID once per run without forwarding lookup settings", async () => {
+  const { fetch, adapter } = fixture();
+  const match = { type: "TOOL_CALL_RESULT", toolCallId: "a", content: JSON.stringify(surface) };
+  const events = [
+    { type: "TOOL_CALL_START", toolCallId: "a", toolCallName: "display" },
+    { type: "TOOL_CALL_START", toolCallId: "b", toolCallName: "Display" },
+    { type: "TOOL_CALL_ARGS", toolCallId: "a", delta: "{}" },
+    { type: "TOOL_CALL_END", toolCallId: "a" },
+    { ...match, toolCallId: "b" }, match, match, end,
+  ].map(frame).join("");
+  fetch.mockResolvedValueOnce(stream(events)).mockResolvedValueOnce(stream(events)).mockResolvedValueOnce(stream(frame(match) + frame(end)));
+  const optedIn = { ...request, a2ui: { toolName: "display" } };
+  const output = { type: "tool-call", payload: { type: "output-available", toolCallId: "a", output: match.content } };
+  const ordinary = await collect(adapter);
+  expect(ordinary).not.toContainEqual(output);
+  expect(await collect(adapter, undefined, optedIn)).toEqual([...ordinary.slice(0, -1), output, { type: "run-finished" }]);
+  expect(readBody(fetch.mock.calls[1]?.[1])).not.toHaveProperty("a2ui");
+  expect(await collect(adapter, undefined, optedIn)).toEqual([{ type: "run-finished" }]);
 });
 
 test("posts an AG-UI run and normalizes split UTF-8, tool fragments, patches and custom A2UI in order", async () => {

@@ -26,6 +26,13 @@ export interface TransportSendRequest {
   runId: string;
   /** Request incremental delivery. Omit to keep the adapter's default. */
   streaming?: boolean | undefined;
+  /** Local result lookup. Built-in adapters do not send these settings to the agent. */
+  a2ui?: {
+    /** Exact, case-sensitive tool name. Omit to disable tool-result rendering. */
+    toolName?: string;
+    /** Top-level field or absolute JSON Pointer. Omit to read the whole result. */
+    identifier?: string;
+  };
   messages: readonly (Fields & { id: string; role: string })[];
   state?: JsonValue;
   tools?: readonly Fields[];

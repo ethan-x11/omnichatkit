@@ -86,6 +86,56 @@ test("only user messages offer editing even when the Edit label is enabled", asy
   expect(button("Edit").textContent).toBe("Edit");
 });
 
+const board = { version: "1.0", createSurface: {
+  surfaceId: "trip", components: [{ id: "root", component: "Text", text: "Platform six" }],
+} };
+
+test.each([true, false])("a selected tool result splits reused text IDs with streaming %s", async streaming => {
+  const { customize, thread, store } = setup(async function* () {
+    yield { type: "tool-call", payload: { type: "input-available", toolCallId: "t", toolName: "lookup", input: {} } };
+    yield { type: "text-delta", partId: "reply", delta: "Before" };
+    yield { type: "tool-call", payload: { type: "output-available", toolCallId: "t",
+      output: { data: [{ "rail/ui": JSON.stringify([board]) }] } } };
+    yield { type: "text-delta", partId: "reply", delta: "After" };
+    yield await Promise.resolve({ type: "run-finished" as const });
+  });
+  customize({ a2ui: { toolName: "lookup", identifier: "/data/0/rail~1ui" }, showToolCalls: false, streaming });
+  submit("Train?");
+  await screen.findByText("Platform six");
+  await waitFor(() => { expect(store.getState().stream.activeMessageId).toBeNull(); });
+  expect(thread().at(-1)?.parts.map(part => part.type === "text" ? part.text : part.type))
+    .toEqual(["tool-call", "Before", "a2ui-surface", "After"]);
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  try {
+    const reply = within(screen.getByRole("article", { name: "Assistant" }));
+    fireEvent.click(reply.getByRole("button", { name: "Copy" }));
+    await reply.findByLabelText("Copied");
+    expect(writeText).toHaveBeenCalledWith("Before\nAfter");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test.each([
+  [undefined, board], [{ identifier: "ui" }, { ui: board }], [{ toolName: "other" }, board],
+  [{ toolName: "lookup" }, "not JSON"], [{ toolName: "lookup", identifier: "missing" }, { ui: board }],
+  [{ toolName: "lookup", identifier: "/constructor" }, { constructor: board }],
+  [{ toolName: "lookup" }, [board, { version: "1.0", createSurface: {} }]],
+] as const)("unselected or invalid tool data stays ordinary output (case %#)", async (a2ui, output) => {
+  const { customize, thread, store } = setup(async function* () {
+    yield { type: "tool-call", payload: { type: "input-available", toolCallId: "t", toolName: "lookup", input: {} } };
+    yield { type: "tool-call", payload: { type: "output-available", toolCallId: "t", output: JSON.stringify(output) } };
+    yield { type: "text-delta", partId: "reply", delta: "Done" };
+    yield await Promise.resolve({ type: "run-finished" as const });
+  });
+  customize({ a2ui, showToolCalls: false });
+  submit("Train?");
+  await screen.findByText("Done");
+  expect(thread().at(-1)?.parts.map(part => part.type)).toEqual(["tool-call", "text"]);
+  expect(store.getState().toolCallsById.t).toMatchObject({ status: "output-available", output: JSON.stringify(output) });
+});
+
 test.each([true, false])("tools stay between the text they separate with streaming %s", async streaming => {
   const { customize, thread } = setup(async function* () {
     yield { type: "reasoning-delta", delta: "Comparing trains" };

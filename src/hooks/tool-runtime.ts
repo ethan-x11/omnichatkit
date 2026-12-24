@@ -1,3 +1,6 @@
+import { readDataModel } from "../a2ui/data-model/pointer";
+import { validateAgentToRenderer } from "../a2ui/validation";
+import { childPath } from "../a2ui/validation/rules";
 import type { JsonValue, ToolCallRecord } from "../core/state/types";
 import type { OmniChatStore } from "../core/store/create-store";
 import { createTelemetry, type AuditEvent, type TelemetrySink } from "../core/telemetry/sink";
@@ -19,6 +22,32 @@ export interface ToolActionDefinition<Args = ToolArgs> {
 type Decision = { type: "approve" } | { type: "reject"; reason: string } | { type: "edit-args"; args: unknown };
 type Registration = { current: ToolActionDefinition; signal: AbortSignal };
 type Pending = (decision: Decision) => Promise<void>;
+
+function decode(value: JsonValue | undefined) {
+  return typeof value === "string" ? JSON.parse(value) as JsonValue : value;
+}
+
+function* toolSurfaces(call: ToolCallRecord, config: TransportSendRequest["a2ui"]): Generator<NormalizedStreamEvent> {
+  if (!config?.toolName || call.toolName !== config.toolName || call.status !== "output-available") return;
+  const { identifier } = config;
+  let value: JsonValue | undefined;
+  try {
+    value = decode(call.output);
+    if (identifier && identifier !== "/") {
+      if (value === undefined) return;
+      // Wrapping the result also supports pointers into top-level arrays.
+      const path = identifier.startsWith("/") ? identifier : childPath("", identifier);
+      value = decode(readDataModel({ result: value }, "/result" + path));
+    }
+  } catch (error) {
+    // A tool may return plain text or a different shape. Keep the original result usable.
+    if (error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError) return;
+    throw error;
+  }
+  const messages: unknown[] = Array.isArray(value) ? value : [value];
+  if (!messages.every(validateAgentToRenderer)) return;
+  for (const payload of messages) yield { type: "a2ui", payload };
+}
 
 export function createToolRuntime(store: OmniChatStore) {
   const registrations = new Map<string, Registration>();
@@ -183,6 +212,8 @@ export function createToolRuntime(store: OmniChatStore) {
             (cause: unknown) => new Error("Tool handling failed", { cause })));
         } else if (!registration && type === "output-available" && event.payload.output !== undefined) {
           transition(id, { type: "success", atMs: Date.now(), output: event.payload.output });
+          const call = read(id);
+          if (call) yield* toolSurfaces(call, request.a2ui);
         } else if (!registration && type === "output-error") {
           transition(id, { type: "failure", atMs: Date.now(),
             error: { code: "TOOL_FAILED", message: "Tool call failed.", recoverable: true } });
@@ -196,13 +227,15 @@ export function createToolRuntime(store: OmniChatStore) {
       if (failure) throw failure;
       signal.throwIfAborted();
       const replies: TransportSendRequest["messages"][number][] = [];
-      const toolCalls = Array.from(jobs.keys(), id => {
+      const toolCalls = [];
+      for (const id of jobs.keys()) {
         const call = read(id);
         if (!call) throw new Error("Missing tool result");
+        yield* toolSurfaces(call, request.a2ui);
         const value = call.status === "output-available" ? call.output : { status: call.status };
         replies.push({ id: id + "-result", role: "tool", toolCallId: id, content: JSON.stringify(value) });
-        return { id, type: "function", function: { name: call.toolName, arguments: JSON.stringify(call.args) } };
-      });
+        toolCalls.push({ id, type: "function", function: { name: call.toolName, arguments: JSON.stringify(call.args) } });
+      }
       messages.push({ id: runId + "-calls", role: "assistant", toolCalls }, ...replies);
       runId = request.runId + "-" + String(round + 1);
     }

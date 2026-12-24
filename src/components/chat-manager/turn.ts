@@ -10,7 +10,7 @@ export function textOf(message: CanonicalMessage) {
   let text = "";
   let separated = false;
   for (const part of message.parts) {
-    if (part.type === "tool-call") separated = true;
+    if (part.type === "tool-call" || part.type === "a2ui-surface") separated = true;
     if (part.type !== "text" || !part.text) continue;
     if (separated && text && !text.endsWith("\n") && !part.text.startsWith("\n")) text += "\n";
     text += part.text;
@@ -86,6 +86,7 @@ export function startTurn(runtime: OmniChatRuntime, turn: Turn, options: ChatOpt
   const state = store.getState();
   const handle = runtime.startStream(reply.id, { threadId: sessionId, runId: crypto.randomUUID(),
     streaming: options.streaming,
+    ...(options.a2ui && { a2ui: options.a2ui }),
     messages: history(state, runtime.transport.protocol),
     forwardedProps: { ...state.models.parameters, ...(modelId && { modelId }) } }, event => {
     // The provider validates and applies the envelope before delivering the event.

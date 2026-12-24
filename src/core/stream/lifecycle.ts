@@ -84,9 +84,10 @@ export function createStreamRun(store: StreamHost, options: StreamOptions, abort
       const held = pending?.get(partId);
       const index = visible.findIndex(item => item.id === partId);
       const part = held?.part ?? visible[index];
-      // Providers may reuse one text ID for an entire turn, across multiple calls.
+      // A reused text ID must not move later text ahead of a tool call or surface.
       const after = held?.offset ?? index + 1;
-      if (part?.type === "text" && visible.some((item, i) => i >= after && item.type === "tool-call")) {
+      if (part?.type === "text" && visible.some((item, i) =>
+        i >= after && (item.type === "tool-call" || item.type === "a2ui-surface"))) {
         do {
           partId = abortControllerId + "-text-" + String(++sequence);
         } while (pending?.has(partId) || visible.some(item => item.id === partId));

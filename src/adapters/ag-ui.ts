@@ -26,7 +26,7 @@ function agentMessages(value: unknown): A2UIAgentToRendererMessage[] {
   return messages;
 }
 
-function normalize(value: unknown, name: string): NormalizedStreamEvent[] {
+function normalize(value: unknown, name: string, toolName: string | undefined, calls: Map<string, boolean>): NormalizedStreamEvent[] {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid AG-UI event");
   const frame = value as Record<string, JsonValue>;
   const type = required(frame.type ?? name);
@@ -39,18 +39,33 @@ function normalize(value: unknown, name: string): NormalizedStreamEvent[] {
     case "TEXT_MESSAGE_CONTENT":
       if (typeof frame.delta !== "string") throw new Error("Invalid AG-UI text delta");
       return [{ type: "text-delta", partId: required(frame.messageId), delta: frame.delta }];
-    case "TOOL_CALL_START": return [{ type: "tool-call", payload: {
-      type: "start", toolCallId: required(frame.toolCallId), toolName: required(frame.toolCallName),
-      ...(frame.parentMessageId != null && { parentMessageId: required(frame.parentMessageId) }),
-    } }];
-    case "TOOL_CALL_ARGS":
-      if (typeof frame.delta !== "string") throw new Error("Invalid AG-UI tool delta");
+    case "TOOL_CALL_START": {
+      const toolCallId = required(frame.toolCallId);
+      const toolCallName = required(frame.toolCallName);
+      if (toolCallName === toolName) calls.set(toolCallId, false);
       return [{ type: "tool-call", payload: {
-        type: "input-delta", toolCallId: required(frame.toolCallId), delta: frame.delta,
+        type: "start", toolCallId, toolName: toolCallName,
+        ...(frame.parentMessageId != null && { parentMessageId: required(frame.parentMessageId) }),
       } }];
-    case "TOOL_CALL_END": return [{ type: "tool-call", payload: {
-      type: "input-end", toolCallId: required(frame.toolCallId),
-    } }];
+    }
+    case "TOOL_CALL_ARGS": {
+      if (typeof frame.delta !== "string") throw new Error("Invalid AG-UI tool delta");
+      const toolCallId = required(frame.toolCallId);
+      if (frame.delta && calls.has(toolCallId)) calls.set(toolCallId, true);
+      return [{ type: "tool-call", payload: {
+        type: "input-delta", toolCallId, delta: frame.delta,
+      } }];
+    }
+    case "TOOL_CALL_END": {
+      const toolCallId = required(frame.toolCallId);
+      return [{ type: "tool-call", payload: calls.get(toolCallId) === false
+        ? { type: "input-available", toolCallId, input: {} } : { type: "input-end", toolCallId } }];
+    }
+    case "TOOL_CALL_RESULT":
+      if (typeof frame.toolCallId !== "string" || !calls.delete(frame.toolCallId) || frame.content === undefined) return [];
+      return [{ type: "tool-call", payload: {
+        type: "output-available", toolCallId: frame.toolCallId, output: frame.content,
+      } }];
     case "STATE_DELTA":
       if (!Array.isArray(frame.delta)) throw new Error("Invalid AG-UI state delta");
       return [{ type: "state-delta", payload: frame.delta }];
@@ -67,10 +82,12 @@ export function createAGUIAdapter(options: AGUIAdapterOptions): AGUIAdapter {
   if (options.envelopeUrl !== undefined) required(options.envelopeUrl);
   return {
     protocol: "ag-ui",
-    async *send({ threadId, runId, messages, state, tools = [], context = [], forwardedProps = {}, signal }) {
+    async *send({ threadId, runId, messages, state, tools = [], context = [], forwardedProps = {}, signal, a2ui }) {
+      // Track only opted-in calls, including whether argument chunks arrived, within this run.
+      const calls = new Map<string, boolean>();
       const payload = { threadId: required(threadId), runId: required(runId), messages, state, tools, context, forwardedProps };
       for await (const { data, event } of readSSE(post("AG-UI", options, payload, signal, true), maxFrameBytes)) {
-        for (const item of normalize(parseJSON(data), event)) {
+        for (const item of normalize(parseJSON(data), event, a2ui?.toolName, calls)) {
           yield item;
           if (item.type === "run-finished" || item.type === "error") return;
           if (signal?.aborted) throw new Error("AG-UI request aborted");
