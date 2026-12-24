@@ -1,0 +1,6 @@
+/* Host-only entry. Keep framework resets out of the scoped library bundle. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./tokens.css";
+@import "./styles.css";
