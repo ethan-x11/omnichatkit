@@ -1,0 +1,32 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/api-extractor/v7/api-extractor.schema.json",
+
+  // scripts/check-api.mjs runs this once per JS entry in package.json and sets each entry and report name.
+  "projectFolder": ".",
+  "mainEntryPointFilePath": "<projectFolder>/dist/index.d.ts",
+  "newlineKind": "lf",
+
+  "apiReport": {
+    "enabled": true,
+    "reportFolder": "<projectFolder>/etc/",
+    // The default is <projectFolder>/temp/, which holds the preview project.
+    "reportTempFolder": "<projectFolder>/node_modules/.cache/api-extractor/",
+    // Lock unexported types too. Consumers depend on them through exported signatures.
+    "includeForgottenExports": true
+  },
+  "messages": {
+    "extractorMessageReporting": {
+      "default": { "logLevel": "warning", "addToApiReportFile": true },
+      // Every export is public unless it says otherwise.
+      "ae-missing-release-tag": { "logLevel": "none" },
+      // The report already includes these types. The notes hold line numbers that move with any edit.
+      "ae-forgotten-export": { "logLevel": "none" },
+      "ae-undocumented": { "logLevel": "none" }
+    },
+    // Reports leave out comment text.
+    "tsdocMessageReporting": { "default": { "logLevel": "none" } }
+  },
+  "docModel": { "enabled": false },
+  "dtsRollup": { "enabled": false },
+  "tsdocMetadata": { "enabled": false }
+}
