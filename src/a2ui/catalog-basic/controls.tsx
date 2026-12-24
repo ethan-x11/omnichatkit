@@ -53,10 +53,12 @@ export function Button(props: ButtonProps) {
   return (
     <LazyMotion features={domAnimation} strict>
       <UIButton asChild variant={variant === "default" ? "outline" : variant}>
-        <m.button type="button" {...press} {...control.input} aria-busy={busy} ref={props.ref}
+        <m.button type="button" {...press} {...control.input} aria-busy={busy} aria-disabled={busy} ref={props.ref}
           aria-haspopup={props["aria-haspopup"]} aria-expanded={props["aria-expanded"]} aria-controls={props["aria-controls"]}
           aria-describedby={error ? control.errorId : undefined}
-          disabled={props.disabled || busy || control.pending || Boolean(control.error)} onClick={event => {
+          disabled={props.disabled || control.pending || Boolean(control.error)} onClick={event => {
+            // Native disabling would drop keyboard focus while the action runs.
+            if (busy) return;
             props.onClick?.(event);
             if (!event.defaultPrevented) void dispatch();
           }}>

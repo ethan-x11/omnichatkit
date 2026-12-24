@@ -5,6 +5,7 @@ import { AutoScroll } from "../../motion/auto-scroll";
 import { MessageErrorBoundary } from "../provider/boundaries";
 import { HITLInterruptBar } from "../tools/interrupt-bar";
 import type { ComposerProps, MessageListProps } from "../customization";
+import { ChatStatus, useFocusFallback } from "./accessibility";
 import { Composer } from "./composer";
 import { MessageItem } from "./message";
 import { ChatOptionsContext, type ChatOptions } from "./options";
@@ -79,8 +80,10 @@ export function ChatManager({ components = {}, classNames = {}, showEditLabel = 
   const { ChatHeader, MessageList: List = MessageList, Composer: Input = Composer } = components;
   const options = useContext(ChatOptionsContext);
   const custom = { components, classNames };
+  const focus = useFocusFallback();
   return <ChatOptionsContext value={{ ...options, streaming, a2ui }}>
-    <div data-slot="oc-chat-manager" className={classNames.chatManager}>
+    <div {...focus} data-slot="oc-chat-manager" className={classNames.chatManager}>
+      <ChatStatus />
       {ChatHeader && <ChatHeader className={classNames.chatHeader} />}
       <List {...custom} showEditLabel={showEditLabel} showToolCalls={showToolCalls}
         toolCallConfig={toolCallConfig} showJumpLabel={showJumpLabel} showReasoningAfterGeneration={showReasoningAfterGeneration} />

@@ -131,6 +131,25 @@ test("approval edits validate before committing and a competing decision cannot 
   }
 });
 
+test("a failed decision keeps focus on its button so it can be corrected and retried once", async () => {
+  const execute = vi.fn(() => null);
+  setup({ name: "reserve", parameters: schema, requiresApproval: true, execute });
+  fireEvent.click(await screen.findByRole("button", { name: "Edit arguments" }));
+  const args = screen.getByRole("textbox", { name: "Tool arguments" });
+  fireEvent.change(args, { target: { value: '{"seats":9}' } });
+  const approve = screen.getByRole<HTMLButtonElement>("button", { name: "Approve edits" });
+  approve.focus();
+  fireEvent.click(approve);
+  expect(approve.getAttribute("aria-disabled")).toBe("true");
+  expect(approve.disabled).toBe(false);
+  await screen.findByText("Invalid arguments. Check the JSON and allowed values.");
+  expect(document.activeElement).toBe(approve);
+  fireEvent.change(args, { target: { value: '{"seats":3}' } });
+  fireEvent.click(approve);
+  fireEvent.click(approve);
+  await waitFor(() => { expect(execute).toHaveBeenCalledOnce(); });
+});
+
 test("rejection retains the reason, reports only its digest and never executes", async () => {
   const execute = vi.fn(() => null);
   const run = setup({ name: "reserve", parameters: schema, requiresApproval: true, execute });

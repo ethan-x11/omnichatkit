@@ -14,6 +14,7 @@ function Review({ id }: { id: string }) {
   if (call?.status !== "awaiting-approval") return null;
   const text = JSON.stringify(call.args, null, 2);
   async function submit(deny: boolean) {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -26,6 +27,7 @@ function Review({ id }: { id: string }) {
       setBusy(false);
     }
   }
+  // aria-disabled keeps focus on the pressed button, so a failed decision can be retried in place.
   return (
     <div data-slot="oc-review" role="group" aria-labelledby={label}>
       <strong id={label}>Approve {call.toolName}?</strong>
@@ -36,11 +38,11 @@ function Review({ id }: { id: string }) {
         disabled={busy} onChange={event => { setReason(event.target.value); }} />
       {error && <div role="alert">{error}</div>}
       <div>
-        <Button disabled={busy} onClick={() => { void submit(false); }}>{edit === undefined ? "Approve" : "Approve edits"}</Button>
+        <Button aria-disabled={busy} onClick={() => { void submit(false); }}>{edit === undefined ? "Approve" : "Approve edits"}</Button>
         <Button variant="outline" disabled={busy} onClick={() => {
           setEdit(edit === undefined ? text : undefined); setError("");
         }}>{edit === undefined ? "Edit arguments" : "Discard edits"}</Button>
-        <Button variant="outline" disabled={busy} onClick={() => { void submit(true); }}>Reject</Button>
+        <Button variant="outline" aria-disabled={busy} onClick={() => { void submit(true); }}>Reject</Button>
       </div>
     </div>
   );

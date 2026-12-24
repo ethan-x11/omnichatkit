@@ -77,3 +77,19 @@ test("the same chat works across all six layouts and keeps its history", async (
   await expect(morning).toContainText("Platform 6 · Central Station");
   await expect(page.getByRole("textbox", { name: "Message" })).toHaveCount(2);
 });
+
+test("high contrast keeps both chats accessible and a keyboard approval returns to the composer", async ({ page }) => {
+  await page.goto("/v1-preview");
+  const morning = page.getByRole("region", { name: "Coastal Express", exact: true });
+  await request(morning, 2);
+  await expect(button(morning, "Approve")).toBeVisible();
+  const contrast = page.getByRole("button", { name: "High contrast" });
+  await contrast.click();
+  await expect(contrast).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-omnichat-root][data-theme="high-contrast"]')).toHaveCount(2);
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(issue => issue.id)).toEqual([]);
+  await button(morning, "Approve").press("Enter");
+  await expect(morning).toContainText("Reserved 2 seats on the 08:40 Coastal Express.");
+  await expect(morning.getByRole("textbox", { name: "Message", exact: true })).toBeFocused();
+  await expect(morning.locator('[data-slot="oc-chat-status"]')).toHaveText("Reply finished");
+});

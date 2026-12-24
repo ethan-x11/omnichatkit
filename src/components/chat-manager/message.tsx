@@ -62,7 +62,8 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
   const pending = useChatStore(state => state.stream.activeMessageId === messageId);
   const callsByIndex = useChatStore(state => !showToolCalls ? [] : message?.parts.map(part =>
     part.type === "tool-call" ? state.toolCallsById[part.toolCallId] : undefined) ?? []);
-  const [edit, setEdit] = useState<string>();
+  // null marks a cancelled edit, which returns focus to Edit.
+  const [edit, setEdit] = useState<string | null>();
   const [copied, setCopied] = useState<boolean>();
   useEffect(() => {
     if (copied === undefined) return;
@@ -91,7 +92,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
       {MessageAvatar && <MessageAvatar className={names.messageAvatar} message={message} />}
       {MessageHeader ? <MessageHeader message={message}>{label}</MessageHeader> : label}
     </strong>}
-    {edit !== undefined ? <form onSubmit={event => {
+    {typeof edit === "string" ? <form onSubmit={event => {
       event.preventDefault();
       const value = edit.trim();
       if (busy || !value) return;
@@ -100,9 +101,9 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
       setEdit(undefined);
     }}>
       <Textarea autoFocus aria-label="Edit message" value={edit} onChange={event => { setEdit(event.target.value); }}
-        onKeyDown={event => { if (event.key === "Escape") setEdit(undefined); }} />
+        onKeyDown={event => { if (event.key === "Escape") setEdit(null); }} />
       <Button type="submit" disabled={busy || !edit.trim()}>Save and send</Button>
-      <Button variant="borderless" onClick={() => { setEdit(undefined); }}>Cancel</Button>
+      <Button variant="borderless" onClick={() => { setEdit(null); }}>Cancel</Button>
     </form> : <>
       {parts.map((part, index) => {
         switch (part.type) {
@@ -145,7 +146,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
   </div>;
   return <article className={names.messageItem} data-slot="oc-message" data-role={role} aria-label={label}>
     {bubble}
-    {edit === undefined && <MessageActions data-slot="oc-message-actions" className={names.messageActions}>
+    {edit == null && <MessageActions data-slot="oc-message-actions" className={names.messageActions}>
         {siblings.count > 1 && <>
           <Button variant="borderless" aria-label="Previous branch" disabled={busy || !siblings.previousId}
             onClick={() => { branch(siblings.previousId); }}><ChevronLeft size={16} aria-hidden /></Button>
@@ -160,7 +161,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
           </CopyButton>
         </Button>}
         {user && <Button variant="borderless" asChild>
-          <EditButton type="button" aria-label="Edit" title={showEditLabel ? undefined : "Edit message"}
+          <EditButton type="button" autoFocus={edit === null} aria-label="Edit" title={showEditLabel ? undefined : "Edit message"}
             disabled={busy} onClick={() => { setEdit(text); }}>
             <Pencil size={17} aria-hidden />{showEditLabel && "Edit"}
           </EditButton>

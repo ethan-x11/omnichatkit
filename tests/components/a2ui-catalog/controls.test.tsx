@@ -143,7 +143,9 @@ test.each([false, true])("remote actions block repeated clicks and settle after 
   const button = screen.getByRole<HTMLButtonElement>("button");
   fireEvent.click(button);
   fireEvent.click(button);
-  expect(button.disabled).toBe(true);
+  // Native disabling would drop keyboard focus.
+  expect(button.disabled).toBe(false);
+  expect(button.getAttribute("aria-disabled")).toBe("true");
   expect(button.getAttribute("aria-busy")).toBe("true");
   expect(screen.getByRole("status")).toBeTruthy();
   await waitFor(() => { expect(onMessage).toHaveBeenCalledOnce(); });
@@ -155,7 +157,7 @@ test.each([false, true])("remote actions block repeated clicks and settle after 
       ...(failure ? { error: { code: "BUSY", message: "Busy" } } : { value: null }),
     } });
   });
-  await waitFor(() => { expect(button.disabled).toBe(false); });
+  await waitFor(() => { expect(button.getAttribute("aria-disabled")).toBe("false"); });
   expect(screen.queryByRole("status")).toBeNull();
   expect(Boolean(screen.queryByRole("alert"))).toBe(failure);
 });

@@ -148,6 +148,7 @@
     border-color: var(--oc-destructive);
   }
 
+  [data-omnichat-root] [data-slot="oc-button"][aria-disabled="true"],
   [data-omnichat-root] :is(button, input, textarea, select)[data-slot^="oc-"]:disabled {
     cursor: not-allowed;
     opacity: .55;
@@ -2499,6 +2500,15 @@
 
   [data-omnichat-root] .oc-model-compact p {
     margin: .5rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-chat-status"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   [data-omnichat-root] [data-slot="oc-running"] {
