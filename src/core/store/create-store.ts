@@ -75,8 +75,7 @@ export function createOmniChatStore(config: OmniChatStoreConfig) {
     commit(action);
   }
 
-  function commit(action: OmniChatAction) {
-    const state = store.getState();
+  function commit(action: OmniChatAction, state = store.getState()) {
     const next = reduceOmniChatState(state, action);
     if ((action.type === "message/append" || action.type === "session/load") && !rehydrate &&
         state.hydratedSessionIds.some(id => isEvicted(next, id))) {

@@ -24,12 +24,26 @@ function TypingIndicator() {
 }
 
 type Reasoning = Extract<MessagePart, { type: "reasoning" }>;
+
+// Prefer a completed heading. For plain prose keep the latest short, readable phrase.
+function thinkingLabel(text: string) {
+  const tail = text.slice(-2048);
+  const heading = tail.match(/\*\*[^*\n]+\*\*|^#+ [^\n]+(?=\n)/gm)?.at(-1);
+  const phrase = heading ?? tail.split(/[.!?。！？\n]/).reverse().find(line => line.trim().length >= 12);
+  const label = phrase?.replace(/^[\s#*•-]+|[:*\s]+$/g, "");
+  if (!label) return "Thinking…";
+  if (label.length <= 88) return label;
+  const prefix = label.slice(0, 87);
+  return prefix.slice(0, prefix.lastIndexOf(" ") > 48 ? prefix.lastIndexOf(" ") : 87) + "…";
+}
+
 export function ReasoningBlock({ part, className }: { part: Reasoning; className?: string | undefined }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
   return <div className={className} data-slot="oc-reasoning">
     <Button variant="borderless" aria-controls={id} aria-expanded={expanded} onClick={() => { setExpanded(!expanded); }}>
-      {part.status === "thinking" ? "Thinking…" : "Thought for " + ((part.durationMs ?? 0) / 1000).toFixed(1) + "s"}
+      {part.status === "thinking" ? <span data-slot="oc-thinking">{thinkingLabel(part.text)}</span> :
+        part.durationMs === null ? "Thought" : "Thought for " + (part.durationMs / 1000).toFixed(1) + "s"}
       <ChevronDown size={15} aria-hidden />
     </Button>
     <MotionAccordion id={id} open={expanded}><div data-slot="oc-message-text">{part.text}</div></MotionAccordion>
@@ -37,7 +51,7 @@ export function ReasoningBlock({ part, className }: { part: Reasoning; className
 }
 
 export function MessageItem({ messageId, components = {}, classNames: names = {}, showEditLabel,
-  showToolCalls = true, toolCallConfig }: MessageItemProps) {
+  showToolCalls = true, toolCallConfig, showReasoningAfterGeneration = true }: MessageItemProps) {
   const { MessageAvatar, MessageHeader, MessageText, ToolActivity, ReasoningBlock: Reasoning = ReasoningBlock,
     Attachment = AttachmentCard, MessageActions = "div", EditButton = "button", CopyButton = "button" } = components;
   const runtime = useOmniChat();
@@ -93,7 +107,8 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
     </form> : <>
       {parts.map(part => {
         switch (part.type) {
-          case "reasoning": return <Reasoning className={names.reasoningBlock} key={part.id} part={part} />;
+          case "reasoning": return (pending || showReasoningAfterGeneration) &&
+            <Reasoning className={names.reasoningBlock} key={part.id} part={part} />;
           case "text": {
             if (MessageText) return <MessageText key={part.id} className={names.messageText} message={message} part={part} />;
             const text = <div key={part.id} className={names.messageText} data-slot="oc-message-text">{part.text}</div>;

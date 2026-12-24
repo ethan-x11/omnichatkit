@@ -43,6 +43,7 @@ function createScope(store: OmniChatStore, registry: CatalogRegistry, transport:
     const adapter = current;
     active = store.startStream({
       messageId,
+      streaming: request.streaming,
       open: ({ signal }) => tools.send(adapter, messageId, request, signal, telemetry),
       onEvent(event) {
         if (event.type === "a2ui" && !processor.process(event.payload)) throw new Error("Invalid A2UI stream event");

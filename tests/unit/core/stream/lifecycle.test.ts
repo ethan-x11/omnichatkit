@@ -43,6 +43,55 @@ function pendingSource() {
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
+test.each(["complete", "error", "stopped"])("non-streaming delivery on %s", async outcome => {
+  const store = setup();
+  const events: string[] = [];
+  const published: number[] = [];
+  store.subscribe(state => {
+    const count = state.messagesById.reply?.parts.length;
+    if (count) published.push(count);
+  });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const run = store.startStream({
+    messageId: "reply", streaming: false, onEvent: event => { events.push(event.type); },
+    async *open() {
+      yield { type: "reasoning-delta", delta: "Notes" };
+      yield text("First ");
+      yield { type: "tool-call", payload: {} };
+      await gate;
+      yield text("second");
+      if (outcome === "error") throw new Error("disconnected");
+      yield { type: "run-finished" };
+    },
+  });
+  const parts = () => store.getState().messagesById.reply?.parts;
+  await vi.advanceTimersByTimeAsync(50);
+  expect(events).toEqual(["tool-call"]);
+  expect(parts()).toEqual([]);
+  if (outcome === "stopped") run.stop();
+  release();
+  expect(await run.done).toBe(outcome);
+  if (outcome === "complete") {
+    expect(published).toEqual([2]);
+    expect(parts()).toMatchObject([
+      { type: "reasoning", text: "Notes", status: "complete", durationMs: null },
+      { type: "text", text: "First second", isStreaming: false },
+    ]);
+  } else expect(parts()).toEqual([]);
+});
+
+test.each([true, false])("non-streaming rejects conflicting IDs with explicit finish %s", async explicit => {
+  const store = setup();
+  const run = store.startStream({ messageId: "reply", streaming: false, async *open() {
+    yield { type: "reasoning-delta", delta: "Notes" };
+    yield { ...text("invalid"), partId: "reasoning-1" };
+    if (explicit) yield await Promise.resolve({ type: "run-finished" as const });
+  } });
+  expect(await run.done).toBe("error");
+  expect(store.getState().messagesById.reply?.parts).toEqual([]);
+});
+
 test("a stopped run drains queued text, closes pending reads once and ignores late data after restart", async () => {
   const store = setup();
   const source = pendingSource();

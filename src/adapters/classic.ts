@@ -6,7 +6,7 @@ import { frameLimit, openPost, type HttpOptions } from "./http";
 import { parseJSON, readJSON, readSSE } from "./sse";
 
 export type { ChatApiSchema } from "./classic-schema";
-export { readSSE } from "./sse";
+export { readJSON, readSSE } from "./sse";
 
 export interface ClassicAdapterOptions extends HttpOptions {
   /** Supply legacy request and/or response mapping for custom REST and SSE endpoints. */

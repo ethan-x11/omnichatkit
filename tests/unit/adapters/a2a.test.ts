@@ -80,6 +80,15 @@ test("sends non-turn actions in a MIME-tagged array with opted-in data sync and 
   });
 });
 
+test("a per-turn delivery preference overrides the A2A default without changing subsequent requests", async () => {
+  const result = rpc(reply({ text: "OK" }));
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json(result)).mockResolvedValueOnce(sse(result));
+  const adapter = createA2AAdapter({ url, fetch });
+  expect(await collect(adapter, { ...request, streaming: false })).toEqual(await collect(adapter));
+  expect(body(fetch.mock.calls[0]?.[1])).toMatchObject({ method: "SendMessage" });
+  expect(body(fetch.mock.calls[1]?.[1])).toMatchObject({ method: "SendStreamingMessage" });
+});
+
 test("unary turns support custom capabilities and omit inline catalogs by default", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json(rpc({
     task: { status: { state: "TASK_STATE_COMPLETED" }, artifacts: [{ parts: [part(surface)] }] },

@@ -100,12 +100,12 @@ function decode(response: unknown, id: string) {
 export function createA2AAdapter(options: A2AAdapterOptions): A2AAdapter {
   required(options.url);
   const limit = frameLimit(options);
-  const streaming = options.streaming ?? true;
+  const defaultStreaming = options.streaming ?? true;
   const renderer = capabilities(options);
   const headers = { ...options.headers, "A2A-Version": "1.0", "X-A2A-Extensions": extension };
   const http = { ...options, headers };
 
-  async function* responses(chunks: AsyncIterable<Uint8Array>) {
+  async function* responses(chunks: AsyncIterable<Uint8Array>, streaming: boolean) {
     if (streaming) {
       for await (const { data } of readSSE(chunks, limit)) yield parseJSON(data);
     } else {
@@ -133,13 +133,13 @@ export function createA2AAdapter(options: A2AAdapterOptions): A2AAdapter {
 
   return {
     protocol: "a2a",
-    async *send({ threadId, runId, messages, metadata, signal }): AsyncGenerator<NormalizedStreamEvent> {
+    async *send({ threadId, runId, messages, metadata, signal, streaming = defaultStreaming }): AsyncGenerator<NormalizedStreamEvent> {
       const message = messages.at(-1);
       if (message?.role !== "user") throw new Error("Expected an A2A user message");
       const payload = request(streaming, required(runId), message.id, threadId, { text: required(message.content) }, metadata);
       const chunks = post("A2A", http, payload, signal, streaming);
       let started = false;
-      for await (const response of responses(chunks)) {
+      for await (const response of responses(chunks, streaming)) {
         const reply = decode(response, runId);
         if (!started) {
           started = true;

@@ -1,5 +1,5 @@
-import type { OmniChatError, OmniChatState } from "../state/types";
-import type { OmniChatAction } from "../store/reducer";
+import type { MessagePart, OmniChatError, OmniChatState } from "../state/types";
+import { reduceOmniChatState, type OmniChatAction } from "../store/reducer";
 import type { TelemetrySink } from "../telemetry/sink";
 import { ReasoningExtractor, type ReasoningStreamEvent } from "../reasoning/extractor";
 import type { NormalizedStreamEvent } from "./frames";
@@ -25,6 +25,8 @@ export class ResumableStreamError extends Error {
 
 export interface StreamOptions {
   messageId: string;
+  /** Set false to hold text and reasoning until success. Tools and approvals stay interactive. */
+  streaming?: boolean | undefined;
   open(request: StreamRequest): AsyncIterable<NormalizedStreamEvent>;
   /** Forward protocol events such as tool calls and A2UI to their handlers. */
   onEvent?(event: ReasoningStreamEvent): void;
@@ -42,7 +44,7 @@ export interface StreamHandle {
 
 interface StreamHost {
   getState(): OmniChatState;
-  dispatch(action: OmniChatAction): void;
+  dispatch(action: OmniChatAction, state?: OmniChatState): void;
   telemetry: TelemetrySink;
 }
 
@@ -60,19 +62,29 @@ export function createStreamRun(store: StreamHost, options: StreamOptions, abort
   let settle: (outcome: Outcome) => void;
   const done = new Promise<Outcome>(resolve => { settle = resolve; });
 
+  const pending = options.streaming === false ? new Map<string, MessagePart>() : undefined;
+  function upsert(part: MessagePart) {
+    if (!pending) {
+      store.dispatch({ type: "part/upsert", messageId, part });
+      return;
+    }
+    const prior = pending.get(part.id);
+    if (prior && prior.type !== part.type) throw new Error("Part type cannot change");
+    pending.set(part.id, part);
+  }
+
   const parser = new ReasoningExtractor({ onEvent(event) {
     if (event.type === "text-delta") {
       const { partId, delta } = event;
-      const part = store.getState().messagesById[messageId]?.parts.find(item => item.id === partId);
-      if (part?.type === "text" && part.isStreaming) {
+      const part = pending?.get(partId) ?? store.getState().messagesById[messageId]?.parts.find(item => item.id === partId);
+      if (!pending && part?.type === "text" && part.isStreaming) {
         store.dispatch({ type: "stream/text", abortControllerId, partId, delta });
       } else {
         const previous = part?.type === "text" ? part.text : "";
-        store.dispatch({ type: "part/upsert", messageId,
-          part: { type: "text", id: partId, text: previous + delta, isStreaming: true } });
+        upsert({ type: "text", id: partId, text: previous + delta, isStreaming: !pending });
       }
     } else if (event.type === "reasoning") {
-      store.dispatch({ type: "part/upsert", messageId, part: event });
+      upsert(pending ? { ...event, durationMs: null } : event);
     } else {
       options.onEvent?.(event);
     }
@@ -97,9 +109,16 @@ export function createStreamRun(store: StreamHost, options: StreamOptions, abort
     closed = true;
     cancelRetry?.();
     release?.();
+    let completed: OmniChatState | undefined;
     try {
       router.finish();
       parser.finish();
+      if (pending && !deliveryFailed && outcome === "complete") {
+        // Apply every held part to a private snapshot. Subscribers get one complete reply.
+        let next = store.getState();
+        for (const part of pending.values()) next = reduceOmniChatState(next, { type: "part/upsert", messageId, part });
+        completed = next;
+      }
     } catch {
       deliveryFailed = true;
     }
@@ -109,7 +128,7 @@ export function createStreamRun(store: StreamHost, options: StreamOptions, abort
       ...(outcome === "error" && { error: error ?? {
         code: "STREAM_INTERRUPTED", message: "The response was interrupted.", recoverable: true,
       } }),
-    });
+    }, completed);
     settle(outcome);
   }
 

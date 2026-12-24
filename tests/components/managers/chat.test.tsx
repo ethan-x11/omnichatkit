@@ -180,9 +180,11 @@ test("whole component replacements can delegate to standalone components and pre
 });
 
 test("editing and regenerating fork the active thread without leaking hidden reasoning or later turns", async () => {
-  const { requests, thread } = setup();
+  const { requests, thread, customize } = setup();
   submit("First");
   await screen.findByText("Answer 1");
+  expect(requests[0]?.streaming).toBeUndefined();
+  customize({ streaming: false });
   const thought = button(/Thought for \d+\.\ds/);
   expect(thought.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(thought);
@@ -200,6 +202,7 @@ test("editing and regenerating fork the active thread without leaking hidden rea
   expect(requests[2]?.messages.map(m => m.content)).toEqual(["Updated"]);
   fireEvent.click(button("Regenerate"));
   await screen.findByText("Answer 4");
+  expect(requests.slice(1).map(request => request.streaming)).toEqual([false, false, false]);
   expect(requests[3]?.messages).toEqual(requests[2]?.messages);
   const [previous] = screen.getAllByRole("button", { name: "Previous branch" });
   if (!previous) throw new Error("Missing branch navigation");

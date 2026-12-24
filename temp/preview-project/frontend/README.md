@@ -24,4 +24,18 @@ Start LM Studio's local server. Set `LM_STUDIO_API_KEY` in this directory's igno
 
 Open the [chat preview](http://127.0.0.1:5173/v2-preview/chat), select **Standalone**, then choose an LM Studio model in the composer. The sample profiles run locally without inference. Reopen the picker to change **Thinking** or **Thinking level**. The picker reads `capabilities.reasoning.allowed_options` and the model default from `/api/v1/models`. Models without recognized modes have no inline thinking control.
 
-The preview streams `/v1/chat/completions` with message history. Off maps to `none`, On maps to `high`, and low, medium and high pass through unchanged. Expand **Thinking…** during generation or **Thought for …** after the answer begins. The section appears only when the model emits reasoning. Reasoning stays out of subsequent requests. The response token limit covers both reasoning and answer text.
+The preview calls `/v1/chat/completions` with message history. Thinking Off maps to `none`, On maps to `high`, and low, medium and high pass through unchanged. Reasoning stays out of subsequent requests. The response token limit covers both reasoning and answer text.
+
+### Chat controls
+
+Both `ChatManager` and `OmniChat` accept these props. The preview exposes the same controls in both views.
+
+| Preview control | Prop | Behavior |
+| --- | --- | --- |
+| Streaming | `streaming` | On by default in the preview. Turn it off to request a single JSON response from LM Studio. Changes apply to the next send, edit or regeneration. |
+| Show past thoughts | `showReasoningAfterGeneration` | Defaults to true. Turn it off to hide completed reasoning, including earlier turns. This changes visibility only. It does not disable inference or remove stored reasoning. |
+| Jump label | `showJumpLabel` | Defaults to false. Adds text beside the down arrow when you scroll up. Try **500 messages** in the regular view. |
+
+While reasoning streams, the expandable button shows a short heading or phrase from the incoming text. After generation it shows **Thought for …**. A single JSON response provides no reasoning duration, so its disclosure reads **Thought**. Replies without reasoning omit the disclosure entirely.
+
+For custom transports, read `request.streaming` in `send`. Omission preserves adapter defaults. Classic forwards an explicit choice as `stream` and A2A selects the matching RPC. With `streaming={false}`, the chat holds text and reasoning until successful completion even if the upstream protocol only streams. Tool events and approvals remain live.

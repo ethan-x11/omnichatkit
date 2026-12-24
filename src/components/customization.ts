@@ -25,6 +25,10 @@ export interface ComposerProps extends ManagerCustomization {
 }
 
 export interface MessageListProps extends ManagerCustomization {
+  /** Show the jump button's text beside the down arrow. */
+  showJumpLabel?: boolean | undefined;
+  /** Keep the Thought disclosure after generation. Defaults to true. Does not change storage or inference. */
+  showReasoningAfterGeneration?: boolean | undefined;
   /** Display tool activity by default. Hiding it does not affect execution, approvals or reasoning. */
   showToolCalls?: boolean;
   /** Configure individual calls. Explicit renderers take precedence over OmniChat.toolRenderers. */

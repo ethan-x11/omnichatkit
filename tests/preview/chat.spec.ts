@@ -301,6 +301,56 @@ test("the composer adds dictated text only on request and shows Send for a draft
   await expect(send).toHaveCount(0);
 });
 
+test("non-streaming replies arrive together with separate reasoning and switching back preserves history", async ({ page }) => {
+  await page.route("**/api/models", route => route.fulfill({ json: { data: [{ id: "local/chat" }] } }));
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/chat", async route => {
+    const body = route.request().postDataJSON() as { stream: boolean };
+    if (body.stream) return route.fulfill(completion("Second reply"));
+    await gate;
+    await route.fulfill({ json: { choices: [{ message: { content: "First reply", reasoning_content: "Trip details" } }] } });
+  });
+  await page.goto(route);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Standalone").click();
+  await button("Travel guide Medium").click();
+  await page.getByRole("option", { name: /local\/chat/ }).click();
+  const toggle = button("Streaming");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.click();
+  const input = page.getByLabel("Message", { exact: true });
+  await input.fill("First");
+  const first = page.waitForRequest("**/api/chat");
+  await button("Send").click();
+  try {
+    expect((await first).postDataJSON()).toMatchObject({ stream: false });
+    await expect(page.getByRole("status", { name: "Assistant is typing" })).toBeVisible();
+    await expect(page.locator('[data-slot="oc-reasoning"]')).toHaveCount(0);
+    await toggle.click();
+  } finally {
+    release();
+  }
+  await expect(page.getByText("First reply")).toBeVisible();
+  await button("Thought").click();
+  await expect(page.getByText("Trip details")).toBeVisible();
+  await button("Show past thoughts").click();
+  await expect(page.locator('[data-slot="oc-reasoning"]')).toHaveCount(0);
+  await expect(page.getByText("First reply")).toBeVisible();
+  await input.fill("Next");
+  const second = page.waitForRequest("**/api/chat");
+  await button("Send").click();
+  expect((await second).postDataJSON()).toMatchObject({ stream: true, messages: [
+    { content: "First" }, { content: "First reply" }, { content: "Next" },
+  ] });
+  await expect(page.getByText("Second reply")).toBeVisible();
+});
+
+test("a non-boolean stream option is rejected before inference", async ({ request }) => {
+  const response = await request.post("/api/chat", { data: { model: "test", messages: [], stream: "false" } });
+  expect(response.status()).toBe(400);
+});
+
 test("binary thinking streams into a separate disclosure before the answer and stays out of history", async ({ page }) => {
   await page.route("**/api/models", request => request.fulfill({ json: { data: [
     { id: "local/binary", reasoning: { allowed_options: ["off", "on"], default: "on" } },
@@ -319,8 +369,14 @@ test("binary thinking streams into a separate disclosure before the answer and s
           const emit = (text: string) => { controller.enqueue(new TextEncoder().encode(text)); };
           emit('data: {"choices":[{"delta":{"reasoning_');
           emit('content":"Checking"}}]}\r\n\r\n');
-          window.addEventListener("answer", () => {
+          window.addEventListener("phase", () => {
             emit('data: {"choices":[{"delta":{"reasoning_content":" schedules."}}]}\n\n');
+          }, { once: true });
+          window.addEventListener("heading", () => {
+            emit('data: {"choices":[{"delta":{"reasoning_content":"\\n**Comparing "}}]}\n\n');
+            emit('data: {"choices":[{"delta":{"reasoning_content":"connections**\\nDetails follow."}}]}\n\n');
+          }, { once: true });
+          window.addEventListener("answer", () => {
             emit('data: {"choices":[{"delta":{"content":"Take the express."}}]}\n\ndata: [DONE]\n\n');
             controller.close();
           }, { once: true });
@@ -341,10 +397,24 @@ test("binary thinking streams into a separate disclosure before the answer and s
   await expect(thinking).toHaveAttribute("aria-expanded", "false");
   await thinking.click();
   await expect(page.getByText("Checking", { exact: true })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("phase")));
+  await expect(button("Checking schedules")).toHaveAttribute("aria-expanded", "true");
+  await page.evaluate(() => window.dispatchEvent(new Event("heading")));
+  await expect(button("Comparing connections")).toHaveAttribute("aria-expanded", "true");
+  await button("Show past thoughts").click();
+  await expect(button("Comparing connections")).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const tagline = page.locator('[data-slot="oc-thinking"]');
+  await expect.poll(() => tagline.evaluate(el => getComputedStyle(el, "::before").animationName)).toBe("none");
   await expect(page.getByText("Take the express.")).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("answer")));
-  await expect(page.getByText("Checking schedules.")).toBeVisible();
+  await expect(tagline).toHaveCount(0);
+  await expect(page.getByText("Take the express.")).toBeVisible();
+  await expect(page.locator('[data-slot="oc-reasoning"]')).toHaveCount(0);
+  await button("Show past thoughts").click();
   const thought = page.getByRole("button", { name: /Thought for/ }).last();
+  await thought.click();
+  await expect(page.getByText("Checking schedules.")).toBeVisible();
   await thought.click();
   await expect(thought).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator('[data-slot="oc-reasoning"] [data-slot="oc-motion-accordion"]').last()).toHaveCSS("height", "0px");
@@ -443,7 +513,14 @@ test("a measured 500-message conversation follows the latest reply and allows re
   await viewport.press("Home");
   await expect(viewport.getByText(/^Message 1 ·/)).toBeInViewport();
   await expect(latest).toHaveCount(0);
-  await page.getByRole("button", { name: "Jump to latest" }).click();
+  const jump = page.getByRole("button", { name: "Jump to latest" });
+  await expect(jump).toHaveText("");
+  await expect(jump.locator("svg")).toBeVisible();
+  await expect.poll(() => jump.evaluate(el => el.clientWidth === el.clientHeight)).toBe(true);
+  await page.getByRole("button", { name: "Jump label" }).click();
+  await expect(jump).toHaveText("Jump to latest");
+  await jump.press("Enter");
+  await expect(viewport).toBeFocused();
   await expect(latest).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });

@@ -1,4 +1,4 @@
-import { readSSE } from "omnichatkit/adapters/classic";
+import { readJSON, readSSE } from "omnichatkit/adapters/classic";
 import type { NormalizedStreamEvent } from "omnichatkit/core";
 
 async function* chunks(body: ReadableStream<Uint8Array>) {
@@ -18,21 +18,30 @@ async function* chunks(body: ReadableStream<Uint8Array>) {
   }
 }
 
-export async function* studioEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<NormalizedStreamEvent> {
+async function* frames(body: ReadableStream<Uint8Array>, streaming: boolean): AsyncGenerator<unknown> {
+  const limit = 1024 * 1024;
+  if (!streaming) {
+    yield await readJSON(chunks(body), limit);
+    return;
+  }
+  for await (const { data, event } of readSSE(chunks(body), limit)) {
+    if (event === "error") throw new Error("LM Studio stream failed.");
+    if (data === "[DONE]") return;
+    yield JSON.parse(data);
+  }
+  throw new Error("LM Studio disconnected before completing the reply.");
+}
+
+export async function* studioEvents(body: ReadableStream<Uint8Array>, streaming: boolean): AsyncGenerator<NormalizedStreamEvent> {
   let answered = false;
-  for await (const { data, event } of readSSE(chunks(body), 1024 * 1024)) {
-    if (data === "[DONE]") {
-      if (!answered) throw new Error("LM Studio returned no answer.");
-      yield { type: "run-finished" };
-      return;
-    }
-    const frame = JSON.parse(data);
-    if (event === "error" || frame?.error || !Array.isArray(frame?.choices)) {
-      throw new Error("Invalid LM Studio stream.");
+  for await (const frame of frames(body, streaming)) {
+    if (!frame || typeof frame !== "object" || "error" in frame || !("choices" in frame) || !Array.isArray(frame.choices)) {
+      throw new Error("Invalid LM Studio response.");
     }
     const choice = frame.choices[0];
-    const thought = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning;
-    const text = choice?.delta?.content;
+    const message = streaming ? choice?.delta : choice?.message;
+    const thought = message?.reasoning_content ?? message?.reasoning;
+    const text = message?.content;
     if ((thought != null && typeof thought !== "string") || (text != null && typeof text !== "string")) {
       throw new Error("Invalid LM Studio delta.");
     }
@@ -46,5 +55,6 @@ export async function* studioEvents(body: ReadableStream<Uint8Array>): AsyncGene
       return;
     }
   }
-  throw new Error("LM Studio disconnected before completing the reply.");
+  if (!answered) throw new Error("LM Studio returned no answer.");
+  yield { type: "run-finished" };
 }

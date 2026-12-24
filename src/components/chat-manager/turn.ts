@@ -76,6 +76,7 @@ export function startTurn(runtime: OmniChatRuntime, turn: Turn, options: ChatOpt
     parentId: store.getState().threadIndex[sessionId]?.at(-1) ?? null } });
   const state = store.getState();
   const handle = runtime.startStream(reply.id, { threadId: sessionId, runId: crypto.randomUUID(),
+    streaming: options.streaming,
     messages: history(state, runtime.transport.protocol),
     forwardedProps: { ...state.models.parameters, ...(modelId && { modelId }) } }, event => {
     // The provider validates and applies the envelope before delivering the event.

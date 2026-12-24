@@ -24,6 +24,8 @@ export type TransportSignal = typeof globalThis extends { AbortSignal: { prototy
 export interface TransportSendRequest {
   threadId: string;
   runId: string;
+  /** Request incremental delivery. Omit to keep the adapter's default. */
+  streaming?: boolean | undefined;
   messages: readonly (Fields & { id: string; role: string })[];
   state?: JsonValue;
   tools?: readonly Fields[];

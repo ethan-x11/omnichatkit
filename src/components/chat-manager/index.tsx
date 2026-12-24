@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useContext, useMemo, useRef } from "react";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { AutoScroll } from "../../motion/auto-scroll";
 import { MessageErrorBoundary } from "../provider/boundaries";
@@ -7,11 +7,12 @@ import { HITLInterruptBar } from "../tools/interrupt-bar";
 import type { ComposerProps, MessageListProps } from "../customization";
 import { Composer } from "./composer";
 import { MessageItem } from "./message";
+import { ChatOptionsContext } from "./options";
 
 export { Composer, MessageItem };
 export { ReasoningBlock } from "./message";
 
-function Thread({ ids, ...custom }: MessageListProps & { ids: string[] }) {
+function Thread({ ids, showJumpLabel, ...custom }: MessageListProps & { ids: string[] }) {
   const { MessageItem: Item = MessageItem, EmptyState } = custom.components ?? {};
   const names = custom.classNames ?? {};
   const switches = useChatStore(state => state.modelSwitches);
@@ -42,7 +43,7 @@ function Thread({ ids, ...custom }: MessageListProps & { ids: string[] }) {
     getItemKey: useCallback((index: number) => ids[index] ?? index, [ids]),
     initialRect: { width: 0, height: 480 },
   });
-  return <AutoScroll className={names.messageList} aria-label="Messages" viewportRef={viewport}>
+  return <AutoScroll className={names.messageList} aria-label="Messages" viewportRef={viewport} showJumpLabel={showJumpLabel}>
     {!ids.length ? (EmptyState ? <EmptyState className={names.emptyState} /> :
       <div className={names.emptyState} data-slot="oc-empty-chat">Start a conversation</div>) : !windowed ? ids.map(row) :
       <div style={{ position: "relative", height: virtual.getTotalSize() }}>
@@ -63,16 +64,23 @@ export function MessageList(custom: MessageListProps = {}) {
   return <Thread {...custom} key={session} ids={ids} />;
 }
 
-export type ChatManagerProps = ComposerProps & MessageListProps;
+export type ChatManagerProps = ComposerProps & MessageListProps & {
+  /** Set false to deliver text and reasoning together on completion. Applies from the next turn. */
+  streaming?: boolean | undefined;
+};
 
 export function ChatManager({ components = {}, classNames = {}, showEditLabel = false,
-  showToolCalls = true, toolCallConfig, ...composer }: ChatManagerProps = {}) {
+  showToolCalls = true, toolCallConfig, streaming, showJumpLabel, showReasoningAfterGeneration, ...composer }: ChatManagerProps = {}) {
   const { ChatHeader, MessageList: List = MessageList, Composer: Input = Composer } = components;
-  return <div data-slot="oc-chat-manager" className={classNames.chatManager}>
-    {ChatHeader && <ChatHeader className={classNames.chatHeader} />}
-    <List components={components} classNames={classNames} showEditLabel={showEditLabel}
-      showToolCalls={showToolCalls} toolCallConfig={toolCallConfig} />
-    <HITLInterruptBar />
-    <Input components={components} classNames={classNames} {...composer} />
-  </div>;
+  const options = useContext(ChatOptionsContext);
+  const custom = { components, classNames };
+  return <ChatOptionsContext value={{ ...options, streaming }}>
+    <div data-slot="oc-chat-manager" className={classNames.chatManager}>
+      {ChatHeader && <ChatHeader className={classNames.chatHeader} />}
+      <List {...custom} showEditLabel={showEditLabel} showToolCalls={showToolCalls}
+        toolCallConfig={toolCallConfig} showJumpLabel={showJumpLabel} showReasoningAfterGeneration={showReasoningAfterGeneration} />
+      <HITLInterruptBar />
+      <Input {...custom} {...composer} />
+    </div>
+  </ChatOptionsContext>;
 }

@@ -33,17 +33,18 @@ export function identifier(value: unknown): string {
 }
 
 export function requestBody(request: TransportSendRequest, schema?: ChatApiSchema) {
-  const { messages, threadId, forwardedProps } = request;
+  const { messages, threadId, forwardedProps, streaming } = request;
+  const params = streaming === undefined ? forwardedProps : { ...forwardedProps, stream: streaming };
   if (!schema) {
     return {
-      ...forwardedProps, id: identifier(threadId), trigger: "submit-message",
+      ...params, id: identifier(threadId), trigger: "submit-message",
       messages: messages.map(({ content, ...message }) => message.parts !== undefined ? message : {
         ...message, parts: [{ type: "text", text: string(content) }],
       }),
     };
   }
   const { messagesKey = "messages", userMessageKey, extraBody, transform } = schema.apiRequestSchema ?? {};
-  const body: Fields = { ...extraBody, [identifier(messagesKey)]: [...messages], ...forwardedProps };
+  const body: Fields = { ...extraBody, [identifier(messagesKey)]: [...messages], ...params };
   if (userMessageKey !== undefined) {
     const user = messages.slice().reverse().find(message => message.role === "user");
     body[identifier(userMessageKey)] = string(user?.content ?? "");

@@ -23,17 +23,17 @@ const models: ModelDefinition[] = ["Travel guide", "Text only"].map((displayName
 
 const transport: TransportAdapter = {
   protocol: "custom",
-  async *send({ messages, signal, forwardedProps }) {
+  async *send({ messages, signal, forwardedProps, streaming = true }) {
     const model = forwardedProps?.modelId;
     if (typeof model === "string" && !models.some(item => item.id === model)) {
       const response = await fetch("/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal,
-        body: JSON.stringify({ model, messages: messages.map(({ role, content }) => ({ role, content })),
+        body: JSON.stringify({ model, stream: streaming, messages: messages.map(({ role, content }) => ({ role, content })),
           temperature: forwardedProps?.temperature, top_p: forwardedProps?.topP, max_tokens: forwardedProps?.maxOutputTokens,
           reasoning_effort: forwardedProps?.reasoningEffort }),
       });
       if (!response.ok || !response.body) throw new Error("LM Studio could not complete this reply.");
-      yield* studioEvents(response.body);
+      yield* studioEvents(response.body, streaming);
       return;
     }
     const attached = Array.isArray(messages.at(-1)?.content);
@@ -112,8 +112,8 @@ function ModelTrigger() {
   return <><SlidersHorizontal size={16} aria-hidden />Model settings</>;
 }
 
-function Controls({ toggle, long, micLabel, toggleLabel }: {
-  toggle: () => void; long: boolean; micLabel: boolean; toggleLabel: () => void;
+function Controls({ toggle, long, micLabel, toggleLabel, children }: {
+  toggle: () => void; long: boolean; micLabel: boolean; toggleLabel: () => void; children: React.ReactNode;
 }) {
   const { negotiating } = useModelSelection();
   const streaming = useChatStore(state => !!state.stream.activeMessageId);
@@ -122,20 +122,30 @@ function Controls({ toggle, long, micLabel, toggleLabel }: {
       {long ? "Short chat" : "500 messages"}
     </button>
     <BaseButton aria-pressed={micLabel} onClick={toggleLabel}>Mic label</BaseButton>
+    {children}
     <ModelSelector components={{ ModelTrigger }} />
   </div>;
 }
 
-function Demo({ long, toggle }: { long: boolean; toggle: () => void }) {
+type ChatSettings = {
+  streaming: boolean;
+  showJumpLabel: boolean;
+  showReasoningAfterGeneration: boolean;
+  children: React.ReactNode;
+};
+
+function Demo({ long, toggle, children, ...settings }: ChatSettings & { long: boolean; toggle: () => void }) {
   const [store] = useState(() => demoStore(long));
   const [micLabel, setMicLabel] = useState(false);
   return <OmniChatProvider config={{ transport }} store={store}>
     <div className={styles.title}>
       <div><h1>Coastal rail guide</h1><p>Choose a sample profile or a local LM Studio model below.</p></div>
-      <Controls long={long} toggle={toggle} micLabel={micLabel} toggleLabel={() => { setMicLabel(value => !value); }} />
+      <Controls long={long} toggle={toggle} micLabel={micLabel} toggleLabel={() => { setMicLabel(value => !value); }}>
+        {children}
+      </Controls>
     </div>
     <div className={styles.panel}>
-      <ChatManager attachments voiceInput={VoiceInput} showVoiceLabel={micLabel} modelSelector={selector}
+      <ChatManager {...settings} attachments voiceInput={VoiceInput} showVoiceLabel={micLabel} modelSelector={selector}
         acceptedFileTypes={["image/*", ".pdf", ".docx", ".xlsx", "text/plain"]}
         components={chatSlots}
         classNames={{ chatHeader: styles.heading, messageHeader: styles.author, messageAvatar: styles.avatar,
@@ -157,7 +167,7 @@ const standaloneSlots = {
   </div>,
 } satisfies Partial<OmniChatSlotComponents>;
 
-function Standalone() {
+function Standalone({ children, ...settings }: ChatSettings) {
   const [demo] = useState(() => createRailDemo(transport));
   const [showTools, setShowTools] = useState(true);
   const [customTools, setCustomTools] = useState(true);
@@ -171,11 +181,12 @@ function Standalone() {
         <BaseButton aria-pressed={customTools} disabled={!showTools}
           onClick={() => setCustomTools(value => !value)}>Host style</BaseButton>
         <BaseButton aria-pressed={editLabel} onClick={() => setEditLabel(value => !value)}>Edit label</BaseButton>
+        {children}
         <BaseButton aria-pressed={dark} onClick={() => setDark(value => !value)}>Dark theme</BaseButton>
       </div>
     </div>
     <div className={styles.panel + " " + styles.standalone}>
-      <OmniChat transport={demo.transport} models={models} defaultModelId="guide" modelSelector={selector}
+      <OmniChat {...settings} transport={demo.transport} models={models} defaultModelId="guide" modelSelector={selector}
         showToolCalls={showTools} toolCallConfig={customTools ? railTools : undefined}
         showEditLabel={editLabel}
         sessionStorage={{ mode: "memory" }} theme={{ mode: dark ? "dark" : "light" }}
@@ -189,6 +200,17 @@ function Standalone() {
 export default function ChatPreview() {
   const [long, setLong] = useState(false);
   const [standalone, setStandalone] = useState(false);
+  const [streaming, setStreaming] = useState(true);
+  const [showJumpLabel, setShowJumpLabel] = useState(false);
+  const [showReasoningAfterGeneration, setShowReasoning] = useState(true);
+  const settings = { streaming, showJumpLabel, showReasoningAfterGeneration };
+  const controls = <>
+    <BaseButton aria-pressed={streaming} onClick={() => setStreaming(value => !value)}>Streaming</BaseButton>
+    <BaseButton aria-pressed={showReasoningAfterGeneration} onClick={() => setShowReasoning(value => !value)}>
+      Show past thoughts
+    </BaseButton>
+    <BaseButton aria-pressed={showJumpLabel} onClick={() => setShowJumpLabel(value => !value)}>Jump label</BaseButton>
+  </>;
   return <>
     <header><div className="bar">
       <span className="logo"><MessageSquareText size={22} aria-hidden /></span>
@@ -199,7 +221,8 @@ export default function ChatPreview() {
       <Link href="/v2-preview" className={styles.link}>Provider lab</Link>
     </div></header>
     <main className={standalone ? styles.main + " " + styles.full : styles.main}>
-      {standalone ? <Standalone /> : <Demo long={long} key={String(long)} toggle={() => { setLong(value => !value); }} />}
+      {standalone ? <Standalone {...settings}>{controls}</Standalone> :
+        <Demo {...settings} long={long} key={String(long)} toggle={() => { setLong(value => !value); }}>{controls}</Demo>}
     </main>
   </>;
 }

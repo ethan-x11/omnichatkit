@@ -34,6 +34,15 @@ function fixture(body: string, type = "text/event-stream", options: Partial<Clas
   return { adapter, fetch, collect, body: requestBody };
 }
 
+test("explicit delivery preferences reach both Classic body formats", async () => {
+  const json = fixture('{"content":"OK"}', "application/json", { chatApiSchema: { apiRequestSchema: { extraBody: { stream: true } } } });
+  expect(await json.collect({ ...request, streaming: false })).toEqual([start, text("OK"), finish]);
+  expect(json.body()).toMatchObject({ stream: false });
+  const stream = fixture(sse("[DONE]"));
+  await stream.collect({ ...request, streaming: true });
+  expect(stream.body()).toMatchObject({ stream: true });
+});
+
 test("UI streams preserve part IDs, reasoning, tool input and output, data and completion across byte splits", async () => {
   const tool = { toolCallId: "t", toolName: "find" };
   const ui = { version: "1.0", deleteSurface: { surfaceId: "old" } };
