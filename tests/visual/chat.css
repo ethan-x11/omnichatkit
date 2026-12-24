@@ -1,0 +1,22 @@
+.visual-chat {
+  height: 100dvh;
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+}
+
+.visual-chat :is([data-omnichat-root], [data-slot="oc-omni-chat"], [data-slot="oc-layout"]) {
+  height: 100%;
+}
+
+.visual-chat[data-display="embedded"] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.visual-chat [data-slot="oc-layout-host"] {
+  padding: 1.25rem;
+}
+
+.visual-chat[data-display="embedded"] .trip {
+  padding: 1.25rem;
+}

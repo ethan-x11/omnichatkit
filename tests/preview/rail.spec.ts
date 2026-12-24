@@ -92,4 +92,9 @@ test("high contrast keeps both chats accessible and a keyboard approval returns 
   await expect(morning).toContainText("Reserved 2 seats on the 08:40 Coastal Express.");
   await expect(morning.getByRole("textbox", { name: "Message", exact: true })).toBeFocused();
   await expect(morning.locator('[data-slot="oc-chat-status"]')).toHaveText("Reply finished");
+  for (const name of ["Floating", "Drawer", "Sheet", "Inline drawer", "Inline sheet"]) {
+    await button(page.getByRole("group", { name: "Chat layout" }), name).click();
+    await expect(morning.getByText("08:40", { exact: true })).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations.map(issue => issue.id), name).toEqual([]);
+  }
 });

@@ -1696,6 +1696,12 @@
     box-shadow: 0 .75rem 2rem #09153626, 0 .125rem .375rem #09153612;
   }
 
+  /* The body draws the outline, so it must follow the frame's corners instead of being clipped by them. */
+  [data-omnichat-root] [data-mode="floating"]>[data-slot="oc-layout-frame"]>[data-slot="oc-layout-panel"],
+  [data-omnichat-root] [data-mode="floating"]>[data-slot="oc-layout-frame"]>[data-slot="oc-layout-panel"]>[data-slot="oc-layout-body"] {
+    border-radius: inherit;
+  }
+
   [data-omnichat-root] [data-mode="floating"][data-side="left"]>[data-slot="oc-layout-frame"] {
     left: 1.25rem;
     right: auto;
