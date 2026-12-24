@@ -1,4 +1,4 @@
-import { validateRendererToAgent } from "../../a2ui/schemas/generated/renderer";
+import { validateRendererToAgent } from "../../a2ui/schemas/generated/server";
 
 const mediaType = "application/a2ui+json";
 const modelKeys = ["model", "modelId"];

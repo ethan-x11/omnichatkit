@@ -1,3 +1,4 @@
+export { MacroExpander, type MacroDefinition } from "./macros";
 export { createOmniChatHandler, type OmniChatServerOptions, type RateLimitContext, type RateLimitDecision } from "./handler";
 export type { ResolveUpstream, UpstreamContext } from "./handler/upstream";
 export type { OmniChatIdentity } from "./middleware/identity";

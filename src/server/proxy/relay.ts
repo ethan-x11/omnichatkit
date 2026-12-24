@@ -1,5 +1,9 @@
-/** Relay opaque chunks, including SSE and NDJSON split across arbitrary byte boundaries. */
-export async function relay(request: Request, target: URL, headers: Headers, body: BodyInit | null, secretNames: string[]) {
+import type { MacroExpander } from "../macros";
+import { macroFrames } from "../macros/frames";
+
+export async function relay(
+  request: Request, target: URL, headers: Headers, body: BodyInit | null, secretNames: string[], macros?: MacroExpander,
+) {
   const { signal, method } = request;
   if (request.signal.aborted) return new Response(null, { status: 499 });
 
@@ -25,6 +29,7 @@ export async function relay(request: Request, target: URL, headers: Headers, bod
     }
 
     const stream = new TransformStream<Uint8Array, Uint8Array>({
+      ...(macros && response.ok && macroFrames(outgoing, macros)),
       start(controller) {
         output = controller;
         if (upstream.signal.aborted) controller.error(upstream.signal.reason);

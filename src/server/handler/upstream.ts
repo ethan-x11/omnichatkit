@@ -1,6 +1,7 @@
 import { identityHeaders, type ServerRequestContext } from "../middleware/identity";
 import { protocolHeaders } from "../middleware/origin";
 import { relay } from "../proxy/relay";
+import type { MacroExpander } from "../macros";
 
 export interface UpstreamContext extends ServerRequestContext {
   /** Final backend URL, including the client-controlled path suffix and query. */
@@ -22,7 +23,7 @@ export function parseBackend(value: string) {
 
 export async function forward(
   context: ServerRequestContext, backend: URL, base: string, headers: Headers, body: BodyInit | null,
-  resolve?: ResolveUpstream,
+  resolve?: ResolveUpstream, macros?: MacroExpander,
 ) {
   const { request } = context;
   const incoming = new URL(request.url);
@@ -50,5 +51,5 @@ export async function forward(
       return Response.json({ error: "Upstream configuration failed" }, { status: 500 });
     }
   }
-  return relay(request, target, headers, body, secretNames);
+  return relay(request, target, headers, body, secretNames, macros);
 }

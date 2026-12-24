@@ -7,6 +7,7 @@ import type { SignatureAlgorithm } from "hono/utils/jwt/jwa";
 import { signedIdentity, stripIdentity, type Authenticate, type ServerRequestContext } from "../middleware/identity";
 import { originPolicy, type OmniChatCorsOptions } from "../middleware/origin";
 import { payloadGuard } from "../middleware/payload";
+import type { MacroExpander } from "../macros";
 import { forward, parseBackend, type ResolveUpstream } from "./upstream";
 
 type Credential = string | ((value: string) => boolean | Promise<boolean>);
@@ -50,6 +51,8 @@ export interface OmniChatServerOptions {
    * @example resolveUpstream: () => ({ headers: { Authorization: `Bearer ${serverToken}` } })
    */
   resolveUpstream?: ResolveUpstream;
+  /** Return the session's expander for A2UI requests, or undefined for transparent pass-through. */
+  macroExpander?: (context: ServerRequestContext) => MacroExpander | undefined;
   /** Legacy identity hook. Only server-supplied identity is forwarded. */
   identifyUser?: (request: Request) => Identity | Promise<Identity>;
   security?: {
@@ -79,7 +82,7 @@ function credential(header: string, expected: Credential): MiddlewareHandler {
  * Mount this handler for OPTIONS as well as the enabled methods for browser preflights.
  */
 export function createOmniChatHandler(options: OmniChatServerOptions = {}): (request: Request) => Promise<Response> {
-  const { backendUrl, identifyUser, rateLimit, resolveUpstream, security = {} } = options;
+  const { backendUrl, identifyUser, rateLimit, resolveUpstream, macroExpander, security = {} } = options;
   const basePath = options.basePath ?? "/api";
   const base = basePath.replace(/\/$/, "");
   if (basePath !== "/" && (!base.startsWith("/") || base.slice(1).split("/").some(part =>
@@ -131,7 +134,8 @@ export function createOmniChatHandler(options: OmniChatServerOptions = {}): (req
     }
     const body = await validate(request);
     if (body instanceof Response) return body;
-    return forward({ request, identity }, backend, base, headers, body, resolveUpstream);
+    const session = { request, identity };
+    return forward(session, backend, base, headers, body, resolveUpstream, macroExpander?.(session));
   });
   return async request => app.fetch(stripIdentity(request));
 }

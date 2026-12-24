@@ -195,10 +195,11 @@ async function emit(name, contents) {
 
 const chunk = await compile(validators);
 // Ajv's top-level initializers keep unrelated catalog validators in server bundles.
-const renderer = await compile({ validateRendererToAgent: validators.validateRendererToAgent });
+const { validateRendererToAgent, validateAgentToRenderer } = validators;
+const server = await compile({ validateRendererToAgent, validateAgentToRenderer });
 await mkdir(output, { recursive: true });
-await emit("renderer.d.ts", 'export { validateRendererToAgent } from "./validators";\n');
-await emit("renderer.js", renderer.code);
+await emit("server.d.ts", 'export { validateRendererToAgent, validateAgentToRenderer } from "./validators";\n');
+await emit("server.js", server.code);
 await emit("validators.d.ts", declarations);
 await emit("validators.js", chunk.code);
 console.log(`Generated ${chunk.exports.length} standalone A2UI validators and declarations.`);
