@@ -83,19 +83,12 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
       const value = edit.trim();
       if (busy || !value) return;
       const files = parts.filter(p => p.type === "attachment");
-      if (user) startTurn(runtime, { edit: messageId, text: value, files }, options);
-      else {
-        // Fork a completed reply without running the transport or overwriting later turns.
-        const id = crypto.randomUUID();
-        runtime.store.dispatch({ type: "message/regenerate", messageId, draft: { id, createdAtMs: Date.now(),
-          parts: [...files, { type: "text", id: "text", text: value, isStreaming: false }] } });
-        options.save?.(id, true);
-      }
+      startTurn(runtime, { edit: messageId, text: value, files }, options);
       setEdit(undefined);
     }}>
       <Textarea autoFocus aria-label="Edit message" value={edit} onChange={event => { setEdit(event.target.value); }}
         onKeyDown={event => { if (event.key === "Escape") setEdit(undefined); }} />
-      <Button type="submit" disabled={busy || !edit.trim()}>{user ? "Save and send" : "Save"}</Button>
+      <Button type="submit" disabled={busy || !edit.trim()}>Save and send</Button>
       <Button variant="borderless" onClick={() => { setEdit(undefined); }}>Cancel</Button>
     </form> : <>
       {parts.map(part => {
@@ -145,7 +138,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
             {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
           </CopyButton>
         </Button>}
-        {(user || (assistant && text)) && <Button variant="borderless" asChild>
+        {user && <Button variant="borderless" asChild>
           <EditButton type="button" aria-label="Edit" title={showEditLabel ? undefined : "Edit message"}
             disabled={busy} onClick={() => { setEdit(text); }}>
             <Pencil size={17} aria-hidden />{showEditLabel && "Edit"}

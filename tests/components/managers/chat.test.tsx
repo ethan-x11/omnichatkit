@@ -74,27 +74,16 @@ test("copy uses only the selected message text and recovers from clipboard denia
   }
 });
 
-test("assistant edits fork the reply without sending and preserve the original follow-up", async () => {
-  const { requests, thread } = setup();
+test("only user messages offer editing even when the Edit label is enabled", async () => {
+  const { customize } = setup();
   submit("First");
   await screen.findByText("Answer 1");
-  submit("Second");
-  await screen.findByText("Answer 2");
-  const original = thread();
-  const reply = screen.getAllByRole("article", { name: "Assistant" })[0];
-  if (!reply) throw new Error("Missing reply");
-  fireEvent.click(within(reply).getByRole("button", { name: "Edit" }));
-  fireEvent.change(screen.getByDisplayValue("Answer 1"), { target: { value: "Revised" } });
-  fireEvent.click(button("Save"));
-  expect(requests).toHaveLength(2);
-  expect(thread().map(m => m.role)).toEqual(["user", "assistant"]);
-  await screen.findByText("Revised");
-  fireEvent.click(button("Previous branch"));
-  expect(thread()).toEqual(original);
-  fireEvent.click(button("Next branch"));
-  submit("Third");
-  await screen.findByText("Answer 3");
-  expect(requests[2]?.messages.map(m => m.content)).toEqual(["First", "Revised", "Third"]);
+  customize({ showEditLabel: true });
+  const reply = within(screen.getByRole("article", { name: "Assistant" }));
+  expect(reply.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(reply.getByRole("button", { name: "Copy" })).toBeDefined();
+  expect(reply.getByRole("button", { name: "Regenerate" })).toBeDefined();
+  expect(button("Edit").textContent).toBe("Edit");
 });
 
 test("hosts can hide and restyle tool activity independently of thoughts and replies", async () => {

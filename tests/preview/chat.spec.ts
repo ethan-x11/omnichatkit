@@ -38,7 +38,7 @@ test("typing dots animate only while waiting and respect reduced motion", async 
   await expect(typing).toHaveCount(0);
 });
 
-test("hover and focus reveal message actions below the bubble and edits preserve assistant branches", async ({ page }) => {
+test("hover and focus reveal copy for both roles and edit only for the user", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: {
       writeText: (text: string) => { document.body.dataset.copied = text; return Promise.resolve(); },
@@ -57,23 +57,16 @@ test("hover and focus reveal message actions below the bubble and edits preserve
     }
     await bubble.hover();
     await expect(actions).toHaveCSS("opacity", "1");
+    await expect(edit).toHaveCount(name === "You" ? 1 : 0);
     expect(await copy.evaluate(node => node.getBoundingClientRect().top))
       .toBeGreaterThanOrEqual(await bubble.evaluate(node => node.getBoundingClientRect().bottom));
     await copy.click();
     await expect(page.locator("body")).toHaveAttribute("data-copied", name === "You" ? /fastest train/ : /^The \*\*08:40/);
     await expect(message.getByRole("button", { name: "Copied" })).toBeVisible();
     await page.mouse.move(0, 0);
-    await edit.focus();
+    await (name === "You" ? edit : message.getByRole("button", { name: "Regenerate" })).focus();
     await expect(actions).toHaveCSS("opacity", "1");
   }
-  const assistant = page.getByRole("article", { name: "Assistant" });
-  await page.keyboard.press("Enter");
-  await assistant.getByLabel("Edit message").fill("Revised departure");
-  await assistant.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(assistant).toContainText("Revised departure");
-  await assistant.hover();
-  await assistant.getByRole("button", { name: "Previous branch" }).click();
-  await expect(assistant).toContainText("later departure");
 });
 
 test("review, branch, edit and interrupt a streaming reply", async ({ page }) => {

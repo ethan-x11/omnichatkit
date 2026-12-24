@@ -29,7 +29,7 @@ export interface MessageListProps extends ManagerCustomization {
   showToolCalls?: boolean;
   /** Configure individual calls. Explicit renderers take precedence over OmniChat.toolRenderers. */
   toolCallConfig?: ToolCallCustomizationConfig | undefined;
-  /** Show “Edit” beside the pencil on messages. Defaults to icon only. */
+  /** Show “Edit” beside the pencil on user messages. Defaults to icon only. */
   showEditLabel?: boolean;
 }
 

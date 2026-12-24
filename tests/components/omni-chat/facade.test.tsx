@@ -64,16 +64,19 @@ test("storage is lazy, saves completed messages and restores them after remount"
   await screen.findByText("Answer from first");
 });
 
-test("an edited reply is saved as a sibling and restores with its original branch", async () => {
+test("a regenerated reply is saved as a sibling and restores with its original branch", async () => {
   const storage = createMemorySessionAdapter();
-  const chat = <OmniChat transport={transport} sessionStorage={storage} />;
+  let attempt = 0;
+  const chat = <OmniChat transport={{ ...transport, async *send() {
+    yield { type: "text-delta", partId: "answer", delta: ++attempt === 1 ? "Original guide" : "Updated guide" };
+    yield await Promise.resolve({ type: "run-finished" as const });
+  } }} sessionStorage={storage} />;
   const view = render(chat);
   send("Rail guide");
-  await screen.findByText("Answer from default");
+  await screen.findByText("Original guide");
   const assistant = within(screen.getByRole("article", { name: "Assistant" }));
-  fireEvent.click(assistant.getByRole("button", { name: "Edit" }));
-  fireEvent.change(screen.getByLabelText("Edit message"), { target: { value: "Updated guide" } });
-  fireEvent.click(assistant.getByRole("button", { name: "Save" }));
+  expect(assistant.queryByRole("button", { name: "Edit" })).toBeNull();
+  fireEvent.click(assistant.getByRole("button", { name: "Regenerate" }));
   await screen.findByText("Updated guide");
   await waitFor(async () => {
     const session = (await storage.list({ limit: 1 })).sessions[0];
@@ -86,7 +89,7 @@ test("an edited reply is saved as a sibling and restores with its original branc
   fireEvent.click(await screen.findByRole("button", { name: "Rail guide" }));
   await screen.findByText("Updated guide");
   fireEvent.click(screen.getByRole("button", { name: "Previous branch" }));
-  await screen.findByText("Answer from default");
+  await screen.findByText("Original guide");
 });
 
 test("a failed create retains the prompt and avoids sending to the transport", async () => {
