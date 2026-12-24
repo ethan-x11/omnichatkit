@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
-import { A2UICanvas } from "../../../src";
+import { A2UICanvas, OmniChatProvider, useOmniChat, type TelemetrySink, type TransportAdapter } from "../../../src";
 import { A2UIMessageProcessor, CatalogRegistry } from "../../../src/a2ui";
 import { basicCatalog } from "../../../src/a2ui/catalog-basic";
 import { mockTopLayer } from "../ui/top-layer";
@@ -164,4 +165,44 @@ test("a late computed label cannot overwrite a newer reply", async () => {
   await act(async () => { finish("Old"); await stale; });
   expect(screen.queryByText("Old")).toBeNull();
   expect(bind).toHaveBeenCalledTimes(2);
+});
+
+test("a catalog button opens web links only during a user action and records a hashed audit", async () => {
+  const open = vi.fn();
+  const activation = { isActive: true };
+  vi.stubGlobal("open", open);
+  vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { userActivation: activation }));
+  const recordAudit = vi.fn<NonNullable<TelemetrySink["recordAudit"]>>();
+  const telemetry: TelemetrySink = {
+    recordAudit, recordMetric() { /* Not under test. */ }, startSpan: () => ({ end() { /* Not under test. */ } }),
+  };
+  function Links() {
+    const { processor } = useOmniChat();
+    const [ready] = useState(() => processor.process({ version: "1.0", createSurface: { surfaceId: "links", components: [
+      { id: "root", component: "Column", children: ["map", "script"] },
+      ...["map", "script"].flatMap(id => [
+        { id, component: "Button", child: id + "Label", action: { functionCall: { "@call": "openUrl", args: {
+          url: id === "map" ? "https://example.com/map" : "javascript:alert(1)" } } } },
+        { id: id + "Label", component: "Text", text: id },
+      ]),
+    ] } }));
+    return ready && <A2UICanvas processor={processor} surfaceId="links" />;
+  }
+  const transport: TransportAdapter = { protocol: "custom", async *send() { yield await Promise.resolve({ type: "run-finished" }); } };
+  render(<OmniChatProvider config={{ transport, telemetry }}><Links /></OmniChatProvider>);
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "map" }));
+    await waitFor(() => { expect(recordAudit).toHaveBeenCalledOnce(); });
+    expect(open.mock.calls).toEqual([["https://example.com/map", "_blank", "noopener,noreferrer"]]);
+    expect(recordAudit.mock.calls[0]?.[0]).toMatchObject({ eventType: "openUrl", actor: "user" });
+    expect(JSON.stringify(recordAudit.mock.calls)).not.toContain("example.com");
+    fireEvent.click(screen.getByRole("button", { name: "script" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Action failed");
+    activation.isActive = false;
+    fireEvent.click(screen.getByRole("button", { name: "map" }));
+    await waitFor(() => { expect(screen.getAllByRole("alert")).toHaveLength(2); });
+    expect(open).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { absolute, type ControlProps, type TemplateScope } from "../../a2ui/catalog-basic/binding";
 import { BasicCatalogContext } from "../../a2ui/catalog-basic/context";
 import { basicCatalogId } from "../../a2ui/functions/basic";
+import type { BasicNavigation } from "../../a2ui/functions/navigation";
 import type { A2UIMessageProcessor, A2UISurface } from "../../a2ui/processor";
 import type { A2UIValue, Component, DataBinding, FunctionCall } from "../../a2ui/validation";
+import { OmniChatContext } from "../../hooks/use-omni-chat";
+import { RenderTelemetry } from "../provider/render-telemetry";
 
 type Surface = Pick<A2UISurface, "catalogId" | "getComponent">
   & NonNullable<ReturnType<ControlProps["processor"]["getSurface"]>>;
@@ -108,6 +111,15 @@ function BoundView({ processor, surface, surfaceId, template, item, renderer }:
 
 export function SurfaceView(props: ViewProps) {
   const { surface, processor, surfaceId } = props;
+  const runtime = useContext(OmniChatContext);
+  const telemetry = useContext(RenderTelemetry);
+  // Catalog buttons need these to run openUrl. The browser confirms that a recent user action allows it.
+  const navigation: BasicNavigation = {
+    sessionId: runtime?.store.getState().activeSessionId ?? "",
+    isActive: () => navigator.userActivation.isActive,
+    open: (url, target, features) => { window.open(url, target, features); },
+    ...(telemetry && { telemetry }),
+  };
   function render(id: string, template?: TemplateScope): ReactNode {
     const item = surface.getComponent(id);
     if (!item) return null;
@@ -121,7 +133,7 @@ export function SurfaceView(props: ViewProps) {
     function renderChild(child: string, scope = template): ReactNode {
       return scope === template ? render(child, scope) : inScope(child, scope);
     }
-    const context = { ...props, renderChild, ...(template && { template }) };
+    const context = { ...props, navigation, renderChild, ...(template && { template }) };
     return <BasicCatalogContext value={context}>{render(id, template)}</BasicCatalogContext>;
   }
   return inScope("root");
