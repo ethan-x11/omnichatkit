@@ -99,6 +99,7 @@ const chatSlots = {
   },
   SendButton: Action,
   StopButton: Action,
+  EditButton: BaseButton,
 } satisfies Partial<OmniChatSlotComponents>;
 
 function ModelTrigger() {
@@ -152,15 +153,18 @@ const standaloneSlots = {
 
 function Standalone() {
   const [dark, setDark] = useState(false);
+  const [editLabel, setEditLabel] = useState(false);
   return <>
     <div className={styles.title}>
       <div><h1>Coastal rail guide</h1><p>Chats stay in memory while this view is open.</p></div>
       <div className={styles.controls}>
+        <BaseButton aria-pressed={editLabel} onClick={() => setEditLabel(value => !value)}>Edit label</BaseButton>
         <BaseButton aria-pressed={dark} onClick={() => setDark(value => !value)}>Dark theme</BaseButton>
       </div>
     </div>
     <div className={styles.panel + " " + styles.standalone}>
       <OmniChat transport={transport} models={models} defaultModelId="guide" modelSelector={selector}
+        showEditLabel={editLabel}
         sessionStorage={{ mode: "memory" }} theme={{ mode: dark ? "dark" : "light" }}
         components={standaloneSlots} classNames={{ chatHeader: styles.heading, messageHeader: styles.author,
           messageAvatar: styles.avatar, sendButton: styles.send, stopButton: styles.stop }} />

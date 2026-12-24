@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { Suspense, useContext, useId, useState } from "react";
 import { getSiblingInfo } from "../../core/branching/branches";
 import type { MessagePart } from "../../core/state/types";
@@ -27,9 +27,9 @@ export function ReasoningBlock({ part, className }: { part: Reasoning; className
   </div>;
 }
 
-export function MessageItem({ messageId, components = {}, classNames: names = {} }: MessageItemProps) {
+export function MessageItem({ messageId, components = {}, classNames: names = {}, showEditLabel }: MessageItemProps) {
   const { MessageAvatar, MessageHeader, MessageText, ReasoningBlock: Reasoning = ReasoningBlock,
-    Attachment = AttachmentCard, MessageActions = "div" } = components;
+    Attachment = AttachmentCard, MessageActions = "div", EditButton = "button" } = components;
   const runtime = useOmniChat();
   const options = useContext(ChatOptionsContext);
   const message = useChatStore(state => state.messagesById[messageId]);
@@ -90,7 +90,12 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
           <Button variant="borderless" aria-label="Next branch" disabled={busy || !siblings.nextId}
             onClick={() => { branch(siblings.nextId); }}><ChevronRight size={16} aria-hidden /></Button>
         </>}
-        {user && <Button variant="borderless" disabled={busy} onClick={() => { setEdit(textOf(message)); }}>Edit</Button>}
+        {user && <Button variant="borderless" asChild>
+          <EditButton type="button" aria-label="Edit" title={showEditLabel ? undefined : "Edit message"}
+            disabled={busy} onClick={() => { setEdit(textOf(message)); }}>
+            <Pencil size={16} aria-hidden />{showEditLabel && "Edit"}
+          </EditButton>
+        </Button>}
         {role === "assistant" && <Button variant="borderless" disabled={busy}
           onClick={() => { startTurn(runtime, { regenerate: messageId }, options); }}>Regenerate</Button>}
       </MessageActions>

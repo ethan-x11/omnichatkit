@@ -4,14 +4,14 @@ import { useChatStore } from "../../hooks/use-chat-store";
 import { AutoScroll } from "../../motion/auto-scroll";
 import { MessageErrorBoundary } from "../provider/boundaries";
 import { HITLInterruptBar } from "../tools/interrupt-bar";
-import type { ComposerProps, ManagerCustomization } from "../customization";
+import type { ComposerProps, MessageListProps } from "../customization";
 import { Composer } from "./composer";
 import { MessageItem } from "./message";
 
 export { Composer, MessageItem };
 export { ReasoningBlock } from "./message";
 
-function Thread({ ids, ...custom }: ManagerCustomization & { ids: string[] }) {
+function Thread({ ids, ...custom }: MessageListProps & { ids: string[] }) {
   const { MessageItem: Item = MessageItem, EmptyState } = custom.components ?? {};
   const names = custom.classNames ?? {};
   const switches = useChatStore(state => state.modelSwitches);
@@ -57,19 +57,19 @@ function Thread({ ids, ...custom }: ManagerCustomization & { ids: string[] }) {
   </AutoScroll>;
 }
 
-export function MessageList(custom: ManagerCustomization = {}) {
+export function MessageList(custom: MessageListProps = {}) {
   const session = useChatStore(state => state.activeSessionId);
   const ids = useChatStore(state => session === null ? [] : state.threadIndex[session] ?? []);
   return <Thread {...custom} key={session} ids={ids} />;
 }
 
-export type ChatManagerProps = ComposerProps;
+export type ChatManagerProps = ComposerProps & MessageListProps;
 
-export function ChatManager({ components = {}, classNames = {}, ...composer }: ChatManagerProps = {}) {
+export function ChatManager({ components = {}, classNames = {}, showEditLabel = false, ...composer }: ChatManagerProps = {}) {
   const { ChatHeader, MessageList: List = MessageList, Composer: Input = Composer } = components;
   return <div data-slot="oc-chat-manager" className={classNames.chatManager}>
     {ChatHeader && <ChatHeader className={classNames.chatHeader} />}
-    <List components={components} classNames={classNames} />
+    <List components={components} classNames={classNames} showEditLabel={showEditLabel} />
     <HITLInterruptBar />
     <Input components={components} classNames={classNames} {...composer} />
   </div>;

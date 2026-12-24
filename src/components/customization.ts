@@ -23,7 +23,12 @@ export interface ComposerProps extends ManagerCustomization {
   modelSelector?: boolean | ModelSelectorProps;
 }
 
-export interface MessageItemProps extends ManagerCustomization {
+export interface MessageListProps extends ManagerCustomization {
+  /** Show “Edit” beside the pencil on user messages. Defaults to icon only. */
+  showEditLabel?: boolean;
+}
+
+export interface MessageItemProps extends MessageListProps {
   messageId: string;
 }
 
@@ -65,13 +70,14 @@ type SessionState = { archived: boolean; query: string };
 export interface OmniChatSlotComponents {
   ChatHeader: ComponentType<Styled>;
   EmptyState: ComponentType<Styled>;
-  MessageList: ComponentType<ManagerCustomization>;
+  MessageList: ComponentType<MessageListProps>;
   MessageItem: ComponentType<MessageItemProps>;
   MessageAvatar: ComponentType<MessageSlot>;
   MessageHeader: ComponentType<{ message: CanonicalMessage; children: ReactNode }>;
   MessageText: ComponentType<MessageSlot & { part: Extract<MessagePart, { type: "text" }> }>;
   ReasoningBlock: ComponentType<Styled & { part: Extract<MessagePart, { type: "reasoning" }> }>;
   MessageActions: ComponentType<Container>;
+  EditButton: Action;
   Attachment: ComponentType<Styled & { file: Extract<MessagePart, { type: "attachment" }>; remove?: () => void }>;
   Composer: ComponentType<ComposerProps>;
   ComposerInput: ComponentType<TextareaProps>;

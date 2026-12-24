@@ -17,6 +17,13 @@ test("standalone chat keeps sessions and replies across theme and session change
   await button("Send").click();
   const reply = page.getByRole("article", { name: "Assistant" });
   await expect(reply).toContainText("carriage 4");
+  await expect(button("Edit")).toHaveText("");
+  await expect(button("Edit").locator("svg")).toBeVisible();
+  await button("Edit label").click();
+  await expect(button("Edit")).toHaveText("Edit");
+  await button("Edit").press("Enter");
+  await expect(page.getByLabel("Edit message")).toHaveValue("First trip");
+  await button("Cancel").click();
   await button("Dark theme").click();
   await expect(reply).toContainText("carriage 4");
   await showSessions();

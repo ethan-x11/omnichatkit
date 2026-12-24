@@ -42,6 +42,17 @@ function submit(text: string) {
   fireEvent.click(button("Send"));
 }
 
+test("the pencil keeps its accessible name with or without visible Edit text", () => {
+  const { customize } = setup(undefined, 1);
+  expect(button("Edit").textContent).toBe("");
+  expect(button("Edit").querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+  customize({ showEditLabel: true });
+  expect(button("Edit").textContent).toBe("Edit");
+  expect(button("Edit").querySelector("svg")).toBeTruthy();
+  fireEvent.click(button("Edit"));
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Edit message").value).toBe("Message 1");
+});
+
 test("chat maps reach nested messages, the inline model picker and the composer without losing a draft", async () => {
   const { customize, requests } = setup();
   fireEvent.change(message(), { target: { value: "Keep this draft" } });
