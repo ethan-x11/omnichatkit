@@ -13,6 +13,7 @@ export { Composer, MessageItem };
 export { ReasoningBlock } from "./message";
 
 function Thread({ ids, showJumpLabel, ...custom }: MessageListProps & { ids: string[] }) {
+  const { title } = useContext(ChatOptionsContext);
   const { MessageItem: Item = MessageItem, EmptyState } = custom.components ?? {};
   const names = custom.classNames ?? {};
   const switches = useChatStore(state => state.modelSwitches);
@@ -43,7 +44,8 @@ function Thread({ ids, showJumpLabel, ...custom }: MessageListProps & { ids: str
     getItemKey: useCallback((index: number) => ids[index] ?? index, [ids]),
     initialRect: { width: 0, height: 480 },
   });
-  return <AutoScroll className={names.messageList} aria-label="Messages" viewportRef={viewport} showJumpLabel={showJumpLabel}>
+  return <AutoScroll className={names.messageList} aria-label={title ? title + " messages" : "Messages"}
+    viewportRef={viewport} showJumpLabel={showJumpLabel}>
     {!ids.length ? (EmptyState ? <EmptyState className={names.emptyState} /> :
       <div className={names.emptyState} data-slot="oc-empty-chat">Start a conversation</div>) : !windowed ? ids.map(row) :
       <div style={{ position: "relative", height: virtual.getTotalSize() }}>

@@ -12,6 +12,7 @@ import { basicCatalogId } from "omnichatkit/a2ui";
 import type { ModelDefinition } from "omnichatkit/core";
 import { Button } from "omnichatkit/ui";
 import { RecoveryLab } from "./recovery-lab";
+import { RailPreview } from "./rail-preview";
 import "omnichatkit/styles.css";
 import styles from "./provider.module.css";
 
@@ -23,8 +24,9 @@ const models: ModelDefinition[] = [{
 const initial = { Sends: 0, Chunks: 0, Tools: 0, Actions: 0, Errors: 0 };
 
 function Reply({ status }: { status: string }) {
-  const part = useChatStore(state => state.messagesById.reply?.parts[0]);
-  return part?.type === "text" ? part.text : status;
+  const text = useChatStore(state => state.messagesById.reply?.parts
+    .map(part => part.type === "text" ? part.text : "").join(""));
+  return text || status;
 }
 
 const Journey = memo(function Journey() {
@@ -122,12 +124,13 @@ export default function ProviderPreview() {
     <>
       <header><div className="bar">
         <span className="logo"><Layers size={22} /></span>
-        <strong>Provider lab</strong>
+        <strong>OmniChat lab</strong>
         <Link href="/v2-preview/tools" className={styles.link}>Tool lab</Link>
         <Link href="/v2-a2ui-lab" className={styles.link}>A2UI lab</Link>
       </div></header>
       <main>
-        <h1>Two independent chats</h1>
+        <RailPreview />
+        <h2>Provider lab</h2>
         <p>Load a journey or block a request. Only the selected chat should change.</p>
         <Link href="/v2-preview/chat" className={styles.link}>Open chat lab</Link>
         {" · "}<Link href="/v2-preview/layouts" className={styles.link}>Open layout lab</Link>

@@ -3,6 +3,7 @@ import type { SessionStorageAdapter } from "../../core/sessions/types";
 import type { ToolRendererRegistry } from "../tools/customization";
 
 export interface ChatOptions {
+  title?: string | undefined;
   streaming?: boolean | undefined;
   toolRenderers?: ToolRendererRegistry | undefined;
   canvasMode?: "inline" | "docked" | "tabs" | "modal";

@@ -30,7 +30,7 @@ test("the React 19 ref, theme, slot hooks, model defaults and middleware belong 
   const ref = createRef<HTMLDivElement>();
   function Header() { return <strong>{useModelSelection().activeModel?.displayName}</strong>; }
   const onBeforeSend = vi.fn();
-  render(<><OmniChat ref={ref} transport={transport} models={models} defaultModelId="second"
+  render(<><OmniChat ref={ref} title="Morning" transport={transport} models={models} defaultModelId="second"
     components={{ ChatHeader: Header }} classNames={{ chatManager: "conversation" }}
     middleware={[{ onBeforeSend }]} theme={{ mode: "dark", seed: { accentHue: 210, accentChroma: 0.1 } }} />
     <OmniChat transport={transport} /></>);
@@ -38,6 +38,8 @@ test("the React 19 ref, theme, slot hooks, model defaults and middleware belong 
   if (!root) throw new Error("Missing chat ref");
   expect(root.closest("[data-theme=dark]")?.getAttribute("style")).toContain("--oc-seed-h");
   const chat = within(root);
+  expect(chat.getByRole("region", { name: "Morning messages" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Messages" })).toBeTruthy();
   expect(chat.getByText("second").closest(".conversation")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Sessions" })).toBeNull();
   send("Hello", chat);

@@ -1,4 +1,5 @@
 .link { margin-left: auto; color: #433cc3; font-size: 14px; font-weight: 600; }
+.link + .link { margin-left: 8px; }
 .pair { margin: 28px 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 .panel { overflow: hidden; padding: 0; }
 .panel > div { padding: clamp(16px, 2.4vw, 26px); height: 100%; display: flex; flex-direction: column; gap: 20px; }

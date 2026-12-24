@@ -97,7 +97,7 @@ function Workspace({ storage, config }: { storage: SessionStorageAdapter | undef
     {...(attachments !== undefined && { attachments })} {...(acceptedFileTypes !== undefined && { acceptedFileTypes })}
     {...(voiceInput && { voiceInput })} {...(showVoiceLabel && { showVoiceLabel })} />;
   const panes = { sessions, canvas };
-  return <ChatOptionsContext value={{ toolRenderers, canvasMode: a2uiCanvasMode, storage, saving, retry,
+  return <ChatOptionsContext value={{ title: config.title, toolRenderers, canvasMode: a2uiCanvasMode, storage, saving, retry,
     ...(storage && { save: (id, replyOnly) => { void save(id, replyOnly); } }) }}>
     {display === "embedded" ? <LayoutShell {...panes}>{chat}</LayoutShell> :
       <LayoutShell mode={display} {...config}><LayoutShell {...panes}>{chat}</LayoutShell></LayoutShell>}
