@@ -1,15 +1,15 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { basicCatalog } from "../../a2ui/catalog-basic/catalog";
 import { CatalogRegistry, type CatalogDefinition } from "../../a2ui/catalog-registry";
-import { A2UIMessageProcessor } from "../../a2ui/processor";
 import { createOmniChatStore, type OmniChatStore, type OmniChatStoreConfig } from "../../core/store/create-store";
 import type { StreamHandle } from "../../core/stream/lifecycle";
-import type { TransportAdapter } from "../../core/transport";
+import type { A2UIAgentToRendererMessage, TransportAdapter } from "../../core/transport";
 import { OmniChatContext, type OmniChatRuntime } from "../../hooks/use-omni-chat";
 import { createToolRuntime } from "../../hooks/tool-runtime";
 import { ToolContext } from "../../hooks/use-tool-action";
 import { OmniMotionProvider, type OmniMotionProviderProps } from "../../motion/provider";
 import { ThemeScope, type ThemeScopeProps } from "../../ui/theme-scope";
+import { createAgentChannel } from "./agent-channel";
 import { withMiddleware, type OmniChatMiddleware } from "./middleware";
 import { RenderTelemetry } from "./render-telemetry";
 
@@ -33,12 +33,8 @@ function createScope(store: OmniChatStore, registry: CatalogRegistry, transport:
   const tools = createToolRuntime(store);
   let current = transport;
   let active: StreamHandle | undefined;
-  const processor = new A2UIMessageProcessor({ registry, transport: {
-    sendProtocolEnvelope(message, metadata, signal) {
-      if (!current.sendProtocolEnvelope) throw new Error("Transport does not support A2UI actions");
-      return current.sendProtocolEnvelope(message, metadata, signal);
-    },
-  } });
+  const channel = createAgentChannel(store, registry, () => current);
+  const { processor } = channel;
   const startStream: OmniChatRuntime["startStream"] = (messageId, request, onEvent) => {
     const adapter = current;
     active = store.startStream({
@@ -46,7 +42,10 @@ function createScope(store: OmniChatStore, registry: CatalogRegistry, transport:
       streaming: request.streaming,
       open: ({ signal }) => tools.send(adapter, messageId, request, signal, telemetry),
       onEvent(event) {
-        if (event.type === "a2ui" && !processor.process(event.payload)) throw new Error("Invalid A2UI stream event");
+        if (event.type === "a2ui") {
+          channel.claim(event.payload as A2UIAgentToRendererMessage, request.threadId);
+          if (!processor.process(event.payload)) throw new Error("Invalid A2UI stream event");
+        }
         onEvent?.(event);
       },
     });
@@ -63,7 +62,7 @@ function createScope(store: OmniChatStore, registry: CatalogRegistry, transport:
         mounted = false;
         active?.stop();
         // StrictMode immediately replays effects on the same scope. Dispose only on actual removal.
-        queueMicrotask(() => { if (!mounted) processor.dispose(); });
+        queueMicrotask(() => { if (!mounted) channel.dispose(); });
       };
     },
   };

@@ -22,7 +22,16 @@ export const identityHeaders = ["x-user-id", "x-user-name", "x-tenant-id", "x-ro
 export function stripIdentity(request: Request) {
   const headers = new Headers(request.headers);
   for (const name of identityHeaders) headers.delete(name);
-  return new Request(request, { headers });
+  try {
+    return new Request(request, { headers });
+  } catch {
+    // Next.js passes a Proxy, which newer Node versions reject as input. Its url also rewrites 127.0.0.1 to
+    // localhost, which breaks the same-origin check. Only a clone still has the URL that the browser used.
+    const copy = request.clone();
+    // An unread copy would block cancellation of the original body. Reading the original reports any failure.
+    copy.body?.cancel().catch(() => undefined);
+    return new Request(new Request(copy.url, request), { headers });
+  }
 }
 
 function valid(value: unknown): value is string {

@@ -89,6 +89,57 @@ test("external stores receive transformed streams, A2UI actions use current midd
   expect(store.getState().activeSessionId).toBe("chat");
 });
 
+test("agent calls outlive a session switch and keep the chat that owns them", async () => {
+  let runtime!: OmniChatRuntime;
+  let settle!: (side: string) => void;
+  const side = new Promise<string>(resolve => { settle = resolve; });
+  const signature = { type: "object", properties: { "@call": { const: "doorSide" } }, required: ["@call"] };
+  const catalog = { catalogId: "urn:rail", components: {},
+    schema: { components: {}, functions: { doorSide: { ...signature, returnType: "string", allowedCallers: "rendererOrAgent" } } },
+    functions: { doorSide: { execute: () => side } } };
+  const sendProtocolEnvelope = vi.fn<NonNullable<TransportAdapter["sendProtocolEnvelope"]>>().mockResolvedValue([
+    { version: "1.0", updateComponents: { surfaceId: "trip", components: [{ id: "root", component: "Text", text: "Left" }] } }]);
+  const adapter: TransportAdapter = { ...transport, sendProtocolEnvelope, async *send(input) {
+    for await (const event of transport.send(input)) {
+      if (event.type === "run-finished") yield { type: "a2ui", payload: { version: "1.0", callRendererFunction: {
+        functionCallId: "doors", callFunction: { "@call": "doorSide", catalogId: "urn:rail" } } } };
+      yield event;
+    }
+  } };
+  render(<OmniChatProvider config={{ transport: adapter, a2uiCatalogs: [catalog] }}>
+    <Probe read={value => { runtime = value; }} /></OmniChatProvider>);
+  seed(runtime);
+  await runtime.startStream("reply", request).done;
+  runtime.store.dispatch({ type: "session/select", sessionId: null });
+  settle("left");
+  await vi.waitFor(() => { expect(runtime.processor.getSurface("trip")?.root?.text).toBe("Left"); });
+  expect(sendProtocolEnvelope).toHaveBeenCalledExactlyOnceWith(
+    { version: "1.0", rendererFunctionResponse: { functionCallId: "doors", value: "left" } },
+    expect.objectContaining({ threadId: "chat" }), expect.anything());
+});
+
+test("an unreachable agent settles waiting expressions, and replies to an error are never processed", async () => {
+  let runtime!: OmniChatRuntime;
+  const failing = vi.fn<NonNullable<TransportAdapter["sendProtocolEnvelope"]>>().mockImplementation(message =>
+    "error" in message ? Promise.resolve([{ version: "1.0", updateDataModel: { surfaceId: "gone", value: {} } }])
+      : Promise.reject(new Error("Offline")));
+  const onError = vi.fn();
+  const tree = (adapter: TransportAdapter) => <OmniChatProvider config={{ transport: adapter, middleware: [{ onError }] }}>
+    <Probe read={value => { runtime = value; }} /></OmniChatProvider>;
+  const view = render(tree({ ...transport, sendProtocolEnvelope: failing }));
+  seed(runtime);
+  await runtime.startStream("reply", request).done;
+  const fare = { "@call": "fare", catalogId: "urn:rail" };
+  await expect(runtime.processor.bind("trip", "string", fare)).resolves.toBeNull();
+  await vi.waitFor(() => { expect(failing).toHaveBeenCalledTimes(2); });
+  expect(failing.mock.calls[1]?.[0]).toMatchObject({ error: { code: "EXPRESSION_ERROR", message: "Agent function unavailable" } });
+  expect(onError).toHaveBeenCalledExactlyOnceWith(new Error("Offline"));
+  // A transport without the channel fails the same way instead of waiting for the 30-second timeout.
+  view.rerender(tree(transport));
+  await expect(runtime.processor.bind("trip", "string", fare)).resolves.toBeNull();
+  expect(failing).toHaveBeenCalledTimes(2);
+});
+
 test("unmount cancels a provider stream before pending middleware can send", async () => {
   let runtime!: OmniChatRuntime;
   const host = { ...transport, send: vi.fn(transport.send.bind(transport)) };

@@ -67,6 +67,22 @@ test("UI streams preserve part IDs, reasoning, tool input and output, data and c
     trigger: "submit-message" });
 });
 
+test("client tool results follow the AI SDK message format", async () => {
+  const { collect, body } = fixture(sse("[DONE]"));
+  const call = (id: string, args: string) => ({ id, type: "function", function: { name: "reserve", arguments: args } });
+  await collect({ ...request, messages: [...request.messages,
+    { id: "r-calls", role: "assistant", toolCalls: [call("a", '{"seats":3}'), call("b", "{}")] },
+    { id: "a-result", role: "tool", toolCallId: "a", content: '{"code":"R7"}' },
+    { id: "b-result", role: "tool", toolCallId: "b", content: '{"status":"denied"}' },
+  ] });
+  const part = { type: "tool-reserve", state: "output-available" };
+  expect(body()).toMatchObject({ messages: [{ role: "user" }, { id: "r-calls", role: "assistant", parts: [
+    { ...part, toolCallId: "a", input: { seats: 3 }, output: { code: "R7" } },
+    { ...part, toolCallId: "b", input: {}, output: { status: "denied" } },
+  ] }] });
+  expect(JSON.stringify(body())).not.toContain("toolCalls");
+});
+
 test("legacy Data Stream handles line frames, tools and multi-step messages", async () => {
   const { collect } = fixture([
     'f:{"messageId":"m"}', '0:"Hi 🚄"', 'g:"plan"', '2:[1]', '8:[]',

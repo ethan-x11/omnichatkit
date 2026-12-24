@@ -32,15 +32,29 @@ export function identifier(value: unknown): string {
   return value;
 }
 
+/** AI SDK messages have no tool role. A finished call and its result share one assistant part. */
+function uiMessages(messages: TransportSendRequest["messages"]): Fields[] {
+  const calls = messages.flatMap(({ toolCalls }) => Array.isArray(toolCalls) ? toolCalls.map(call => fields(call).id) : []);
+  const results = new Map(messages.filter(({ role, toolCallId }) => role === "tool" && toolCallId !== undefined &&
+    calls.includes(toolCallId)).map(message => [message.toolCallId, message]));
+  return messages.filter(message => results.get(message.toolCallId) !== message).map(({ content, toolCalls, ...message }) => {
+    if (message.parts !== undefined) return message;
+    if (!Array.isArray(toolCalls)) return { ...message, parts: [{ type: "text", text: string(content) }] };
+    return { ...message, parts: toolCalls.map(call => {
+      const { id, function: definition } = fields(call);
+      const { name, arguments: input } = fields(definition);
+      return { type: "tool-" + identifier(name), toolCallId: identifier(id), state: "output-available",
+        input: JSON.parse(string(input)) as JsonValue, output: JSON.parse(string(results.get(id)?.content)) as JsonValue };
+    }) };
+  });
+}
+
 export function requestBody(request: TransportSendRequest, schema?: ChatApiSchema) {
   const { messages, threadId, forwardedProps, streaming } = request;
   const params = streaming === undefined ? forwardedProps : { ...forwardedProps, stream: streaming };
   if (!schema) {
     return {
-      ...params, id: identifier(threadId), trigger: "submit-message",
-      messages: messages.map(({ content, ...message }) => message.parts !== undefined ? message : {
-        ...message, parts: [{ type: "text", text: string(content) }],
-      }),
+      ...params, id: identifier(threadId), trigger: "submit-message", messages: uiMessages(messages),
     };
   }
   const { messagesKey = "messages", userMessageKey, extraBody, transform } = schema.apiRequestSchema ?? {};

@@ -66,7 +66,7 @@ function Workspace({ storage, config }: { storage: SessionStorageAdapter | undef
     store.dispatch({ type: "model/switch", modelId: model.id, discovered: model, timestamp: Date.now(), effective: model.capabilities });
   }, [defaultModelId, draft, store]);
 
-  async function save(replyId: string, replyOnly: boolean) {
+  async function save(replyId: string, replyOnly: boolean, retrying = false) {
     if (!storage) return;
     const { messagesById, sessionsById } = store.getState();
     const reply = messagesById[replyId];
@@ -76,12 +76,16 @@ function Workspace({ storage, config }: { storage: SessionStorageAdapter | undef
     if (!session) return;
     setSaving(true);
     try {
-      const version = await storage.appendMessages(session.id, !replyOnly && parent ? [parent, reply] : [reply], session.etag);
+      // Appending cannot overwrite another device's edits, so a retry adopts its version instead of failing again.
+      const latest = retrying ? (await storage.get(session.id))?.session : undefined;
+      const version = await storage.appendMessages(session.id, !replyOnly && parent ? [parent, reply] : [reply],
+        (latest ?? session).etag);
       const current = store.getState().sessionsById[session.id];
-      if (current && version.etag) store.dispatch({ type: "session/upsert", session: { ...current, etag: version.etag } });
+      if (current && version.etag) store.dispatch({ type: "session/upsert", session: { ...current, ...latest,
+        modelId: current.modelId, modelParameters: current.modelParameters, etag: version.etag } });
       setRetry(undefined);
     } catch {
-      setRetry(() => () => { void save(replyId, replyOnly); });
+      setRetry(() => () => { void save(replyId, replyOnly, true); });
     } finally {
       setSaving(false);
     }

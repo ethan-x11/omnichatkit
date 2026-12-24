@@ -8,6 +8,8 @@ export interface OmniChatCorsOptions {
 
 export const protocolHeaders = [
   "accept", "content-type", "content-encoding", "if-match", "if-none-match", "idempotency-key", "last-event-id",
+  // A2A 1.0 and MCP servers reject a turn when these do not match its body.
+  "a2a-version", "x-a2a-extensions", "mcp-protocol-version", "mcp-method", "mcp-name",
 ];
 const allowedHeaders = [...protocolHeaders, "authorization", "x-api-key"];
 const methods = ["GET", "POST", "PATCH", "PUT", "DELETE"];

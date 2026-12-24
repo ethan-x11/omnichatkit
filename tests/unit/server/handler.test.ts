@@ -34,6 +34,45 @@ test("the App Router methods share a standalone Fetch handler and forward the or
   }
 });
 
+test("accepts the proxied request that the Next.js App Router passes to a route", async () => {
+  const handler = createOmniChatHandler({ backendUrl, maxBodyBytes: 5 });
+  const origin = "http://127.0.0.1:3000";
+  const next = (body: BodyInit) => new Request(origin + "/api/chat", { method: "POST", body, duplex: "half",
+    headers: { origin, "x-user-id": "spoof" } } as RequestInit);
+  // Next.js normalizes loopback addresses in url but not in a clone.
+  const wrap = (native: Request) => new Proxy(native, { get(target, key) {
+    if (key === "url") return target.url.replace("127.0.0.1", "localhost");
+    const value: unknown = Reflect.get(target, key, target);
+    return typeof value === "function" ? value.bind(target) as unknown : value;
+  } });
+  const native = next("hello");
+  expect((await handler(wrap(native))).status).toBe(200);
+  const forwarded = upstream.mock.lastCall?.[0];
+  expect(forwarded?.method).toBe("POST");
+  expect(forwarded?.headers.has("x-user-id")).toBe(false);
+  expect(await forwarded?.text()).toBe("hello");
+  expect(native.headers.get("x-user-id")).toBe("spoof");
+  // Rejecting an endless upload must stop it rather than wait for the unread copy.
+  const cancel = vi.fn();
+  const endless = new ReadableStream({ pull(controller) { controller.enqueue(new Uint8Array(4)); }, cancel });
+  expect((await handler(wrap(next(endless)))).status).toBe(413);
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
+test("A2A and MCP headers pass browser preflight and reach the backend", async () => {
+  const handler = createOmniChatHandler({ backendUrl, cors: { origins: ["https://chat.example"] } });
+  const protocol = { "a2a-version": "1.0", "x-a2a-extensions": "urn:a2ui", "mcp-protocol-version": "2026-07-28",
+    "mcp-method": "tools/call", "mcp-name": "rail_chat" };
+  const origin = "https://chat.example";
+  const preflight = await handler(request("/api/chat", { method: "OPTIONS", headers: { origin,
+    "access-control-request-method": "POST", "access-control-request-headers": Object.keys(protocol).join(",") } }));
+  expect(preflight.status).toBe(204);
+  await handler(request("/api/chat", { method: "POST", body: "{}", headers: { origin, ...protocol, "x-other": "dropped" } }));
+  const headers = upstream.mock.lastCall?.[0].headers;
+  expect(Object.fromEntries(Object.keys(protocol).map(name => [name, headers?.get(name)]))).toEqual(protocol);
+  expect(headers?.has("x-other")).toBe(false);
+});
+
 test("a literal mount matches its root and descendants only, keeping the configured origin", async () => {
   const handler = createOmniChatHandler({ backendUrl, basePath: "/api/v1.0/" });
   for (const path of ["/", "/api/v1.00", "/api/v1x0", "/api/v1.0%2Fchat"]) {
