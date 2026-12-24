@@ -93,29 +93,28 @@
 @keyframes companion-leaf-even {from{opacity:1}99%{opacity:1;transform:scaleX(-1)}}
 @keyframes companion-leaf-odd {from{opacity:1}99%{opacity:1;transform:scaleX(-1)}}
 
-.companion-note {position:fixed;left:var(--note-x,12px);top:var(--note-top,auto);bottom:var(--note-bottom,auto);z-index:40;width:min(330px,calc(100vw - 24px));padding:16px 18px 14px;color:#15160f;background:#fff9e5 url(/grain.svg);background-blend-mode:soft-light;border:1.6px solid #161810;border-radius:14px 9px 16px 8px;box-shadow:3px 3px #161810;font-size:14px;line-height:1.5;animation:companion-note .24s cubic-bezier(.2,.9,.3,1.2)}
-.site[data-theme=dark] .companion-note {box-shadow:3px 3px var(--site-accent)}
+.companion-note {--paper:#fff9e5;--field:var(--panel);--edge:#161810;position:fixed;left:var(--note-x,12px);top:var(--note-top,auto);bottom:var(--note-bottom,auto);z-index:40;width:min(330px,calc(100vw - 24px));padding:16px 18px 14px;color:var(--ink);background:var(--paper) url(/grain.svg);background-blend-mode:soft-light;border:1.6px solid var(--edge);border-radius:14px 9px 16px 8px;box-shadow:3px 3px var(--edge);font-size:14px;line-height:1.5;animation:companion-note .24s cubic-bezier(.2,.9,.3,1.2)}
+.site[data-theme=dark] .companion-note {--paper:var(--panel);--field:var(--bg);--edge:color-mix(in oklch,var(--ink) 45%,var(--panel));box-shadow:3px 3px var(--site-accent)}
 @keyframes companion-note {from{opacity:0;transform:translateY(8px) rotate(-1.5deg)}}
 .companion-note h2 {font:700 25px/1.05 "Caveat Variable",cursive;padding-right:26px}
 .companion-note p {margin:6px 0 0}
-.companion-note .icon {position:absolute;right:8px;top:8px;color:#565747}
-.companion-note .icon:hover {background:#1618100f;color:#15160f}
-.companion-note a,.companion-note-row button {color:var(--site-accent-deep);font-weight:560;text-underline-offset:3px}
+.companion-note .icon {position:absolute;right:8px;top:8px}
+.companion-note a,.companion-note-row button {color:var(--a);font-weight:560;text-underline-offset:3px}
 .companion-note a:hover,.companion-note-row button:hover {text-decoration:underline}
-.companion-note :focus-visible {outline-color:#15160f}
+.companion-note :focus-visible {outline-color:var(--ink)}
 .companion-note-row {display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:10px}
 .companion-note-row button:first-child {margin-right:auto}
-.companion-note form {margin-top:14px;padding-top:13px;border-top:1.5px dashed #3f4038}
+.companion-note form {margin-top:14px;padding-top:13px;border-top:1.5px dashed var(--muted)}
 .companion-note label {display:block;font-weight:560}
-.companion-note input {display:block;width:100%;margin-top:7px;padding:9px 12px;font-size:16px;color:inherit;background:#fffef4;border:1.6px solid #161810;border-radius:9px 7px 10px 6px}
-.companion-note input::placeholder {color:#6b6c5b}
+.companion-note input {display:block;width:100%;margin-top:7px;padding:9px 12px;font-size:16px;color:inherit;background:var(--field);border:1.6px solid var(--edge);border-radius:9px 7px 10px 6px}
+.companion-note input::placeholder {color:var(--muted)}
 .companion-note ul {margin:10px 0 0;max-height:min(230px,34svh);overflow:auto}
-.companion-note li a {display:block;padding:7px 8px;border-radius:7px;color:#15160f}
-.companion-note li a:hover {background:#1618100f;text-decoration:none}
-.companion-note small {display:block;font-weight:400;color:#565747}
-.companion-note footer {display:flex;flex-wrap:nowrap;gap:18px;padding:12px 0 0;margin-top:12px;border-top:1.5px dashed #3f4038;font-size:13px}
-.companion-note footer button {color:#565747}
-.companion-note footer button:hover {color:#15160f;text-decoration:underline;text-underline-offset:3px}
+.companion-note li a {display:block;padding:7px 8px;border-radius:7px;color:var(--ink)}
+.companion-note li a:hover {background:var(--soft);text-decoration:none}
+.companion-note small {display:block;font-weight:400;color:var(--muted)}
+.companion-note footer {display:flex;flex-wrap:nowrap;gap:18px;padding:12px 0 0;margin-top:12px;border-top:1.5px dashed var(--muted);font-size:13px}
+.companion-note footer button {color:var(--muted)}
+.companion-note footer button:hover {color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 
 .columns>.directory:not(.toc) {transition:max-height .35s}
 @media(min-width:821px){.site:has(.companion[data-corner=left]) .columns>.directory:not(.toc) {max-height:calc(100svh - 222px)}}

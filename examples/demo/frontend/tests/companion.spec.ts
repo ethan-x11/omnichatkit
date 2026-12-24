@@ -413,6 +413,24 @@ test.describe("on the site",()=>{
     await expect(opener(page)).toBeVisible();
   });
 
+  test("the note follows the site's theme",async({page})=>{
+    await page.goto("/explorer");
+    await opener(page).click();
+    const note=page.locator(".companion-note"),papers:string[]=[];
+    for(const theme of ["dark","light"]){
+      if(theme==="light")await page.locator(".actions [aria-pressed]").press("Enter");
+      await expect(page.locator(".site")).toHaveAttribute("data-theme",theme);
+      await expect(note).toBeVisible();
+      const [paper,ink,siteInk]=await note.evaluate(element=>{
+        const own=getComputedStyle(element);
+        return [own.backgroundColor,own.color,getComputedStyle(element.closest(".site")!).color];
+      });
+      expect(ink,theme).toBe(siteInk);
+      papers.push(paper);
+    }
+    expect(papers[0]).not.toBe(papers[1]);
+  });
+
   test("works when browser storage is blocked",async({page})=>{
     await page.addInitScript(()=>{
       for(const key of ["localStorage","sessionStorage"]){

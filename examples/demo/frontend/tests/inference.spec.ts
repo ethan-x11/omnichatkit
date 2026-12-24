@@ -361,6 +361,20 @@ test.describe("playground",()=>{
     expect(seen[0]).not.toBe(seen[1]);
   });
 
+  test("draws one focus ring around the message box, and keeps the ring on other controls",async({page})=>{
+    const ring=(target:ReturnType<Page["locator"]>)=>target.evaluate(element=>getComputedStyle(element).outlineStyle);
+    await page.goto("/demo");
+    const message=page.getByLabel("Message",{exact:true});
+    await message.focus();
+    await expect.poll(()=>ring(page.locator('.chat [data-slot="oc-composer"]'))).toBe("solid");
+    expect(await ring(message),"no second box inside").toBe("none");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button",{name:"Think",exact:true})).toBeFocused();
+    expect(await ring(page.locator(":focus"))).toBe("solid");
+    await page.getByRole("button",{name:"Connect model"}).focus();
+    expect(await ring(page.locator(":focus"))).toBe("solid");
+  });
+
   test("hands over to the backend as soon as it starts, and forgets the direct key",async({page})=>{
     const model=await fakeModel({key:"right"});
     const health={local:true,online:false,ready:false,model:"",url:"http://127.0.0.1:8000",problem:""};

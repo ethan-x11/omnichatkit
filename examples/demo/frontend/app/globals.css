@@ -24,7 +24,8 @@ html {scroll-behavior:smooth;scroll-padding-top:104px}
 ::selection {background:var(--site-accent);color:#13150d}
 button,select,summary {cursor:pointer}
 button:disabled {cursor:default;opacity:.55}
-:focus-visible {outline:2px solid var(--a);outline-offset:4px}
+/* In a layer below the chat's, so its own focus styles win. */
+@layer base {:focus-visible {outline:2px solid var(--a);outline-offset:4px}}
 .skip {position:fixed;top:-80px;z-index:100;background:var(--panel);padding:10px}
 .skip:focus {top:0}
 .wrap {width:min(88%,var(--max));margin:auto}
