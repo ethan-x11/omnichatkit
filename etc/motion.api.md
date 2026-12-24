@@ -36,13 +36,8 @@ interface Entrance {
     animate: Target;
     // (undocumented)
     exit: Target;
-    // Warning: (ae-forgotten-export) The symbol "Target" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     initial: Target | false;
-    // Warning: (ae-forgotten-export) The symbol "Spring" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "Fade" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     transition: Spring | Fade;
 }
@@ -62,8 +57,6 @@ export interface MotionAccordionProps extends ComponentPropsWithRef<"div"> {
     open: boolean;
 }
 
-// Warning: (ae-forgotten-export) The symbol "presets" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type MotionPreset = typeof presets[number];
 
@@ -87,8 +80,6 @@ export interface MotionTokens {
     message: Entrance;
     // (undocumented)
     modal: Entrance;
-    // Warning: (ae-forgotten-export) The symbol "Entrance" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     morph: Entrance & {
         transition: {

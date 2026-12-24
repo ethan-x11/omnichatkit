@@ -25,8 +25,6 @@ export interface AccentSeed {
     accentHue: number;
 }
 
-// Warning: (ae-forgotten-export) The symbol "SeedStyle" needs to be exported by the entry point index.d.ts
-//
 // @public
 export function accentSeedStyle(input: AccentSeed): SeedStyle;
 
@@ -41,8 +39,6 @@ interface Actions {
 // @public (undocumented)
 export function Alert(input: AlertProps): JSX.Element;
 
-// Warning: (ae-forgotten-export) The symbol "SurfaceProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type AlertProps = SurfaceProps<"div"> & {
     variant?: Tone;
@@ -84,8 +80,6 @@ const buttonClasses: (props?: ({
     variant?: "primary" | "borderless" | "outline" | null | undefined;
 } & ClassProp) | undefined) => string;
 
-// Warning: (ae-forgotten-export) The symbol "buttonClasses" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type ButtonProps = VariantProps<typeof buttonClasses> & ((ComponentPropsWithRef<"button"> & {
     asChild?: false;
@@ -128,8 +122,6 @@ export interface CollapsibleProps extends OverlayProps {
 // @public (undocumented)
 export function Command(input: CommandProps): JSX.Element;
 
-// Warning: (ae-forgotten-export) The symbol "Choice" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface CommandItem extends Choice {
     // (undocumented)
@@ -143,9 +135,6 @@ export interface CommandItem extends Choice {
     label: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "ContainerProps" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "Actions" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface CommandProps extends ContainerProps, Actions {
     // (undocumented)
@@ -166,8 +155,6 @@ type ContainerProps = Omit<ComponentPropsWithRef<"div">, "defaultValue" | "onSel
 // @public (undocumented)
 export function Dialog(props: DialogProps): JSX.Element;
 
-// Warning: (ae-forgotten-export) The symbol "PanelProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface DialogProps extends PanelProps {
     // (undocumented)
@@ -197,8 +184,6 @@ type FieldProps<Tag extends "input" | "textarea" | "select"> = ComponentPropsWit
 // @public (undocumented)
 export function Input(input: InputProps): JSX.Element;
 
-// Warning: (ae-forgotten-export) The symbol "FieldProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type InputProps = FieldProps<"input">;
 
@@ -344,8 +329,6 @@ export function Textarea(input: TextareaProps): JSX.Element;
 // @public (undocumented)
 export type TextareaProps = FieldProps<"textarea">;
 
-// Warning: (ae-forgotten-export) The symbol "themes" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type Theme = typeof themes[number];
 
@@ -404,10 +387,6 @@ export interface VoiceInputProps {
     // (undocumented)
     showLabel?: boolean;
 }
-
-// Warnings were encountered during analysis:
-//
-// src/ui/surfaces.tsx:14:50 - (ae-forgotten-export) The symbol "Tone" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

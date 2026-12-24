@@ -18,17 +18,12 @@ import { StandardSchemaV1 } from '@standard-schema/spec';
 // @internal
 export const __entry = "omnichatkit";
 
-// Warning: (ae-forgotten-export) The symbol "Envelope" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type A2UIAgentToRendererMessage = Envelope<"createSurface" | "updateComponents" | "updateDataModel" | "deleteSurface" | "callRendererFunction" | "agentFunctionResponse">;
 
 // @public (undocumented)
 export function A2UICanvas(props: A2UICanvasProps): JSX.Element | null;
 
-// Warning: (ae-forgotten-export) The symbol "Common" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "DialogProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type A2UICanvasProps = Common & ({
     mode?: "inline";
@@ -46,73 +41,45 @@ export type A2UICanvasProps = Common & ({
     surfaces: readonly CanvasSurface[];
 });
 
-// Warning: (ae-forgotten-export) The symbol "Component" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type A2UIComponentRenderer = (component: Readonly<Component>) => unknown;
 
-// Warning: (ae-forgotten-export) The symbol "RendererFunction" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type A2UIFunctionDefinition = RendererFunction;
 
 // @public (undocumented)
 class A2UIMessageProcessor {
-    // Warning: (ae-forgotten-export) The symbol "ProcessorOptions" needs to be exported by the entry point index.d.ts
     constructor(options?: ProcessorOptions);
-    // Warning: (ae-forgotten-export) The symbol "Kinds" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "Dynamic" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "BasicOptions" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     bind<K extends keyof Kinds>(surfaceId: string, kind: K, input: Dynamic<Kinds[K]>, options?: BasicOptions): Promise<Kinds[K] | null>;
-    // Warning: (ae-forgotten-export) The symbol "CheckRule" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "ValidationResult" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     check(surfaceId: string, rule: CheckRule, options?: BasicOptions): Promise<ValidationResult & {
         functionCallId?: string;
     }>;
-    // Warning: (ae-forgotten-export) The symbol "Action_2" needs to be exported by the entry point index.d.ts
     dispatchAction(surfaceId: string, sourceComponentId: string, action: Action_2, options?: BasicOptions, navigation?: BasicNavigation): Promise<ReturnType<SurfaceDataModel["read"]>>;
     // (undocumented)
     dispose(): void;
     // (undocumented)
     finishTurn(): void;
-    // Warning: (ae-forgotten-export) The symbol "CapabilityOptions" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "RendererCapabilities" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     getRendererCapabilities(options?: CapabilityOptions): RendererCapabilities;
-    // Warning: (ae-forgotten-export) The symbol "A2UISurface" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     getSurface(surfaceId: string): A2UISurface | undefined;
     process(input: unknown): boolean;
-    // Warning: (ae-forgotten-export) The symbol "A2UIComponentRenderer" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     resolveComponent(surfaceId: string, id: string): A2UIComponentRenderer | undefined;
-    // Warning: (ae-forgotten-export) The symbol "FunctionCall" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "BasicNavigation" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "SurfaceDataModel" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     runAction(surfaceId: string, call: FunctionCall, options?: BasicOptions, navigation?: BasicNavigation): Promise<ReturnType<SurfaceDataModel["read"]>>;
     subscribe(surfaceId: string, listener: () => void, id?: string): () => void;
     trackCall<T>(surfaceId: string, pending: Promise<T>): Promise<T>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Fields" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type A2UIOutboundMetadata = Fields;
 
 // @public (undocumented)
 type A2UIRendererToAgentMessage = Envelope<"action" | "callAgentFunction" | "rendererFunctionResponse" | "error">;
 
-// Warning: (ae-forgotten-export) The symbol "Envelope_2" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type A2UIRendererToAgentMessage_2 = Envelope_2<{
     action: {
@@ -178,8 +145,6 @@ type AccessibilityAttributes = {
 // @public (undocumented)
 type Action$1 = ComponentType<ComponentPropsWithRef<"button">>;
 
-// Warning: (ae-forgotten-export) The symbol "A2UIRendererToAgentMessage_2" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type Action = Extract<A2UIRendererToAgentMessage_2, {
     action: unknown;
@@ -254,14 +219,10 @@ interface BasicOptions {
     };
     // (undocumented)
     timeZone?: string;
-    // Warning: (ae-forgotten-export) The symbol "UrlPolicy" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     urlPolicy?: UrlPolicy;
 }
 
-// Warning: (ae-forgotten-export) The symbol "CanonicalMessage" needs to be exported by the entry point index.d.ts
-//
 // @public
 type BranchDraft = Pick<CanonicalMessage, "id" | "parts" | "createdAtMs" | "modelId">;
 
@@ -274,8 +235,6 @@ interface CanonicalMessage {
     // (undocumented)
     modelId?: string;
     parentId: string | null;
-    // Warning: (ae-forgotten-export) The symbol "MessagePart" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     parts: MessagePart[];
     // (undocumented)
@@ -284,9 +243,6 @@ interface CanonicalMessage {
     sessionId: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "ControlProps" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "A2UIMessageProcessor" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type CanvasProcessor = Omit<ControlProps["processor"], "getSurface"> & Pick<A2UIMessageProcessor, "subscribe" | "resolveComponent"> & {
     getSurface(id: string): Surface$1 | undefined;
@@ -302,8 +258,6 @@ export interface CanvasSurface {
 
 // @public (undocumented)
 interface CapabilityOptions {
-    // Warning: (ae-forgotten-export) The symbol "AgentCapabilities" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     agentCapabilities?: AgentCapabilities;
     // (undocumented)
@@ -327,8 +281,6 @@ export interface CatalogDefinition {
     readonly catalogId: string;
     // (undocumented)
     readonly components: Readonly<Record<string, A2UIComponentRenderer>>;
-    // Warning: (ae-forgotten-export) The symbol "A2UIFunctionDefinition" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     readonly functions?: Readonly<Record<string, A2UIFunctionDefinition>>;
     // (undocumented)
@@ -368,8 +320,6 @@ export type ChatManagerProps = ComposerProps & MessageListProps & {
 
 // @public (undocumented)
 interface ChatOptions {
-    // Warning: (ae-forgotten-export) The symbol "TransportSendRequest" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     a2ui?: TransportSendRequest["a2ui"];
     // (undocumented)
@@ -404,21 +354,16 @@ type CheckRule = {
 // @public (undocumented)
 interface Common {
     onReloadSurface?: (surfaceId: string) => void | Promise<void>;
-    // Warning: (ae-forgotten-export) The symbol "CanvasProcessor" needs to be exported by the entry point index.d.ts
     processor: CanvasProcessor;
     // (undocumented)
     title?: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "ComponentCommon" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type Component = ComponentCommon & {
     component: string;
 };
 
-// Warning: (ae-forgotten-export) The symbol "Checkable" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type ComponentCommon = Fields_2 & Checkable & {
     id: string;
@@ -436,7 +381,6 @@ export interface ComposerProps extends ManagerCustomization {
     attachments?: boolean;
     modelSelector?: boolean | ModelSelectorProps;
     showVoiceLabel?: boolean;
-    // Warning: (ae-forgotten-export) The symbol "VoiceInputProps" needs to be exported by the entry point index.d.ts
     voiceInput?: boolean | ComponentType<VoiceInputProps>;
 }
 
@@ -447,20 +391,14 @@ type Container = ComponentPropsWithRef<"div">;
 interface ContentProps extends Checkable {
     // (undocumented)
     "@accessibility"?: AccessibilityAttributes;
-    // Warning: (ae-forgotten-export) The symbol "Processor" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     processor?: Processor;
     // (undocumented)
     surfaceId?: string;
-    // Warning: (ae-forgotten-export) The symbol "TemplateScope" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     template?: TemplateScope;
 }
 
-// Warning: (ae-forgotten-export) The symbol "ContentProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 interface ControlProps extends ContentProps {
     // (undocumented)
@@ -469,8 +407,6 @@ interface ControlProps extends ContentProps {
     surfaceId: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "OmniChatStoreConfig" needs to be exported by the entry point index.d.ts
-//
 // @public
 function createOmniChatStore(config: OmniChatStoreConfig): {
     getState: () => OmniChatState;
@@ -496,8 +432,6 @@ interface DataModelLimits {
     maxDepth?: number;
 }
 
-// Warning: (ae-forgotten-export) The symbol "PanelProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 interface DialogProps extends PanelProps {
     // (undocumented)
@@ -531,16 +465,12 @@ type FieldProps<Tag extends "input" | "textarea" | "select"> = ComponentPropsWit
     asChild?: boolean;
 };
 
-// Warning: (ae-forgotten-export) The symbol "JsonValue" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type Fields = Record<string, JsonValue>;
 
 // @public (undocumented)
 type Fields_2 = Record<string, A2UIValue>;
 
-// Warning: (ae-forgotten-export) The symbol "FunctionCommon" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type FunctionCall = FunctionCommon & {
     args?: Fields_2;
@@ -555,8 +485,6 @@ type FunctionCommon = {
 // @public (undocumented)
 interface FunctionOptions {
     functionTimeoutMs?: number;
-    // Warning: (ae-forgotten-export) The symbol "ActionMetadata" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     onMessage?: (message: A2UIRendererToAgentMessage_2, metadata?: ActionMetadata) => void;
     // (undocumented)
@@ -572,8 +500,6 @@ type FunctionResponse = {
     error: Failure;
 });
 
-// Warning: (ae-forgotten-export) The symbol "Value$1" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type Handler<Result> = (args: Readonly<Record<string, Value$1>>, context: {
     signal: AbortSignal;
@@ -593,14 +519,9 @@ interface HITLInterrupt {
 // @public
 export function HITLInterruptBar(): JSX.Element[];
 
-// Warning: (ae-forgotten-export) The symbol "FieldProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type InputProps = FieldProps<"input">;
 
-// Warning: (ae-forgotten-export) The symbol "TrackedBoundary" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "State$1" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 abstract class ItemBoundary<Props extends MessageErrorBoundaryProps> extends TrackedBoundary<Props, State$1> {
     // (undocumented)
@@ -663,8 +584,6 @@ export interface ManagerCustomization {
     components?: Partial<OmniChatSlotComponents>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "ItemBoundary" needs to be exported by the entry point index.d.ts
-//
 // @public
 export class MessageErrorBoundary extends ItemBoundary<MessageErrorBoundaryProps> {
     // (undocumented)
@@ -701,8 +620,6 @@ export interface MessageListProps extends ManagerCustomization {
     toolCallConfig?: ToolCallCustomizationConfig | undefined;
 }
 
-// Warning: (ae-forgotten-export) The symbol "OmniChatError" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type MessagePart = {
     type: "text";
@@ -737,8 +654,6 @@ type MessagePart = {
     id: string;
 } & OmniChatError);
 
-// Warning: (ae-forgotten-export) The symbol "Styled" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type MessageSlot = Styled & {
     message: CanonicalMessage;
@@ -769,8 +684,6 @@ interface ModelControllerOptions {
             supportedCatalogIds: readonly string[];
         };
     };
-    // Warning: (ae-forgotten-export) The symbol "OmniChatStore" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     store: OmniChatStore;
     // (undocumented)
@@ -850,8 +763,6 @@ export interface ModelProperty {
 // @public (undocumented)
 export function ModelSelector(props: ModelSelectorProps): JSX.Element;
 
-// Warning: (ae-forgotten-export) The symbol "ModelControllerOptions" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface ModelSelectorProps extends ManagerCustomization, Pick<ModelControllerOptions, "switchPolicy"> {
     extraProperties?: readonly ModelProperty[] | ((model: ModelDefinition) => readonly ModelProperty[]);
@@ -882,8 +793,6 @@ interface ModelSwitchMarker {
 // @public (undocumented)
 type ModelSwitchResult = "applied" | "unchanged" | "confirmation-required" | "superseded";
 
-// Warning: (ae-forgotten-export) The symbol "presets" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type MotionPreset = typeof presets[number];
 
@@ -893,8 +802,6 @@ type NoResult = {
     error?: never;
 };
 
-// Warning: (ae-forgotten-export) The symbol "TextDelta" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type NormalizedStreamEvent = TextDelta | {
     type: "reasoning-delta";
@@ -909,8 +816,6 @@ type NormalizedStreamEvent = TextDelta | {
 // @public
 export function OmniChat(props: OmniChatProps): JSX.Element;
 
-// Warning: (ae-forgotten-export) The symbol "ToolAction" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type OmniChatAction = ToolAction | {
     type: "session/upsert";
@@ -975,16 +880,12 @@ type OmniChatAction = ToolAction | {
 // @public
 export type OmniChatClassNames = Record<Uncapitalize<keyof OmniChatSlotComponents> | "chatManager" | "sessionManager" | "sessionPanel" | "sessionList" | "sessionRow" | "modelPanel" | "modelSearch" | "modelSwitch" | "attachments", string>;
 
-// Warning: (ae-forgotten-export) The symbol "ThemeScopeProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface OmniChatConfig extends Partial<OmniChatStoreConfig>, Pick<ThemeScopeProps, "theme" | "seed"> {
     // (undocumented)
     a2uiCatalogs?: readonly CatalogDefinition[];
     // (undocumented)
     middleware?: readonly OmniChatMiddleware[];
-    // Warning: (ae-forgotten-export) The symbol "OmniMotionProviderProps" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     motionPreset?: OmniMotionProviderProps["preset"];
     // (undocumented)
@@ -1006,18 +907,12 @@ interface OmniChatError {
 
 // @public
 export interface OmniChatMiddleware {
-    // Warning: (ae-forgotten-export) The symbol "Action" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     onA2UIAction?: Transform<Action>;
-    // Warning: (ae-forgotten-export) The symbol "Transform" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     onBeforeSend?: Transform<TransportSendRequest>;
     // (undocumented)
     onError?: (error: unknown) => void | Promise<void>;
-    // Warning: (ae-forgotten-export) The symbol "NormalizedStreamEvent" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     onStreamChunk?: Transform<NormalizedStreamEvent>;
     onToolInvoke?: (call: Readonly<Record<string, JsonValue>>) => void | Promise<void>;
@@ -1038,8 +933,6 @@ export interface OmniChatProps extends ChatManagerProps, Pick<OmniChatConfig, "t
     };
     // (undocumented)
     sessionVariant?: SessionManagerProps["variant"] | "none";
-    // Warning: (ae-forgotten-export) The symbol "Theme" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     theme?: ThemeConfig | Theme;
     // (undocumented)
@@ -1062,8 +955,6 @@ export interface OmniChatProviderProps {
 export interface OmniChatRuntime {
     // (undocumented)
     readonly processor: A2UIMessageProcessor;
-    // Warning: (ae-forgotten-export) The symbol "CatalogRegistry" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     readonly registry: CatalogRegistry;
     startStream(messageId: string, request: Omit<TransportSendRequest, "signal">, onEvent?: StreamOptions["onEvent"]): StreamHandle;
@@ -1088,26 +979,18 @@ export interface OmniChatSlotComponents {
     ChatHeader: ComponentType<Styled>;
     // (undocumented)
     Composer: ComponentType<ComposerProps>;
-    // Warning: (ae-forgotten-export) The symbol "TextareaProps" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     ComposerInput: ComponentType<TextareaProps>;
     // (undocumented)
     ComposerToolbar: ComponentType<Container>;
     // (undocumented)
     CopyButton: Action$1;
-    // Warning: (ae-forgotten-export) The symbol "Action$1" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     EditButton: Action$1;
     // (undocumented)
     EmptyState: ComponentType<Styled>;
-    // Warning: (ae-forgotten-export) The symbol "Container" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     MessageActions: ComponentType<Container>;
-    // Warning: (ae-forgotten-export) The symbol "MessageSlot" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     MessageAvatar: ComponentType<MessageSlot>;
     // (undocumented)
@@ -1155,16 +1038,10 @@ export interface OmniChatSlotComponents {
     SessionEmpty: ComponentType<SessionState>;
     // (undocumented)
     SessionError: ComponentType<SessionState>;
-    // Warning: (ae-forgotten-export) The symbol "SessionSlot" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     SessionItem: ComponentType<SessionSlot>;
-    // Warning: (ae-forgotten-export) The symbol "SessionState" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     SessionLoading: ComponentType<SessionState>;
-    // Warning: (ae-forgotten-export) The symbol "InputProps" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     SessionSearch: ComponentType<InputProps>;
     // (undocumented)
@@ -1204,12 +1081,8 @@ interface OmniChatState {
         negotiating: boolean;
         effective?: ModelCapabilities;
     };
-    // Warning: (ae-forgotten-export) The symbol "ModelSwitchMarker" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     modelSwitches: readonly ModelSwitchMarker[];
-    // Warning: (ae-forgotten-export) The symbol "HITLInterrupt" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     pendingInterrupts: HITLInterrupt[];
     selectedChildByParent?: Record<string, string>;
@@ -1225,14 +1098,10 @@ interface OmniChatState {
         lastError: OmniChatError | null;
     };
     threadIndex: Record<string, string[]>;
-    // Warning: (ae-forgotten-export) The symbol "ToolCallRecord" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     toolCallsById: Record<string, ToolCallRecord>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "createOmniChatStore" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type OmniChatStore = ReturnType<typeof createOmniChatStore>;
 
@@ -1242,7 +1111,6 @@ interface OmniChatStoreConfig {
     instanceId: string;
     // (undocumented)
     models?: readonly ModelDefinition[];
-    // Warning: (ae-forgotten-export) The symbol "SessionHydrationPayload" needs to be exported by the entry point index.d.ts
     rehydrate?: (sessionId: string) => Promise<SessionHydrationPayload | null>;
     // (undocumented)
     telemetry?: TelemetrySink;
@@ -1281,8 +1149,6 @@ interface OverlayProps {
     trigger: ReactNode;
 }
 
-// Warning: (ae-forgotten-export) The symbol "OverlayProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 interface PanelProps extends OverlayProps {
     // (undocumented)
@@ -1298,8 +1164,6 @@ interface PanelProps extends OverlayProps {
 // @public (undocumented)
 type ParametersSchema = StandardSchemaV1 | Readonly<Record<string, unknown>>;
 
-// Warning: (ae-forgotten-export) The symbol "ToolCallBase" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 interface ParsedToolCall extends ToolCallBase {
     // (undocumented)
@@ -1328,9 +1192,6 @@ type Processor = Pick<A2UIMessageProcessor, "bind" | "check" | "dispatchAction">
     } | undefined;
 };
 
-// Warning: (ae-forgotten-export) The symbol "DataModelLimits" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "FunctionOptions" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 interface ProcessorOptions extends DataModelLimits, FunctionOptions, CapabilityOptions {
     // (undocumented)
@@ -1359,8 +1220,6 @@ type ReasoningPart = Extract<MessagePart, {
     type: "reasoning";
 }>;
 
-// Warning: (ae-forgotten-export) The symbol "ReasoningPart" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type ReasoningStreamEvent = Exclude<NormalizedStreamEvent, {
     type: "reasoning-delta";
@@ -1386,8 +1245,6 @@ type RendererDataModel = {
 // @public (undocumented)
 interface RendererFunction {
     allowedCallers?: "rendererOnly" | "agentOnly" | "rendererOrAgent";
-    // Warning: (ae-forgotten-export) The symbol "Handler" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     execute: Handler<Value$1> | Handler<void>;
 }
@@ -1477,16 +1334,12 @@ export interface SessionStorageAdapter {
     appendMessages(sessionId: string, messages: CanonicalMessage[], etag?: string): Promise<{
         etag?: string;
     }>;
-    // Warning: (ae-forgotten-export) The symbol "SessionCreateInput" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     create(session: SessionCreateInput, idempotencyKey: string): Promise<SessionRecord>;
     // (undocumented)
     delete(sessionId: string, etag?: string): Promise<void>;
     // (undocumented)
     get(sessionId: string): Promise<SessionSnapshot | null>;
-    // Warning: (ae-forgotten-export) The symbol "SessionPage" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     list(params: {
         cursor?: string;
@@ -1497,8 +1350,6 @@ export interface SessionStorageAdapter {
     }): Promise<SessionPage>;
     // (undocumented)
     readonly mode: "disabled" | "memory" | "api" | "custom";
-    // Warning: (ae-forgotten-export) The symbol "SessionPatchInput" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     update(sessionId: string, patch: SessionPatchInput, etag?: string): Promise<SessionRecord>;
 }
@@ -1512,13 +1363,9 @@ type Signal = typeof globalThis extends {
     readonly aborted: boolean;
 };
 
-// Warning: (ae-forgotten-export) The symbol "SurfaceSnapshot" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type SnapshotValue = null | boolean | number | string | readonly SnapshotValue[] | SurfaceSnapshot;
 
-// Warning: (ae-forgotten-export) The symbol "Surface" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type Source<T extends Surface> = Pick<A2UIMessageProcessor, "subscribe"> & {
     getSurface(id: string): T | undefined;
@@ -1539,8 +1386,6 @@ type State = {
 
 // @public (undocumented)
 interface StreamHandle {
-    // Warning: (ae-forgotten-export) The symbol "Outcome" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     done: Promise<Outcome>;
     stop(): void;
@@ -1552,10 +1397,7 @@ interface StreamOptions {
     maxFrameBytes?: number;
     // (undocumented)
     messageId: string;
-    // Warning: (ae-forgotten-export) The symbol "ReasoningStreamEvent" needs to be exported by the entry point index.d.ts
     onEvent?(event: ReasoningStreamEvent): void;
-    // Warning: (ae-forgotten-export) The symbol "StreamRequest" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     open(request: StreamRequest): AsyncIterable<NormalizedStreamEvent>;
     // (undocumented)
@@ -1566,8 +1408,6 @@ interface StreamOptions {
 // @public (undocumented)
 interface StreamRequest {
     cursor: string | null;
-    // Warning: (ae-forgotten-export) The symbol "Signal" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     signal: Signal;
 }
@@ -1587,14 +1427,11 @@ type Surface = {
 
 // @public
 class SurfaceDataModel {
-    // Warning: (ae-forgotten-export) The symbol "DataModel" needs to be exported by the entry point index.d.ts
     constructor(initial?: DataModel, limits?: DataModelLimits);
     // (undocumented)
     dispose(): void;
     // (undocumented)
     getSnapshot(): SurfaceSnapshot;
-    // Warning: (ae-forgotten-export) The symbol "SnapshotValue" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     read(path?: string): SnapshotValue | undefined;
     subscribe(path: string, listener: () => void): () => void;
@@ -1604,8 +1441,6 @@ class SurfaceDataModel {
     }): void;
 }
 
-// Warning: (ae-forgotten-export) The symbol "State" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export class SurfaceErrorBoundary extends TrackedBoundary<SurfaceErrorBoundaryProps, State> {
     // (undocumented)
@@ -1671,17 +1506,10 @@ type TelemetryMetricName = "chat.session.cache_hit" | "chat.stream.ttft_ms" | "c
 
 // @public (undocumented)
 export interface TelemetrySink {
-    // Warning: (ae-forgotten-export) The symbol "AuditEvent" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     recordAudit?(event: AuditEvent): void;
-    // Warning: (ae-forgotten-export) The symbol "TelemetryMetricName" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     recordMetric(name: TelemetryMetricName, value: number, attributes?: Record<string, string | number>): void;
-    // Warning: (ae-forgotten-export) The symbol "TelemetrySpanName" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "TelemetrySpan" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     startSpan(name: TelemetrySpanName, attributes?: Record<string, string | number | boolean>): TelemetrySpan;
 }
@@ -1717,8 +1545,6 @@ interface TextDelta {
     type: "text-delta";
 }
 
-// Warning: (ae-forgotten-export) The symbol "themes" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type Theme = typeof themes[number];
 
@@ -1735,8 +1561,6 @@ const themes: readonly ["light", "dark", "high-contrast"];
 
 // @public (undocumented)
 interface ThemeScopeProps extends ComponentPropsWithRef<"div"> {
-    // Warning: (ae-forgotten-export) The symbol "AccentSeed" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     seed?: AccentSeed;
     // (undocumented)
@@ -1758,8 +1582,6 @@ type ToolAction = {
     event: ToolCallEvent;
 };
 
-// Warning: (ae-forgotten-export) The symbol "ToolArgs" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface ToolActionDefinition<Args = ToolArgs> {
     // (undocumented)
@@ -1772,8 +1594,6 @@ export interface ToolActionDefinition<Args = ToolArgs> {
     inputSchema?: ToolArgs;
     // (undocumented)
     name: string;
-    // Warning: (ae-forgotten-export) The symbol "ParametersSchema" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     parameters: ParametersSchema;
     // (undocumented)
@@ -1899,8 +1719,6 @@ type ToolCallEvent = {
 // @public
 export function ToolCallGroup(input: ToolCallGroupProps): (JSX.Element | null)[];
 
-// Warning: (ae-forgotten-export) The symbol "SurfaceOptions" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface ToolCallGroupProps extends SurfaceOptions {
     calls: readonly ToolCallRecord[];
@@ -1908,9 +1726,6 @@ export interface ToolCallGroupProps extends SurfaceOptions {
     config?: ToolCallCustomizationConfig;
 }
 
-// Warning: (ae-forgotten-export) The symbol "NoResult" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "ParsedToolCall" needs to be exported by the entry point index.d.ts
-//
 // @public
 type ToolCallRecord = (ToolCallBase & NoResult & {
     status: "input-streaming";
@@ -2021,11 +1836,6 @@ export interface TransportAdapter {
     readonly protocol: "ag-ui" | "a2a" | "mcp" | "classic" | "custom";
     // (undocumented)
     send(request: TransportSendRequest): AsyncIterable<NormalizedStreamEvent>;
-    // Warning: (ae-forgotten-export) The symbol "A2UIRendererToAgentMessage" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "A2UIOutboundMetadata" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "TransportSignal" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "A2UIAgentToRendererMessage" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     sendProtocolEnvelope?(envelope: A2UIRendererToAgentMessage, metadata: A2UIOutboundMetadata, signal: TransportSignal): Promise<A2UIAgentToRendererMessage[] | void>;
 }
@@ -2080,8 +1890,6 @@ export function useA2UICatalog(registry: Pick<CatalogRegistry, "get" | "subscrib
     readonly schema: Catalog;
 }) | undefined;
 
-// Warning: (ae-forgotten-export) The symbol "Source" needs to be exported by the entry point index.d.ts
-//
 // @public
 export function useA2UISurface<T extends Surface>(processor: Source<T>, surfaceId: string): {
     surface: T;
@@ -2163,34 +1971,6 @@ interface VoiceInputProps {
     // (undocumented)
     showLabel?: boolean;
 }
-
-// Warnings were encountered during analysis:
-//
-// src/a2ui/catalog-basic/binding.ts:22:36 - (ae-forgotten-export) The symbol "Model" needs to be exported by the entry point index.d.ts
-// src/a2ui/catalog-registry/index.ts:82:1 - (ae-forgotten-export) The symbol "Catalog" needs to be exported by the entry point index.d.ts
-// src/a2ui/processor/functions.ts:28:3 - (ae-forgotten-export) The symbol "RendererDataModel" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:17:27 - (ae-forgotten-export) The symbol "DataBinding" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:22:3 - (ae-forgotten-export) The symbol "AccessibilityAttributes" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:60:5 - (ae-forgotten-export) The symbol "Fields_2" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:61:5 - (ae-forgotten-export) The symbol "Metadata" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:64:3 - (ae-forgotten-export) The symbol "FunctionResponse" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:65:3 - (ae-forgotten-export) The symbol "Failure" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:65:42 - (ae-forgotten-export) The symbol "A2UIValue" needs to be exported by the entry point index.d.ts
-// src/components/a2ui-canvas/recovery.tsx:49:57 - (ae-forgotten-export) The symbol "Reload" needs to be exported by the entry point index.d.ts
-// src/components/a2ui-canvas/surface.tsx:12:7 - (ae-forgotten-export) The symbol "Surface$1" needs to be exported by the entry point index.d.ts
-// src/components/chat-manager/index.tsx:73:3 - (ae-forgotten-export) The symbol "ChatOptions" needs to be exported by the entry point index.d.ts
-// src/components/chat-manager/message.tsx:40:55 - (ae-forgotten-export) The symbol "Reasoning" needs to be exported by the entry point index.d.ts
-// src/core/state/types.ts:35:5 - (ae-forgotten-export) The symbol "SurfaceState" needs to be exported by the entry point index.d.ts
-// src/core/state/types.ts:37:5 - (ae-forgotten-export) The symbol "PendingFunctionCall" needs to be exported by the entry point index.d.ts
-// src/core/store/create-store.ts:41:2 - (ae-forgotten-export) The symbol "OmniChatState" needs to be exported by the entry point index.d.ts
-// src/core/store/create-store.ts:48:33 - (ae-forgotten-export) The symbol "StreamOptions" needs to be exported by the entry point index.d.ts
-// src/core/store/create-store.ts:48:33 - (ae-forgotten-export) The symbol "StreamHandle" needs to be exported by the entry point index.d.ts
-// src/core/store/create-store.ts:64:29 - (ae-forgotten-export) The symbol "OmniChatAction" needs to be exported by the entry point index.d.ts
-// src/core/store/reducer.ts:15:29 - (ae-forgotten-export) The symbol "SessionSnapshot" needs to be exported by the entry point index.d.ts
-// src/core/store/reducer.ts:19:71 - (ae-forgotten-export) The symbol "BranchDraft" needs to be exported by the entry point index.d.ts
-// src/core/store/reducer.ts:27:65 - (ae-forgotten-export) The symbol "ModelCapabilities" needs to be exported by the entry point index.d.ts
-// src/core/tools/store.ts:8:52 - (ae-forgotten-export) The symbol "ToolCallEvent" needs to be exported by the entry point index.d.ts
-// src/hooks/use-model-selection.ts:8:67 - (ae-forgotten-export) The symbol "ModelSwitchResult" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

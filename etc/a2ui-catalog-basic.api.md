@@ -13,65 +13,39 @@ import { ReactNode } from 'react';
 // @internal
 export const __entry = "omnichatkit/a2ui/catalog-basic";
 
-// Warning: (ae-forgotten-export) The symbol "Component" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type A2UIComponentRenderer = (component: Readonly<Component>) => unknown;
 
-// Warning: (ae-forgotten-export) The symbol "RendererFunction" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type A2UIFunctionDefinition = RendererFunction;
 
 // @public (undocumented)
 class A2UIMessageProcessor {
-    // Warning: (ae-forgotten-export) The symbol "ProcessorOptions" needs to be exported by the entry point index.d.ts
     constructor(options?: ProcessorOptions);
-    // Warning: (ae-forgotten-export) The symbol "Kinds" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "Dynamic" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "BasicOptions" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     bind<K extends keyof Kinds>(surfaceId: string, kind: K, input: Dynamic<Kinds[K]>, options?: BasicOptions): Promise<Kinds[K] | null>;
-    // Warning: (ae-forgotten-export) The symbol "CheckRule" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "ValidationResult" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     check(surfaceId: string, rule: CheckRule, options?: BasicOptions): Promise<ValidationResult & {
         functionCallId?: string;
     }>;
-    // Warning: (ae-forgotten-export) The symbol "Action" needs to be exported by the entry point index.d.ts
     dispatchAction(surfaceId: string, sourceComponentId: string, action: Action, options?: BasicOptions, navigation?: BasicNavigation): Promise<ReturnType<SurfaceDataModel["read"]>>;
     // (undocumented)
     dispose(): void;
     // (undocumented)
     finishTurn(): void;
-    // Warning: (ae-forgotten-export) The symbol "CapabilityOptions" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "RendererCapabilities" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     getRendererCapabilities(options?: CapabilityOptions): RendererCapabilities;
-    // Warning: (ae-forgotten-export) The symbol "A2UISurface" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     getSurface(surfaceId: string): A2UISurface | undefined;
     process(input: unknown): boolean;
-    // Warning: (ae-forgotten-export) The symbol "A2UIComponentRenderer" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     resolveComponent(surfaceId: string, id: string): A2UIComponentRenderer | undefined;
-    // Warning: (ae-forgotten-export) The symbol "FunctionCall" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "BasicNavigation" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "SurfaceDataModel" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     runAction(surfaceId: string, call: FunctionCall, options?: BasicOptions, navigation?: BasicNavigation): Promise<ReturnType<SurfaceDataModel["read"]>>;
     subscribe(surfaceId: string, listener: () => void, id?: string): () => void;
     trackCall<T>(surfaceId: string, pending: Promise<T>): Promise<T>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Envelope" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type A2UIRendererToAgentMessage = Envelope<{
     action: {
@@ -156,16 +130,12 @@ type AgentCapabilities = {
 // @public (undocumented)
 export function AudioPlayer(props: AudioPlayerProps): JSX.Element | null;
 
-// Warning: (ae-forgotten-export) The symbol "MediaProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface AudioPlayerProps extends MediaProps {
     // (undocumented)
     description?: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "CatalogDefinition" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export const basicCatalog: CatalogDefinition;
 
@@ -202,8 +172,6 @@ interface BasicOptions {
     };
     // (undocumented)
     timeZone?: string;
-    // Warning: (ae-forgotten-export) The symbol "UrlPolicy" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     urlPolicy?: UrlPolicy;
 }
@@ -227,8 +195,6 @@ export interface ButtonProps extends ControlProps, Pick<LayoutProps, "renderChil
 
 // @public (undocumented)
 interface CapabilityOptions {
-    // Warning: (ae-forgotten-export) The symbol "AgentCapabilities" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     agentCapabilities?: AgentCapabilities;
     // (undocumented)
@@ -261,8 +227,6 @@ interface CatalogDefinition {
     readonly catalogId: string;
     // (undocumented)
     readonly components: Readonly<Record<string, A2UIComponentRenderer>>;
-    // Warning: (ae-forgotten-export) The symbol "A2UIFunctionDefinition" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     readonly functions?: Readonly<Record<string, A2UIFunctionDefinition>>;
     // (undocumented)
@@ -318,8 +282,6 @@ type ChildList = string[] | {
 interface ChildrenProps extends LayoutProps {
     // (undocumented)
     align?: "start" | "center" | "end" | "stretch";
-    // Warning: (ae-forgotten-export) The symbol "ChildList" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     children: ChildList;
 }
@@ -345,15 +307,11 @@ export interface ChoicePickerProps extends FieldProps<string[]> {
 // @public (undocumented)
 export function Column(props: FlexProps): JSX.Element;
 
-// Warning: (ae-forgotten-export) The symbol "ComponentCommon" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type Component = ComponentCommon & {
     component: string;
 };
 
-// Warning: (ae-forgotten-export) The symbol "Checkable" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type ComponentCommon = Fields & Checkable & {
     id: string;
@@ -366,8 +324,6 @@ type ComponentCommon = Fields & Checkable & {
 export interface ContentProps extends Checkable {
     // (undocumented)
     "@accessibility"?: AccessibilityAttributes;
-    // Warning: (ae-forgotten-export) The symbol "Processor" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     processor?: Processor;
     // (undocumented)
@@ -436,8 +392,6 @@ type Failure = {
     message: string;
 };
 
-// Warning: (ae-forgotten-export) The symbol "Value" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface FieldProps<T extends Value> extends ControlProps {
     // (undocumented)
@@ -449,19 +403,13 @@ export interface FieldProps<T extends Value> extends ControlProps {
 // @public (undocumented)
 type Fields = Record<string, A2UIValue>;
 
-// Warning: (ae-forgotten-export) The symbol "ChildrenProps" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface FlexProps extends ChildrenProps {
     gap?: number;
-    // Warning: (ae-forgotten-export) The symbol "justification" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     justify?: keyof typeof justification;
 }
 
-// Warning: (ae-forgotten-export) The symbol "FunctionCommon" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type FunctionCall = FunctionCommon & {
     args?: Fields;
@@ -476,9 +424,6 @@ type FunctionCommon = {
 // @public (undocumented)
 interface FunctionOptions {
     functionTimeoutMs?: number;
-    // Warning: (ae-forgotten-export) The symbol "A2UIRendererToAgentMessage" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "ActionMetadata" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     onMessage?: (message: A2UIRendererToAgentMessage, metadata?: ActionMetadata) => void;
     // (undocumented)
@@ -494,8 +439,6 @@ type FunctionResponse = {
     error: Failure;
 });
 
-// Warning: (ae-forgotten-export) The symbol "Value$1" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type Handler<Result> = (args: Readonly<Record<string, Value$1>>, context: {
     signal: AbortSignal;
@@ -505,8 +448,6 @@ type Handler<Result> = (args: Readonly<Record<string, Value$1>>, context: {
 // @public (undocumented)
 export function Icon(props: IconProps): JSX.Element | null;
 
-// Warning: (ae-forgotten-export) The symbol "icons" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type IconName = keyof typeof icons;
 
@@ -591,8 +532,6 @@ export interface ImageProps extends MediaProps {
     description?: string;
     // (undocumented)
     fit?: "contain" | "cover" | "fill" | "none" | "scaleDown";
-    // Warning: (ae-forgotten-export) The symbol "sizes" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     variant?: keyof typeof sizes;
 }
@@ -668,8 +607,6 @@ export interface ModalProps extends LayoutProps {
 // @public (undocumented)
 type Model = Pick<SurfaceDataModel, "read" | "subscribe" | "update">;
 
-// Warning: (ae-forgotten-export) The symbol "A2UIMessageProcessor" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type Processor = Pick<A2UIMessageProcessor, "bind" | "check" | "dispatchAction"> & {
     getSurface(surfaceId: string): {
@@ -677,16 +614,12 @@ type Processor = Pick<A2UIMessageProcessor, "bind" | "check" | "dispatchAction">
     } | undefined;
 };
 
-// Warning: (ae-forgotten-export) The symbol "DataModelLimits" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "FunctionOptions" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 interface ProcessorOptions extends DataModelLimits, FunctionOptions, CapabilityOptions {
     // (undocumented)
     maxComponentsPerSurface?: number;
     // (undocumented)
     onWarning?: (surfaceId: string, missingId: string) => void;
-    // Warning: (ae-forgotten-export) The symbol "CatalogRegistry" needs to be exported by the entry point index.d.ts
     registry?: CatalogRegistry;
     transport?: {
         sendProtocolEnvelope?(message: A2UIRendererToAgentMessage, metadata: ActionMetadata, signal: AbortSignal): Promise<unknown>;
@@ -710,8 +643,6 @@ type RendererDataModel = {
 // @public (undocumented)
 interface RendererFunction {
     allowedCallers?: "rendererOnly" | "agentOnly" | "rendererOrAgent";
-    // Warning: (ae-forgotten-export) The symbol "Handler" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     execute: Handler<Value$1> | Handler<void>;
 }
@@ -742,21 +673,16 @@ export interface SliderProps extends FieldProps<number> {
     steps?: number;
 }
 
-// Warning: (ae-forgotten-export) The symbol "SurfaceSnapshot" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type SnapshotValue = null | boolean | number | string | readonly SnapshotValue[] | SurfaceSnapshot;
 
 // @public
 class SurfaceDataModel {
-    // Warning: (ae-forgotten-export) The symbol "DataModel" needs to be exported by the entry point index.d.ts
     constructor(initial?: DataModel, limits?: DataModelLimits);
     // (undocumented)
     dispose(): void;
     // (undocumented)
     getSnapshot(): SurfaceSnapshot;
-    // Warning: (ae-forgotten-export) The symbol "SnapshotValue" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     read(path?: string): SnapshotValue | undefined;
     subscribe(path: string, listener: () => void): () => void;
@@ -848,19 +774,6 @@ export interface VideoProps extends MediaProps {
     // (undocumented)
     posterUrl?: string;
 }
-
-// Warnings were encountered during analysis:
-//
-// src/a2ui/catalog-basic/binding.ts:22:36 - (ae-forgotten-export) The symbol "Model" needs to be exported by the entry point index.d.ts
-// src/a2ui/catalog-registry/index.ts:82:1 - (ae-forgotten-export) The symbol "Catalog" needs to be exported by the entry point index.d.ts
-// src/a2ui/processor/functions.ts:28:3 - (ae-forgotten-export) The symbol "RendererDataModel" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:17:27 - (ae-forgotten-export) The symbol "DataBinding" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:22:3 - (ae-forgotten-export) The symbol "AccessibilityAttributes" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:60:5 - (ae-forgotten-export) The symbol "Fields" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:61:5 - (ae-forgotten-export) The symbol "Metadata" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:64:3 - (ae-forgotten-export) The symbol "FunctionResponse" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:65:3 - (ae-forgotten-export) The symbol "Failure" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:65:42 - (ae-forgotten-export) The symbol "A2UIValue" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

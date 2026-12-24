@@ -7,8 +7,6 @@
 // @internal
 export const __entry = "omnichatkit/a2ui";
 
-// Warning: (ae-forgotten-export) The symbol "Envelope" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type A2UIAgentToRendererMessage = Envelope<{
     createSurface: {
@@ -50,9 +48,6 @@ export type A2UIFunctionDefinition = RendererFunction;
 // @public (undocumented)
 export class A2UIMessageProcessor {
     constructor(options?: ProcessorOptions);
-    // Warning: (ae-forgotten-export) The symbol "Kinds" needs to be exported by the entry point index.d.ts
-    // Warning: (ae-forgotten-export) The symbol "BasicOptions" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     bind<K extends keyof Kinds>(surfaceId: string, kind: K, input: Dynamic<Kinds[K]>, options?: BasicOptions): Promise<Kinds[K] | null>;
     // (undocumented)
@@ -321,8 +316,6 @@ type Envelope<Payloads> = { [K in keyof Payloads]: {
         version: "1.0";
     } & Record<K, Payloads[K]>; }[keyof Payloads];
 
-// Warning: (ae-forgotten-export) The symbol "Value$1" needs to be exported by the entry point index.d.ts
-//
 // @public
 export function evaluateBasicFunction(call: FunctionCall, context: ExpressionContext, navigation?: BasicNavigation): Promise<Value$1>;
 
@@ -390,8 +383,6 @@ export type FunctionResponse = {
     error: Failure;
 });
 
-// Warning: (ae-forgotten-export) The symbol "Value" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type Handler<Result> = (args: Readonly<Record<string, Value>>, context: {
     signal: AbortSignal;
@@ -425,8 +416,6 @@ type Metadata = {
 // @public
 export function parseFormatString(source: string): FormatPart[];
 
-// Warning: (ae-forgotten-export) The symbol "FunctionOptions" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export interface ProcessorOptions extends DataModelLimits, FunctionOptions, CapabilityOptions {
     // (undocumented)
@@ -459,8 +448,6 @@ export type RendererDataModel = {
 // @public (undocumented)
 export interface RendererFunction {
     allowedCallers?: "rendererOnly" | "agentOnly" | "rendererOrAgent";
-    // Warning: (ae-forgotten-export) The symbol "Handler" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     execute: Handler<Value> | Handler<void>;
 }
@@ -480,8 +467,6 @@ export class SurfaceDataModel {
     dispose(): void;
     // (undocumented)
     getSnapshot(): SurfaceSnapshot;
-    // Warning: (ae-forgotten-export) The symbol "SnapshotValue" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     read(path?: string): SnapshotValue | undefined;
     subscribe(path: string, listener: () => void): () => void;
@@ -632,14 +617,6 @@ type Value$1 = ReturnType<SurfaceDataModel["read"]>;
 
 // @public (undocumented)
 type Value = ReturnType<SurfaceDataModel["read"]>;
-
-// Warnings were encountered during analysis:
-//
-// src/a2ui/expressions/evaluate.ts:26:5 - (ae-forgotten-export) The symbol "Template" needs to be exported by the entry point index.d.ts
-// src/a2ui/expressions/format-string.ts:5:37 - (ae-forgotten-export) The symbol "Expression" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:42:5 - (ae-forgotten-export) The symbol "Fields" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:43:5 - (ae-forgotten-export) The symbol "Metadata" needs to be exported by the entry point index.d.ts
-// src/a2ui/validation/types.ts:65:3 - (ae-forgotten-export) The symbol "Failure" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

@@ -4,13 +4,9 @@
 
 ```ts
 
-// Warning: (ae-forgotten-export) The symbol "Envelope" needs to be exported by the entry point mcp.d.ts
-//
 // @public (undocumented)
 type A2UIAgentToRendererMessage = Envelope<"createSurface" | "updateComponents" | "updateDataModel" | "deleteSurface" | "callRendererFunction" | "agentFunctionResponse">;
 
-// Warning: (ae-forgotten-export) The symbol "Fields" needs to be exported by the entry point mcp.d.ts
-//
 // @public (undocumented)
 type A2UIOutboundMetadata = Fields;
 
@@ -42,15 +38,11 @@ type Fetch = (url: string, init: {
     } | null;
 }>;
 
-// Warning: (ae-forgotten-export) The symbol "JsonValue" needs to be exported by the entry point mcp.d.ts
-//
 // @public (undocumented)
 type Fields = Record<string, JsonValue>;
 
 // @public (undocumented)
 interface HttpOptions {
-    // Warning: (ae-forgotten-export) The symbol "Fetch" needs to be exported by the entry point mcp.d.ts
-    //
     // (undocumented)
     fetch?: Fetch;
     // (undocumented)
@@ -67,8 +59,6 @@ type JsonValue = string | number | boolean | null | JsonValue[] | {
     [key: string]: JsonValue;
 };
 
-// Warning: (ae-forgotten-export) The symbol "TransportAdapter" needs to be exported by the entry point mcp.d.ts
-//
 // @public (undocumented)
 export interface MCPAdapter extends TransportAdapter {
     clearSession(threadId: string): void;
@@ -80,23 +70,16 @@ export interface MCPAdapter extends TransportAdapter {
     sendProtocolEnvelope: NonNullable<TransportAdapter["sendProtocolEnvelope"]>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "HttpOptions" needs to be exported by the entry point mcp.d.ts
-//
 // @public (undocumented)
 export interface MCPAdapterOptions extends HttpOptions {
-    // Warning: (ae-forgotten-export) The symbol "TransportSendRequest" needs to be exported by the entry point mcp.d.ts
     argumentsFor?: (request: TransportSendRequest) => Record<string, JsonValue>;
     // (undocumented)
     includeInlineCatalogs?: boolean;
-    // Warning: (ae-forgotten-export) The symbol "A2UIOutboundMetadata" needs to be exported by the entry point mcp.d.ts
-    //
     // (undocumented)
     rendererCapabilities?: A2UIOutboundMetadata;
     toolName: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "TextDelta" needs to be exported by the entry point mcp.d.ts
-//
 // @public (undocumented)
 type NormalizedStreamEvent = TextDelta | {
     type: "reasoning-delta";
@@ -140,13 +123,8 @@ interface TransportAdapter {
     negotiateCapabilities?(rendererCapabilities: Fields, modelId?: string): Promise<Fields | null>;
     // (undocumented)
     readonly protocol: "ag-ui" | "a2a" | "mcp" | "classic" | "custom";
-    // Warning: (ae-forgotten-export) The symbol "NormalizedStreamEvent" needs to be exported by the entry point mcp.d.ts
-    //
     // (undocumented)
     send(request: TransportSendRequest): AsyncIterable<NormalizedStreamEvent>;
-    // Warning: (ae-forgotten-export) The symbol "A2UIRendererToAgentMessage" needs to be exported by the entry point mcp.d.ts
-    // Warning: (ae-forgotten-export) The symbol "A2UIAgentToRendererMessage" needs to be exported by the entry point mcp.d.ts
-    //
     // (undocumented)
     sendProtocolEnvelope?(envelope: A2UIRendererToAgentMessage, metadata: A2UIOutboundMetadata, signal: TransportSignal): Promise<A2UIAgentToRendererMessage[] | void>;
 }
@@ -190,11 +168,6 @@ type TransportSignal = typeof globalThis extends {
     addEventListener(type: "abort", listener: () => void): void;
     removeEventListener(type: "abort", listener: () => void): void;
 };
-
-// Warnings were encountered during analysis:
-//
-// src/adapters/http.ts:11:66 - (ae-forgotten-export) The symbol "TransportSignal" needs to be exported by the entry point mcp.d.ts
-// src/adapters/http.ts:15:11 - (ae-forgotten-export) The symbol "Reader" needs to be exported by the entry point mcp.d.ts
 
 // (No @packageDocumentation comment for this package)
 

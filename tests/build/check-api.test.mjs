@@ -9,9 +9,12 @@ import { checkApi } from "../../scripts/check-api.mjs";
 const project = fileURLToPath(new URL("../../", import.meta.url));
 const quiet = { log() {} };
 const declarations = `
+type Mode = { size: number };
+export type Modes = { first: Mode };
 interface Options { limit: number; sides: Pick<DOMRect, "top" | "left"> | null }
 /** Starts the kit. */
 export declare function start(options: Options): void;
+export {};
 `;
 
 function fixture(t) {

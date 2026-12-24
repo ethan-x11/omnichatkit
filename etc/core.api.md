@@ -4,13 +4,9 @@
 
 ```ts
 
-// Warning: (ae-forgotten-export) The symbol "Envelope" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type A2UIAgentToRendererMessage = Envelope<"createSurface" | "updateComponents" | "updateDataModel" | "deleteSurface" | "callRendererFunction" | "agentFunctionResponse">;
 
-// Warning: (ae-forgotten-export) The symbol "Fields" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type A2UIOutboundMetadata = Fields;
 
@@ -20,8 +16,6 @@ export type A2UIRendererToAgentMessage = Envelope<"action" | "callAgentFunction"
 // @public (undocumented)
 export interface ApiSessionAdapterOptions {
     baseUrl: string;
-    // Warning: (ae-forgotten-export) The symbol "HttpFetch" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     fetch?: HttpFetch;
     // (undocumented)
@@ -66,8 +60,6 @@ export interface CanonicalMessage {
 // @public
 export function createApiSessionAdapter(options: ApiSessionAdapterOptions): SessionStorageAdapter;
 
-// Warning: (ae-forgotten-export) The symbol "LocalAdapter" needs to be exported by the entry point index.d.ts
-//
 // @public
 export function createDisabledSessionAdapter(): LocalAdapter<"disabled">;
 
@@ -156,8 +148,6 @@ export interface HITLInterrupt {
     toolCallId: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "HttpResponse" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type HttpFetch = (url: string, init: {
     method: string;
@@ -185,8 +175,6 @@ export type JsonValue = string | number | boolean | null | JsonValue[] | {
     [key: string]: JsonValue;
 };
 
-// Warning: (ae-forgotten-export) The symbol "LocalMode" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 type LocalAdapter<M extends LocalMode> = SessionStorageAdapter & {
     readonly mode: M;
@@ -468,8 +456,6 @@ export interface OmniChatStoreConfig {
 // @public (undocumented)
 type Outcome = "complete" | "stopped" | "error";
 
-// Warning: (ae-forgotten-export) The symbol "ToolCallBase" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 interface ParsedToolCall extends ToolCallBase {
     // (undocumented)
@@ -513,8 +499,6 @@ type ReasoningPart = Extract<MessagePart, {
     type: "reasoning";
 }>;
 
-// Warning: (ae-forgotten-export) The symbol "ReasoningPart" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type ReasoningStreamEvent = Exclude<NormalizedStreamEvent, {
     type: "reasoning-delta";
@@ -696,8 +680,6 @@ export interface StreamFrameRouterOptions {
 
 // @public (undocumented)
 export interface StreamHandle {
-    // Warning: (ae-forgotten-export) The symbol "Outcome" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     done: Promise<Outcome>;
     stop(): void;
@@ -720,8 +702,6 @@ export interface StreamOptions {
 // @public (undocumented)
 export interface StreamRequest {
     cursor: string | null;
-    // Warning: (ae-forgotten-export) The symbol "Signal$1" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     signal: Signal$1;
 }
@@ -839,9 +819,6 @@ export type ToolCallEvent = {
     atMs: number;
 };
 
-// Warning: (ae-forgotten-export) The symbol "NoResult" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "ParsedToolCall" needs to be exported by the entry point index.d.ts
-//
 // @public
 export type ToolCallRecord = (ToolCallBase & NoResult & {
     status: "input-streaming";
@@ -915,10 +892,6 @@ export type TransportSignal = typeof globalThis extends {
     addEventListener(type: "abort", listener: () => void): void;
     removeEventListener(type: "abort", listener: () => void): void;
 };
-
-// Warnings were encountered during analysis:
-//
-// src/core/sessions/api.ts:13:3 - (ae-forgotten-export) The symbol "Signal" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
