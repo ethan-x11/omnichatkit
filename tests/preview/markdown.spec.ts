@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const route = "/v2-ui-lab/markdown";
+const route = "/v1-ui-lab/markdown";
 const view = '[data-slot="oc-markdown-view"]';
 
 test.describe("server-rendered Markdown", () => {
@@ -22,7 +22,7 @@ test.describe("server-rendered Markdown", () => {
 });
 
 test("source edits remove active HTML and unsafe URLs in every theme", async ({ page }) => {
-  await page.goto("/v2-ui-lab");
+  await page.goto("/v1-ui-lab");
   await page.getByRole("link", { name: "Markdown" }).click();
   await expect(page).toHaveURL(route);
   await page.getByRole("button", { name: "Source", exact: true }).click();

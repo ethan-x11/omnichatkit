@@ -4,20 +4,15 @@ import { HTTPException } from "hono/http-exception";
 import { jwt } from "hono/jwt";
 import { timingSafeEqual } from "hono/utils/buffer";
 import type { SignatureAlgorithm } from "hono/utils/jwt/jwa";
-import { signedIdentity, stripIdentity, type Authenticate, type OmniChatIdentity } from "../middleware/identity";
+import { signedIdentity, stripIdentity, type Authenticate, type ServerRequestContext } from "../middleware/identity";
 import { originPolicy, type OmniChatCorsOptions } from "../middleware/origin";
 import { payloadGuard } from "../middleware/payload";
-import { forward, parseBackend } from "./upstream";
+import { forward, parseBackend, type ResolveUpstream } from "./upstream";
 
 type Credential = string | ((value: string) => boolean | Promise<boolean>);
 type Identity = { id?: string; name?: string };
 
-export interface RateLimitContext {
-  /** Sanitized request. Inspect headers and URL only, leaving the body for validation. */
-  request: Request;
-  /** Trusted claims, or just the user ID for legacy identifyUser. */
-  identity: OmniChatIdentity | { userId: string; tenantId?: never; roles?: never } | undefined;
-}
+export type RateLimitContext = ServerRequestContext;
 
 export interface RateLimitDecision {
   allowed: boolean;
@@ -48,6 +43,13 @@ export interface OmniChatServerOptions {
   /** Exact model or modelId values permitted in queries, JSON bodies and AG-UI forwardedProps.
    * When configured, non-JSON bodies are rejected. Omit to allow any model. */
   allowedModels?: readonly string[];
+  /**
+   * Supply server-only credentials after validation. The destination stays fixed to backendUrl.
+   * Return fresh headers from a server secret store, never from the client request.
+   * The trusted backend must not echo secrets in its payload.
+   * @example resolveUpstream: () => ({ headers: { Authorization: `Bearer ${serverToken}` } })
+   */
+  resolveUpstream?: ResolveUpstream;
   /** Legacy identity hook. Only server-supplied identity is forwarded. */
   identifyUser?: (request: Request) => Identity | Promise<Identity>;
   security?: {
@@ -72,12 +74,12 @@ function credential(header: string, expected: Credential): MiddlewareHandler {
 
 /**
  * Create a Fetch handler for a fixed backend. Set backendUrl explicitly on the server.
- * For example, mounting at /api with backendUrl https://example.com/v2 forwards
- * /api/chat?stream=true to https://example.com/v2/chat?stream=true.
+ * For example, mounting at /api with backendUrl https://example.com/v1 forwards
+ * /api/chat?stream=true to https://example.com/v1/chat?stream=true.
  * Mount this handler for OPTIONS as well as the enabled methods for browser preflights.
  */
 export function createOmniChatHandler(options: OmniChatServerOptions = {}): (request: Request) => Promise<Response> {
-  const { backendUrl, identifyUser, rateLimit, security = {} } = options;
+  const { backendUrl, identifyUser, rateLimit, resolveUpstream, security = {} } = options;
   const basePath = options.basePath ?? "/api";
   const base = basePath.replace(/\/$/, "");
   if (basePath !== "/" && (!base.startsWith("/") || base.slice(1).split("/").some(part =>
@@ -104,7 +106,7 @@ export function createOmniChatHandler(options: OmniChatServerOptions = {}): (req
   app.all("/*", async context => {
     if (!backend) return context.json({ error: "No backend configured" }, 503);
     const request = context.req.raw;
-    let identity: RateLimitContext["identity"];
+    let identity: ServerRequestContext["identity"];
     const headers = new Headers();
     if (authenticate) {
       const signed = await authenticate(request, backend.origin);
@@ -129,7 +131,7 @@ export function createOmniChatHandler(options: OmniChatServerOptions = {}): (req
     }
     const body = await validate(request);
     if (body instanceof Response) return body;
-    return forward(request, backend, base, headers, body);
+    return forward({ request, identity }, backend, base, headers, body, resolveUpstream);
   });
   return async request => app.fetch(stripIdentity(request));
 }

@@ -5,7 +5,7 @@ function button(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
 }
 async function open(page: Page) {
-  await page.goto("/v2-preview/sessions");
+  await page.goto("/v1-preview/sessions");
   await expect(button(page, "Sessions")).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("searchbox")).toBeFocused();
@@ -175,7 +175,7 @@ test("long session titles leave both controls accessible and preserve the comple
 });
 
 test("resolve a stale revision without overwriting the remote session", async ({ page }) => {
-  await page.goto("/v2-preview/sessions");
+  await page.goto("/v1-preview/sessions");
   await button(page, "Simulate conflict").click();
   await page.keyboard.press("Control+k");
   await button(page, "Actions for Kyoto day trip").click();

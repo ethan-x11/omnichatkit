@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("each surface counts only subscriptions related to its own edits", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const panel = page.getByRole("region", { name: "Surface subscriptions" });
   const a = panel.getByRole("group", { name: "Surface A" });
   const b = panel.getByRole("group", { name: "Surface B" });
@@ -30,7 +30,7 @@ test.describe("before hydration", () => {
   test.use({ javaScriptEnabled: false });
 
   test("surface edits are disabled until subscriptions are installed", async ({ page }) => {
-    await page.goto("/v2-smoke");
+    await page.goto("/v1-smoke");
     const surface = page.getByRole("group", { name: "Surface A" });
     await expect(surface.getByRole("button", { name: "Change city" })).toBeDisabled({ timeout: 1000 });
     await expect(surface.getByRole("button", { name: "Replace trip" })).toBeDisabled({ timeout: 1000 });

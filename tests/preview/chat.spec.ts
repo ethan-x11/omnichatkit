@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const route = "/v2-preview/chat";
+const route = "/v1-preview/chat";
 
 function completion(content: string) {
   return { contentType: "text/event-stream", body: "data: " + JSON.stringify({ choices: [{ delta: { content } }] }) +

@@ -14,7 +14,7 @@ function fixture(generateTitle?: (prompt: string) => Promise<string>) {
     list: vi.fn<SessionStorageAdapter["list"]>(),
     get: vi.fn<SessionStorageAdapter["get"]>(id => Promise.resolve({ session: session(id), messages: [] })),
     create: vi.fn<SessionStorageAdapter["create"]>(input => Promise.resolve({ ...session("server"), ...input })),
-    appendMessages: vi.fn<SessionStorageAdapter["appendMessages"]>(() => Promise.resolve({ etag: "v2" })),
+    appendMessages: vi.fn<SessionStorageAdapter["appendMessages"]>(() => Promise.resolve({ etag: "updated" })),
     update: vi.fn<SessionStorageAdapter["update"]>((id, patch) => Promise.resolve({ ...session(id), ...patch, etag: "v3" })),
     delete: vi.fn<SessionStorageAdapter["delete"]>(() => Promise.resolve()),
   } satisfies SessionStorageAdapter;
@@ -46,10 +46,10 @@ test("a lazy draft creates no row until the first user prompt and then adopts th
   const first = c.getState().messages[0];
   expect(first).toMatchObject({ sessionId: "server", parentId: null, parts: [{ text: "  Plan a   trip\nto Kyoto  " }] });
   expect(c.adapter.appendMessages).toHaveBeenCalledWith("server", [first], "v1");
-  expect(c.getState()).toMatchObject({ status: "ACTIVE_SYNCED", session: { id: "server", etag: "v2" } });
+  expect(c.getState()).toMatchObject({ status: "ACTIVE_SYNCED", session: { id: "server", etag: "updated" } });
   await c.submitPrompt("More");
   expect(c.getState().messages[1]?.parentId).toBe(first?.id);
-  expect(c.adapter.appendMessages).toHaveBeenLastCalledWith("server", [c.getState().messages[1]], "v2");
+  expect(c.adapter.appendMessages).toHaveBeenLastCalledWith("server", [c.getState().messages[1]], "updated");
   expect(c.adapter.create).toHaveBeenCalledOnce();
   unsubscribe();
   expect(states).toContain("OPTIMISTIC_DIRTY");

@@ -7,14 +7,21 @@ export interface OmniChatIdentity {
   roles: readonly string[];
 }
 
+export interface ServerRequestContext {
+  /** Sanitized request. Inspect headers and URL only. The proxy owns the body. */
+  request: Request;
+  /** Trusted claims, or just the user ID for legacy identifyUser. */
+  identity: OmniChatIdentity | { userId: string; tenantId?: never; roles?: never } | undefined;
+}
+
 type Result = OmniChatIdentity | null;
 export type Authenticate = (request: Request) => Result | Promise<Result>;
 
+export const identityHeaders = ["x-user-id", "x-user-name", "x-tenant-id", "x-roles", "x-user-roles", "x-identity-signature"];
+
 export function stripIdentity(request: Request) {
   const headers = new Headers(request.headers);
-  for (const name of ["x-user-id", "x-user-name", "x-tenant-id", "x-roles", "x-user-roles", "x-identity-signature"]) {
-    headers.delete(name);
-  }
+  for (const name of identityHeaders) headers.delete(name);
   return new Request(request, { headers });
 }
 

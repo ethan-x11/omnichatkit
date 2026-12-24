@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("Basic Catalog media loads locally, plays and rejects unsafe sources", async ({ page }) => {
-  await page.goto("/v2-a2ui-lab");
+  await page.goto("/v1-a2ui-lab");
   await expect(page.getByRole("heading", { name: "The Alpine Express", level: 2 })).toBeVisible();
   const image = page.getByRole("img", { name: "Train over a mountain lake" });
   await expect(image).toHaveCSS("opacity", "1");

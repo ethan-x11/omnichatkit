@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test("review a tool request, correct invalid edits, reject and approve without edits", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => { errors.push(error.message); });
-  await page.goto("/v2-preview/tools");
+  await page.goto("/v1-preview/tools");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Approval workflow").click();
   const panel = page.getByRole("region", { name: "Reservation review" });

@@ -27,7 +27,7 @@ function manifest(dir) {
 
 export function linkPreview(root, run = runCommand) {
   const project = realpathSync(root);
-  const preview = join(project, "temp/preview-project/frontend");
+  const preview = join(project, "temp/preview-project/frontend-modules-test");
   const store = join(preview, ".yalc");
   const local = join(store, "omnichatkit");
   const modules = join(preview, "node_modules");

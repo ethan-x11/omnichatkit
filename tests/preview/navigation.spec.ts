@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const route = "/v2-ui-lab/navigation";
+const route = "/v1-ui-lab/navigation";
 
 test("each train route has a distinct name, scrolls by keyboard and passes accessibility checks", async ({ page }) => {
   await page.goto(route);
@@ -16,7 +16,7 @@ test("each train route has a distinct name, scrolls by keyboard and passes acces
 });
 
 test("keyboard commands filter stations, restore focus and preserve independent tab state", async ({ page }) => {
-  await page.goto("/v2-ui-lab");
+  await page.goto("/v1-ui-lab");
   await page.getByRole("link", { name: "Navigation", exact: true }).click();
   await expect(page).toHaveURL(route);
   const region = page.getByRole("region", { name: "Dark", exact: true });

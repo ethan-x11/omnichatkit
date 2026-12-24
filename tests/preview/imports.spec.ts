@@ -4,8 +4,9 @@ test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
   test("the server renders the universal imports", async ({ page }) => {
-    const response = await page.goto("/v2-smoke");
+    const response = await page.goto("/v1-smoke");
     expect(response?.status()).toBe(200);
+    await expect(page.getByText("v1.0.0", { exact: true })).toBeVisible();
     const server = page.getByRole("region", { name: "Server component" });
     await expect(server.locator("code")).toHaveText([
       "omnichatkit/core", "omnichatkit/a2ui", "omnichatkit/server",
@@ -23,7 +24,7 @@ test("the client imports hydrate and the package stylesheet loads", async ({ pag
   page.on("console", message => {
     if (message.type() === "error") errors.push(message.text());
   });
-  const response = await page.goto("/v2-smoke");
+  const response = await page.goto("/v1-smoke");
   expect(response?.status()).toBe(200);
   const client = page.getByRole("region", { name: "Client component" });
   await expect(client.locator("code")).toHaveText([
@@ -56,7 +57,7 @@ test("the client imports hydrate and the package stylesheet loads", async ({ pag
 });
 
 test("switching prompts restores the previously selected reply", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const prompt = page.getByRole("group", { name: "Prompt" });
   const reply = page.getByRole("group", { name: "Reply" });
   const input = prompt.getByRole("textbox");
@@ -85,7 +86,7 @@ test("switching prompts restores the previously selected reply", async ({ page }
 });
 
 test("the cache reloads evicted messages and retains the most recently viewed sessions", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const cache = page.getByRole("region", { name: "Session cache" });
   const books = cache.getByRole("button", { name: /Books/ });
   const travel = cache.getByRole("button", { name: /Travel/ });
@@ -108,7 +109,7 @@ test("the cache reloads evicted messages and retains the most recently viewed se
 });
 
 test("the stream sample batches text and resets timing on replay", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const stream = page.getByRole("region", { name: "Stream batching" });
   const stats = stream.locator("dd");
   await expect(stats).toHaveText(["0", "0", "—", "—"]);
@@ -125,7 +126,7 @@ test("the stream sample batches text and resets timing on replay", async ({ page
 });
 
 test("inline tags and provider events render separate timed notes and the same reply", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const demo = page.getByRole("region", { name: "Reasoning extraction" });
   const reply = demo.locator('[aria-live="polite"]');
   const summary = demo.locator("summary");
@@ -147,7 +148,7 @@ test("inline tags and provider events render separate timed notes and the same r
 });
 
 test("tool calls show partial input and gate execution and terminal actions", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const demo = page.getByRole("region", { name: "Tool call" });
   const button = (name: string) => demo.getByRole("button", { name, exact: true });
   for (const [action, status, result] of [
@@ -179,7 +180,7 @@ test("tool calls show partial input and gate execution and terminal actions", as
 
 test("stream recovery preserves text and the completed tool across retries, stop and manual resume", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const demo = page.getByRole("region", { name: "Stream recovery" });
   const button = (name: string) => demo.getByRole("button", { name });
   const partial = "Your train departs at 09:00.";
@@ -212,16 +213,16 @@ test("stream recovery preserves text and the completed tool across retries, stop
 });
 
 test("A2A sends the renderer model only for an opted-in surface", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const demo = page.getByRole("region", { name: "A2A transport" });
   const button = (name: string) => demo.getByRole("button", { name, exact: true });
   for (const sync of [false, true]) {
     await button(sync ? "Sync on" : "Sync off").click();
-    const turn = page.waitForRequest(req => req.url().endsWith("/v2-smoke/a2a"));
+    const turn = page.waitForRequest(req => req.url().endsWith("/v1-smoke/a2a"));
     await button("Load pass").click();
     expect((await turn).headers()["x-a2a-extensions"]).toBe("https://a2ui.org/a2a-extension/a2ui/v1.0");
     await expect(demo).toContainText("Kyoto day pass");
-    const action = page.waitForRequest(req => req.url().endsWith("/v2-smoke/a2a"));
+    const action = page.waitForRequest(req => req.url().endsWith("/v1-smoke/a2a"));
     await button("Check fare").click();
     const payload: unknown = (await action).postDataJSON();
     expect(payload).toMatchObject({ method: "SendMessage", params: { message: { parts: [{
@@ -234,7 +235,7 @@ test("A2A sends the renderer model only for an opted-in surface", async ({ page 
 });
 
 test("session drafts save on first prompt and export the same transcript in both formats", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const demo = page.getByRole("region", { name: "Session lifecycle" });
   const button = (name: string) => demo.getByRole("button", { name, exact: true });
   const prompt = demo.getByRole("textbox", { name: "Session prompt" });
@@ -265,7 +266,7 @@ test("session drafts save on first prompt and export the same transcript in both
 });
 
 test("local adapters page and restore memory sessions and isolate disabled threads", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const demo = page.getByRole("region", { name: "Session lifecycle" });
   const button = (name: string) => demo.getByRole("button", { name, exact: true });
   const history = demo.getByRole("group", { name: "Session history" });
@@ -306,12 +307,12 @@ test("local adapters page and restore memory sessions and isolate disabled threa
 });
 
 test("HTTP conflict recovery reloads the server or saves the rejected edit in a separate session", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const demo = page.getByRole("region", { name: "Session conflict" });
   const button = (name: string) => demo.getByRole("button", { name, exact: true });
   for (const action of ["Reload", "Fork"]) {
     const rejected = page.waitForResponse(response =>
-      response.url().endsWith("/v2-smoke/sessions/trip") && response.request().method() === "PATCH");
+      response.url().endsWith("/v1-smoke/sessions/trip") && response.request().method() === "PATCH");
     await button("Simulate conflict").click();
     const response = await rejected;
     expect(response.status()).toBe(412);
@@ -329,7 +330,7 @@ test("HTTP conflict recovery reloads the server or saves the rejected edit in a 
 });
 
 test("Classic confirms immediate switches, queues the next turn and maps the legacy reply", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const demo = page.getByRole("region", { name: "Classic transport" });
   const button = (name: string) => demo.getByRole("button", { name, exact: true });
   for (const immediate of [true, false]) {
@@ -348,7 +349,7 @@ test("Classic confirms immediate switches, queues the next turn and maps the leg
     await expect(demo).toContainText("Quick → Guide");
     await expect(demo).toContainText("Tools enabled");
     await expect(demo).toContainText("Kyoto Express");
-    const response = page.waitForResponse(res => res.url().endsWith("/v2-smoke/classic"));
+    const response = page.waitForResponse(res => res.url().endsWith("/v1-smoke/classic"));
     await button("Check platform").click();
     expect((await response).request().postDataJSON()).toMatchObject({ model: "guide", query: "Which platform?" });
     await expect(demo).toContainText("Platform 4");
@@ -357,17 +358,17 @@ test("Classic confirms immediate switches, queues the next turn and maps the leg
 });
 
 test("MCP resolves standard and legacy layouts and sends a seat action", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const demo = page.getByRole("region", { name: "MCP transport" });
   const button = (name: string) => demo.getByRole("button", { name, exact: true });
   for (const legacy of [false, true]) {
     await button(legacy ? "Legacy link" : "Standard link").click();
-    const read = page.waitForRequest(req => req.url().endsWith("/v2-smoke/mcp") &&
+    const read = page.waitForRequest(req => req.url().endsWith("/v1-smoke/mcp") &&
       req.headers()["mcp-method"] === "resources/read");
     await button("Load layout").click();
     expect((await read).postDataJSON()).toMatchObject({ params: { uri: legacy ? "a2ui://legacy-seats" : "a2ui://seats" } });
     await expect(demo).toContainText("Window and aisle available");
-    const call = page.waitForRequest(req => req.url().endsWith("/v2-smoke/mcp") &&
+    const call = page.waitForRequest(req => req.url().endsWith("/v1-smoke/mcp") &&
       req.headers()["mcp-name"] === "a2ui_action");
     await button("Choose window").click();
     expect((await call).postDataJSON()).toMatchObject({ params: {
@@ -380,7 +381,7 @@ test("MCP resolves standard and legacy layouts and sends a seat action", async (
 });
 
 test("AG-UI streams live events, stops cleanly and sends a separate A2UI action", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const demo = page.getByRole("region", { name: "AG-UI transport" });
   const button = (name: string) => demo.getByRole("button", { name, exact: true });
   await button("Start sample").click();
@@ -393,7 +394,7 @@ test("AG-UI streams live events, stops cleanly and sends a separate A2UI action"
   await expect(demo).toContainText("lookupTrain");
   await expect(demo).toContainText("1 state update");
   await expect(demo).toContainText("Complete");
-  const response = page.waitForResponse(res => res.url().endsWith("/v2-smoke/ag-ui"));
+  const response = page.waitForResponse(res => res.url().endsWith("/v1-smoke/ag-ui"));
   await button("Show platform").click();
   expect((await response).request().postDataJSON()).toMatchObject({
     envelope: { version: "1.0", action: { name: "platform", surfaceId: "trip" } },

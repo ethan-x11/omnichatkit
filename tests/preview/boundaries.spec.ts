@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test("renderer failures stay local, report one metric each and recover in place", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => { errors.push(error.message); });
-  await page.goto("/v2-preview");
+  await page.goto("/v1-preview");
   const lab = page.getByRole("region", { name: "Renderer recovery" });
   const day = page.getByRole("region", { name: "Day service" });
   await day.getByRole("button", { name: "Test blocked request" }).click();

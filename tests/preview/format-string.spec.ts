@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("format templates show parsed calls, escapes and recoverable syntax errors", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const panel = page.getByRole("region", { name: "Format string parser" });
   const input = panel.getByRole("textbox", { name: "Format template" });
   const status = panel.getByRole("status");

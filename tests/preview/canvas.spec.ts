@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("the dock resizes on both axes with keyboard and pointer input", async ({ page }) => {
-  await page.goto("/v2-a2ui-lab/canvas");
+  await page.goto("/v1-a2ui-lab/canvas");
   const handle = page.getByRole("separator", { name: "Resize Outbound ticket" });
   const pane = page.getByRole("region", { name: "Outbound ticket" });
   const stacked = (page.viewportSize()?.width ?? 0) < 540;
@@ -34,7 +34,7 @@ test("the dock resizes on both axes with keyboard and pointer input", async ({ p
 
 test("inline, modal and multi-surface tabs share live edits and isolate the return trip", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/v2-a2ui-lab/canvas");
+  await page.goto("/v1-a2ui-lab/canvas");
   const passenger = page.getByRole("textbox", { name: "Passenger" });
   await passenger.fill("Jordan");
   const mode = (name: string) => page.getByRole("button", { name, exact: true }).click();

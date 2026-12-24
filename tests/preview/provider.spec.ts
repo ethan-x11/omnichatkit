@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("providers isolate middleware, stream results, themes and surface actions", async ({ page }) => {
-  await page.goto("/v2-preview");
+  await page.goto("/v1-preview");
   const day = page.getByRole("region", { name: "Day service" });
   const night = page.getByRole("region", { name: "Night service" });
   await expect(day.locator("[data-theme]")).toHaveAttribute("data-theme", "light");

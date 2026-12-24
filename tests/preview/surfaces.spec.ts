@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { renderedContrast } from "./contrast";
 
-const route = "/v2-ui-lab/surfaces";
+const route = "/v1-ui-lab/surfaces";
 
 test("each theme alternates card surfaces with contrasting borders and readable feedback", async ({ page }) => {
   await page.goto(route);
@@ -26,7 +26,7 @@ test("each theme alternates card surfaces with contrasting borders and readable 
 });
 
 test("loading keeps layout stable and toasts stay local without covering the platform alert", async ({ page }) => {
-  await page.goto("/v2-ui-lab");
+  await page.goto("/v1-ui-lab");
   await page.getByRole("link", { name: "Surfaces" }).click();
   await expect(page).toHaveURL(route);
   const region = page.getByRole("region", { name: "Dark", exact: true });

@@ -2,7 +2,7 @@ import { sign } from "hono/jwt";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createOmniChatHandler, serveOmniChat, type OmniChatServerOptions } from "../../../src/server";
 
-const backendUrl = "https://rail.example/v2/";
+const backendUrl = "https://rail.example/v1/";
 const upstream = vi.fn<(request: Request) => Promise<Response>>();
 const request = (path = "/api/chat", init?: RequestInit) => new Request("https://host.example" + path, init);
 
@@ -27,7 +27,7 @@ test("the App Router methods share a standalone Fetch handler and forward the or
     expect(response).toBeInstanceOf(Promise);
     expect(await (await response).text()).toBe("ok");
     const forwarded = upstream.mock.lastCall?.[0];
-    expect(forwarded?.url).toBe("https://rail.example/v2/sessions/a%2Fb?q=a%20b&q=c");
+    expect(forwarded?.url).toBe("https://rail.example/v1/sessions/a%2Fb?q=a%20b&q=c");
     expect(forwarded?.method).toBe(method);
     expect(await forwarded?.text()).toBe(body ?? "");
     expect(forwarded?.redirect).toBe("manual");
@@ -43,7 +43,7 @@ test("a literal mount matches its root and descendants only, keeping the configu
   await handler(request("/api/v1.0"));
   await handler(request("/api/v1.0//other.example/chat"));
   expect(upstream.mock.calls.map(([req]) => req.url)).toEqual([
-    "https://rail.example/v2/", "https://rail.example/v2//other.example/chat",
+    "https://rail.example/v1/", "https://rail.example/v1//other.example/chat",
   ]);
 });
 
@@ -55,7 +55,7 @@ test("root-mounted handlers pass through status, headers and response streams", 
   expect(upstream.mock.lastCall?.[0].url).toBe("https://rail.example/events");
   expect(response.status).toBe(202);
   expect(response.headers.get("content-type")).toBe("text/event-stream");
-  expect(response.body).toBe(result.body);
+  expect(response.body).not.toBe(result.body);
   expect(await response.text()).toBe("data: ready\n\n");
 });
 
@@ -91,8 +91,8 @@ test("only protocol headers and trusted identity are forwarded, independently on
   const byPath = new Map(upstream.mock.calls.map(([req]) => [new URL(req.url).pathname, Object.fromEntries(req.headers)]));
   const common = { accept: "text/event-stream", "content-type": "application/json", "idempotency-key": "unique",
     "if-match": "v1", "last-event-id": "4" };
-  expect(byPath.get("/v2/a")).toEqual({ ...common, "x-user-id": "alice", "x-user-name": "Alice" });
-  expect(byPath.get("/v2/b")).toEqual(common);
+  expect(byPath.get("/v1/a")).toEqual({ ...common, "x-user-id": "alice", "x-user-name": "Alice" });
+  expect(byPath.get("/v1/b")).toEqual(common);
 });
 
 test("legacy custom middleware runs in order before API key and bearer checks", async () => {

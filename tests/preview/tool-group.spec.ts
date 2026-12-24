@@ -8,7 +8,7 @@ function top(element: Locator) {
 test("parallel tool updates keep the open call, sibling and following content in place", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => { errors.push(error.message); });
-  await page.goto("/v2-preview/tools");
+  await page.goto("/v1-preview/tools");
   await page.getByRole("button", { name: "Parallel tools" }).click();
   const summary = page.getByRole("button", { name: /3 tools/ });
   await expect(summary).toHaveAccessibleName("Running 3 tools (2 complete, 1 pending)");

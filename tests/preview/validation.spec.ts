@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("the local A2UI package diagnoses invalid envelopes and clears stale errors", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const panel = page.getByRole("region", { name: "A2UI validation" });
   const result = panel.getByRole("status");
   await expect(result).toHaveText("Accepted");
@@ -29,7 +29,7 @@ test("catalog checks stay offline and literal keys decode without changing the w
     requests.push(route.request().url());
     await route.abort();
   });
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const panel = page.getByRole("region", { name: "A2UI validation" });
   const result = panel.getByRole("status");
   await panel.getByRole("button", { name: "Unicode names" }).click();

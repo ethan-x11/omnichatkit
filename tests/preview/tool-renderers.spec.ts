@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test("tool renderer priority, slots, defaults and failure recovery", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => { errors.push(error.message); });
-  await page.goto("/v2-preview/tools");
+  await page.goto("/v1-preview/tools");
   const choose = (name: string) => page.getByRole("button", { name, exact: true }).click();
   await choose("Custom renderers");
   const panel = page.getByRole("region", { name: "Renderer priority" });

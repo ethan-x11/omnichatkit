@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
-const library = readFileSync("temp/preview-project/frontend/.yalc/omnichatkit/dist/styles.css", "utf8");
+const library = readFileSync("temp/preview-project/frontend-modules-test/.yalc/omnichatkit/dist/styles.css", "utf8");
 
 test("the linked stylesheet is standalone, scoped and overridable by earlier host CSS", async ({ page }) => {
   expect(library).not.toMatch(/@import|@theme|@tailwind/);

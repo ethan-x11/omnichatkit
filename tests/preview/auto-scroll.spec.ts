@@ -7,7 +7,7 @@ function bottomGap(feed: Locator) {
 
 test("new updates follow the bottom, preserve reading position and resume on jump", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/v2-ui-lab/motion");
+  await page.goto("/v1-ui-lab/motion");
   const light = page.getByRole("region", { name: "Light", exact: true });
   const feed = light.getByRole("region", { name: "Trip updates, light" });
   const jump = light.getByRole("button", { name: "Jump to latest" });
@@ -37,7 +37,7 @@ test("new updates follow the bottom, preserve reading position and resume on jum
 
 test("reduced motion keeps the jump stationary and the running label accessible", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/v2-ui-lab/motion");
+  await page.goto("/v1-ui-lab/motion");
   const dark = page.getByRole("region", { name: "Dark", exact: true });
   await expect(dark.getByText("Reduced motion")).toBeVisible();
   await dark.getByRole("button", { name: "Start stream" }).click();

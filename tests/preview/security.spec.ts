@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("security checks block risky input and require explicit SVG consent", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const panel = page.getByRole("region", { name: "Regex and media checks" });
   const input = panel.getByRole("textbox");
   const status = panel.getByRole("status");

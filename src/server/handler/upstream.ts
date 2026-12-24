@@ -1,4 +1,16 @@
+import { identityHeaders, type ServerRequestContext } from "../middleware/identity";
 import { protocolHeaders } from "../middleware/origin";
+import { relay } from "../proxy/relay";
+
+export interface UpstreamContext extends ServerRequestContext {
+  /** Final backend URL, including the client-controlled path suffix and query. */
+  readonly url: string;
+}
+
+type Credentials = { headers: HeadersInit };
+export type ResolveUpstream = (context: UpstreamContext) => Credentials | Promise<Credentials>;
+
+const reserved = new Set([...identityHeaders, ...protocolHeaders, "host", "connection", "content-length", "transfer-encoding"]);
 
 export function parseBackend(value: string) {
   const url = URL.parse(value);
@@ -8,7 +20,11 @@ export function parseBackend(value: string) {
   return url;
 }
 
-export async function forward(request: Request, backend: URL, base: string, headers: Headers, body: BodyInit | null) {
+export async function forward(
+  context: ServerRequestContext, backend: URL, base: string, headers: Headers, body: BodyInit | null,
+  resolve?: ResolveUpstream,
+) {
+  const { request } = context;
   const incoming = new URL(request.url);
   const target = new URL(backend);
   // Assign the pathname rather than resolving a client-controlled URL against the backend.
@@ -19,19 +35,20 @@ export async function forward(request: Request, backend: URL, base: string, head
     if (value !== null) headers.set(key, value);
   }
 
-  const timeout = new AbortController();
-  const timer = setTimeout(() => { timeout.abort(); }, 30_000);
-  try {
-    const init: RequestInit = {
-      method: request.method, headers, body, redirect: "manual",
-      signal: AbortSignal.any([request.signal, timeout.signal]),
-    };
-    return await fetch(new Request(target, init));
-  } catch {
-    const expired = timeout.signal.aborted;
-    return Response.json({ error: expired ? "Backend timeout" : "Backend unavailable" }, { status: expired ? 504 : 502 });
-  } finally {
-    // Only bound the wait for headers. A streamed response may run much longer.
-    clearTimeout(timer);
+  const secretNames: string[] = [];
+  if (resolve && !request.signal.aborted) {
+    try {
+      const result = await resolve({ ...context, url: target.href });
+      const supplied: unknown = result.headers;
+      if (typeof supplied !== "object" || supplied === null) throw new TypeError("Missing upstream headers");
+      for (const [name, value] of new Headers(result.headers)) {
+        if (reserved.has(name) || !value) throw new TypeError("Invalid upstream header");
+        secretNames.push(name);
+        headers.set(name, value);
+      }
+    } catch {
+      return Response.json({ error: "Upstream configuration failed" }, { status: 500 });
+    }
   }
+  return relay(request, target, headers, body, secretNames);
 }

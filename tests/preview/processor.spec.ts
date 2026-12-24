@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("surface stream binds inline data, defers a child, rejects cycles and reuses a deleted ID", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const panel = page.getByRole("region", { name: "Surface lifecycle" });
   const button = (name: string) => panel.getByRole("button", { name });
   const status = panel.getByRole("status");

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("the mixed catalog preview shares schema and data independently", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const panel = page.getByRole("region", { name: "Catalog sharing" });
   const send = panel.getByRole("button", { name: "Send test action" });
   const schema = panel.getByLabel("Accept inline catalogs");

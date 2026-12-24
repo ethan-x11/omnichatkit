@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator } from "@playwright/test";
 
-const route = "/v2-ui-lab/motion";
+const route = "/v1-ui-lab/motion";
 
 function markerOffset(trip: Locator) {
   return trip.evaluate(node => {
@@ -16,7 +16,7 @@ function markerOffset(trip: Locator) {
 
 test("each motion scope advances independently and supports keyboard restart", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/v2-ui-lab");
+  await page.goto("/v1-ui-lab");
   await page.getByRole("link", { name: "Motion", exact: true }).click();
   await expect(page).toHaveURL(route);
   await expect(page.getByText("Standard motion")).toHaveCount(3);

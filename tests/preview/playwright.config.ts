@@ -9,7 +9,7 @@ export default defineConfig({
   use: { baseURL },
   webServer: {
     command: "node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 5174",
-    cwd: "../../temp/preview-project/frontend",
+    cwd: "../../temp/preview-project/frontend-modules-test",
     url: baseURL,
   },
 });

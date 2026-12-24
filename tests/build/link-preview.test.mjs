@@ -10,9 +10,9 @@ import { linkPreview } from "../../scripts/link-preview.mjs";
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "omnichatkit preview "));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const preview = join(root, "temp/preview-project/frontend");
+  const preview = join(root, "temp/preview-project/frontend-modules-test");
   const local = join(preview, ".yalc/omnichatkit");
-  const pkg = { name: "omnichatkit", version: "2.0.0", exports: { ".": "./dist/index.js" } };
+  const pkg = { name: "omnichatkit", version: "1.0.0", exports: { ".": "./dist/index.js" } };
   const app = { name: "omnichatkit-preview", private: true, dependencies: { omnichatkit: "file:.yalc/omnichatkit" } };
   mkdirSync(preview, { recursive: true });
   writeFileSync(join(root, "package.json"), JSON.stringify(pkg));
@@ -32,7 +32,7 @@ function fixture(t) {
     } else {
       assert.equal(cwd, preview);
       if (command.startsWith("yalc add ")) {
-        assert.match(command, /^yalc add omnichatkit@2\.0\.0 --pure --no-scripts$/);
+        assert.match(command, /^yalc add omnichatkit@1\.0\.0 --pure --no-scripts$/);
         mkdirSync(join(local, "dist"), { recursive: true });
         for (const path of ["package.json", "dist/index.js"]) {
           copyFileSync(join(root, path), join(local, path));

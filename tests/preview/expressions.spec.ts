@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("ticket expressions resolve template rows and recover from an errored check", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const panel = page.getByRole("region", { name: "A2UI expressions" });
   await expect(panel).toContainText("Kyoto · Available");
   await expect(panel.locator("dd")).toHaveText(["45 USD", "Rail, Bus", "“TRUE”", "true"]);

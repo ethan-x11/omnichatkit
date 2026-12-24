@@ -109,7 +109,7 @@ dist
 # vuepress build output
 .vuepress/dist
 
-# vuepress v2.x temp and cache directory
+# vuepress temp and cache directory
 .temp
 
 # Docusaurus cache and generated files
@@ -130,7 +130,7 @@ dist
 # Stores VSCode versions used for testing VSCode extensions
 .vscode-test
 
-# yarn v2
+# yarn
 .yarn/cache
 .yarn/unplugged
 .yarn/build-state.yml
@@ -157,7 +157,4 @@ dist
 AGENTS.md
 Checkpoints.md
 dev-docs/
-temp/*
-!temp/preview-project/
-temp/preview-project/*
-!temp/preview-project/frontend/
+temp/

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("a registered catalog card links live preference errors and clears them after keyboard edits", async ({ page }) => {
-  await page.goto("/v2-a2ui-lab/controls");
+  await page.goto("/v1-a2ui-lab/controls");
   const summary = page.getByRole("group", { name: "Seat summary" });
   await expect(summary).toHaveAttribute("aria-live", "polite");
   await expect(summary).toContainText("2 seats · Window");
@@ -20,7 +20,7 @@ test("a registered catalog card links live preference errors and clears them aft
 });
 
 test("catalog editors and incoming passenger data share one surface model", async ({ page }) => {
-  await page.goto("/v2-a2ui-lab/controls");
+  await page.goto("/v1-a2ui-lab/controls");
   const model = page.locator("pre");
   const passenger = page.getByLabel("Passenger", { exact: true });
   const reserve = page.getByRole("button", { name: "Reserve seats" });
@@ -49,7 +49,7 @@ test("catalog editors and incoming passenger data share one surface model", asyn
 });
 
 test("reservations show progress, recover from rejection and accept a retry", async ({ page }) => {
-  await page.goto("/v2-a2ui-lab/controls");
+  await page.goto("/v1-a2ui-lab/controls");
   const reserve = page.getByRole("button", { name: "Reserve seats" });
   const foreground = await reserve.evaluate(el => getComputedStyle(el).color);
   await expect(reserve.locator("span")).toHaveCSS("color", foreground);

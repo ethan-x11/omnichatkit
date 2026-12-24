@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("a delayed root keeps the conversation interactive and displays the latest ticket", async ({ page }) => {
-  await page.goto("/v2-a2ui-lab/canvas");
+  await page.goto("/v1-a2ui-lab/canvas");
   const passenger = page.getByRole("textbox", { name: "Passenger" });
   await passenger.fill("Jordan");
   await page.getByRole("button", { name: "Simulate loading" }).click();
@@ -22,7 +22,7 @@ test("a delayed root keeps the conversation interactive and displays the latest 
 test("a failed custom renderer can be inspected and retried without losing edits or focus in the other tab", async ({ page }) => {
   const uncaught: string[] = [];
   page.on("pageerror", error => { uncaught.push(error.message); });
-  await page.goto("/v2-a2ui-lab/canvas");
+  await page.goto("/v1-a2ui-lab/canvas");
   await page.getByRole("button", { name: "Take a later train" }).click();
   await page.getByRole("button", { name: "Tabs" }).click();
   const passenger = page.getByRole("textbox", { name: "Passenger" });

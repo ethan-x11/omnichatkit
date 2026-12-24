@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createOmniChatHandler, type OmniChatIdentity } from "../../../src/server";
 
 const origin = "https://chat.example:8443";
-const backendUrl = "https://agent.example/v2";
+const backendUrl = "https://agent.example/v1";
 const identitySigningKey = "omnichatkit-test-only-signing-key";
 const cors = { origins: [origin], credentials: true };
 const identity = { userId: "alice", tenantId: "rail", roles: ["agent", "editor"] };
@@ -84,7 +84,7 @@ test("the proxy overrides upstream CORS without losing stream, status, ETag or V
   const handler = createOmniChatHandler({ backendUrl, cors });
   const result = new Response("event", { status: 202, headers: {
     "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Expose-Headers": "*",
-    Vary: "Accept", ETag: "v2",
+    Vary: "Accept", ETag: "updated",
   } });
   upstream.mockResolvedValueOnce(result);
   const response = await handler(request({ origin }));
@@ -93,7 +93,7 @@ test("the proxy overrides upstream CORS without losing stream, status, ETag or V
   expect(response.headers.has("access-control-allow-headers")).toBe(false);
   expect(response.headers.get("access-control-expose-headers")).toBe("ETag, Retry-After");
   expect(response.headers.get("vary")).toBe("Accept, Origin");
-  expect(response.headers.get("etag")).toBe("v2");
+  expect(response.headers.get("etag")).toBe("updated");
   expect(await response.text()).toBe("event");
 });
 

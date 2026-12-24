@@ -12,7 +12,7 @@ async function request(panel: Locator, seats: number) {
 test("the two embedded chats isolate pending decisions, streamed replies and A2UI actions", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.goto("/v2-preview");
+  await page.goto("/v1-preview");
   const morning = page.getByRole("region", { name: "Coastal Express", exact: true });
   const evening = page.getByRole("region", { name: "Moonlight Limited", exact: true });
   await expect(morning.getByRole("region", { name: "Coastal Express messages" })).toBeVisible();
@@ -46,7 +46,7 @@ test("the two embedded chats isolate pending decisions, streamed replies and A2U
 });
 
 test("the same chat works across all six layouts and keeps its history", async ({ page }) => {
-  await page.goto("/v2-preview");
+  await page.goto("/v1-preview");
   const controls = page.getByRole("group", { name: "Chat layout" });
   const panel = page.getByRole("dialog", { name: "Coastal Express" });
   const morning = page.getByRole("region", { name: "Coastal Express", exact: true });

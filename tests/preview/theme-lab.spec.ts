@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { compile } from "tailwindcss";
 
-const route = "/v2-ui-lab";
+const route = "/v1-ui-lab";
 const scope = "[data-omnichat-root]";
 
 test("the lab renders all three scopes on the server", async ({ browser }) => {
@@ -50,7 +50,7 @@ test("the lab updates live previews without changing the host and respects Tailw
   expect(await hues()).toEqual(initial);
   expect(await host()).toEqual(before);
 
-  const tokens = readFileSync("temp/preview-project/frontend/.yalc/omnichatkit/dist/tokens.css", "utf8");
+  const tokens = readFileSync("temp/preview-project/frontend-modules-test/.yalc/omnichatkit/dist/tokens.css", "utf8");
   const compiler = await compile(tokens + "\n@tailwind utilities;");
   const utility = "bg-oc-surface-raised";
   const light = roots.first();

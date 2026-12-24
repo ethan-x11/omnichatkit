@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("trip edits respect pointer escapes and failed writes preserve the displayed model", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const panel = page.getByRole("region", { name: "A2UI data model" });
   const result = panel.getByRole("status");
   const json = panel.locator("pre");

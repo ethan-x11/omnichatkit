@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 async function preview(page: Page) {
-  await page.goto("/v2-preview/layouts");
+  await page.goto("/v1-preview/layouts");
   const mode = page.getByRole("combobox", { name: "Layout" });
   const dock = page.getByRole("combobox", { name: "Dock" });
   const launch = page.getByRole("button", { name: "Open rail assistant" });

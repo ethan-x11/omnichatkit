@@ -5,7 +5,7 @@ test("inspect tool arguments and switch between local results", async ({ page, c
   const errors: string[] = [];
   page.on("pageerror", error => { errors.push(error.message); });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/v2-preview/tools");
+  await page.goto("/v1-preview/tools");
   const select = (name: string) => page.getByRole("button", { name, exact: true }).click();
   const header = page.getByRole("button", { name: /Find departures/ });
   const args = page.getByRole("region", { name: "Arguments" });

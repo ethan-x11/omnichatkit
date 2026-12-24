@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("catalog tabs retain edits and the native modal contains keyboard focus", async ({ page }) => {
-  await page.goto("/v2-a2ui-lab/layout");
+  await page.goto("/v1-a2ui-lab/layout");
   const summary = page.getByRole("tab", { name: "Overview" });
   await summary.press("ArrowRight");
   const seats = page.getByRole("tab", { name: "Seat plan" });
@@ -35,7 +35,7 @@ test("catalog tabs retain edits and the native modal contains keyboard focus", a
 });
 
 test("a live list switches at 101 items and scrolls to the final template in both directions", async ({ page }) => {
-  await page.goto("/v2-a2ui-lab/layout");
+  await page.goto("/v1-a2ui-lab/layout");
   const viewport = page.getByRole("region", { name: "Train stops" });
   const items = viewport.getByRole("listitem");
   await expect(items).toHaveCount(100);

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { renderedContrast } from "./contrast";
 
-const route = "/v2-ui-lab/forms";
+const route = "/v1-ui-lab/forms";
 
 test("forms in all themes have distinct names and pass accessibility checks", async ({ page }) => {
   await page.goto(route);
@@ -23,7 +23,7 @@ test("forms in all themes have distinct names and pass accessibility checks", as
 });
 
 test("preferences respond to keyboard input, validate and reset independently", async ({ page }) => {
-  await page.goto("/v2-ui-lab");
+  await page.goto("/v1-ui-lab");
   await page.getByRole("link", { name: "Forms" }).click();
   await expect(page).toHaveURL(route);
   const dark = page.getByRole("region", { name: "Dark", exact: true });

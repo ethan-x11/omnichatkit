@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const route = "/v2-ui-lab/overlays";
+const route = "/v1-ui-lab/overlays";
 const themes = ["Light", "Dark", "High contrast"];
 
 test("modal overlays contain keyboard focus, retain their theme and restore focus on Escape", async ({ page }) => {
@@ -31,7 +31,7 @@ test("modal overlays contain keyboard focus, retain their theme and restore focu
 });
 
 test("drawer selections stay local, the handle dismisses, and backdrop clicks close the sheet", async ({ page }) => {
-  await page.goto("/v2-ui-lab");
+  await page.goto("/v1-ui-lab");
   await page.getByRole("link", { name: "Overlays" }).click();
   await expect(page).toHaveURL(route);
   const region = page.getByRole("region", { name: "Dark", exact: true });

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("function routing pairs replies and blocks renderer-only calls inside templates", async ({ page }) => {
-  await page.goto("/v2-smoke");
+  await page.goto("/v1-smoke");
   const panel = page.getByRole("region", { name: "Function routing" });
   const button = (name: string) => panel.getByRole("button", { name });
   const status = panel.getByRole("status");
