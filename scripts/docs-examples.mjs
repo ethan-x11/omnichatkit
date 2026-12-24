@@ -47,11 +47,11 @@ export function exampleName({ lang, code }) {
 // The preview serves these paths itself. Everything else in an example stays as the reader sees it.
 const local = code => code.replaceAll('"/api/', '"/v1-docs/api/').replaceAll('"/media/', '"/catalog/');
 
-/** Copy the examples from both READMEs into the local Next.js preview, so /v1-docs renders exactly what they show. */
+/** Copy the examples from the README and the guides into the local Next.js preview, so /v1-docs renders exactly what they show. */
 export async function writePreview(root) {
   const target = new URL("temp/preview-project/frontend-modules-test/app/v1-docs/examples/", root);
   const items = [];
-  for (const [path, prefix] of [["README.md", "Quickstart"], ["docs/README.md", ""]]) {
+  for (const [path, prefix] of [["README.md", "Quickstart"], ["docs/guides.md", ""]]) {
     for (const { title, examples } of readDocument(await readFile(new URL(path, root), "utf8"))) {
       for (const example of examples) {
         const name = exampleName(example);
@@ -74,7 +74,7 @@ export async function writePreview(root) {
   }
   await writeFile(new URL("index.ts", target), `"use client";
 
-// Generated from README.md and docs/README.md by "pnpm docs:preview". Do not edit.
+// Generated from README.md and docs/guides.md by "pnpm docs:preview". Do not edit.
 import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
 

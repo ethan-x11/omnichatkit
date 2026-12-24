@@ -1,6 +1,6 @@
 # OmniChatKit components and guides
 
-This is the detailed guide to `omnichatkit@1`. If you are installing it for the first time, start with the [quickstart](../README.md).
+This is the detailed guide to `omnichatkit@1`. If you are installing it for the first time, start with the [package README](../README.md).
 
 ## Contents
 
@@ -55,7 +55,7 @@ import "omnichatkit/styles.css";
 - React and React DOM `^19.2.0` are peer dependencies. Tailwind CSS is not required.
 - The components run in the browser. In the Next.js App Router, start each file that uses them with `"use client"`. The examples below leave that line out.
 - The examples also leave out the stylesheet import after this point.
-- In the examples, `/api/chat` is an endpoint in your app. The [quickstart](../README.md#add-a-chat) has a minimal one.
+- In the examples, `/api/chat` is an endpoint in your app. The [README](../README.md#basic-usage) has a minimal one.
 
 ### Entry points
 
@@ -642,7 +642,31 @@ export function HeadlessChat() {
 }
 ```
 
-`startStream` runs registered tools and applies A2UI messages, as `ChatManager` does. Outside React, `createOmniChatStore` from `omnichatkit/core` provides the same state. Pass that store to `OmniChatProvider` to share it.
+`startStream` runs registered tools and applies A2UI messages, as `ChatManager` does. Outside React, `createOmniChatStore` from `omnichatkit/core` provides the same state. Pass that store to `OmniChatProvider` to share it, as in this example.
+
+```tsx
+import { ChatManager, OmniChatProvider, useChatStore } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import { createOmniChatStore } from "omnichatkit/core";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const store = createOmniChatStore({ instanceId: "trip-chat" });
+
+function Status() {
+  const status = useChatStore(state => state.stream.status);
+  const count = useChatStore(state => Object.keys(state.messagesById).length);
+  return <p>{count} messages, {status}</p>;
+}
+
+export function ChatWithStatus() {
+  return (
+    <OmniChatProvider config={{ transport }} store={store}>
+      <Status />
+      <ChatManager />
+    </OmniChatProvider>
+  );
+}
+```
 
 ### Replace parts of the chat
 

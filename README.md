@@ -1,18 +1,47 @@
 # OmniChatKit
 
-OmniChatKit is a React library for building AI chat. Use the complete `OmniChat` interface, or compose your own from its provider, components, hooks and store. It connects to agents over AG-UI, A2A, MCP or plain chat endpoints, and renders A2UI v1.0 interfaces that an agent sends.
+OmniChatKit is a React library for building AI chat. It gives you a complete chat interface that you can add with one component, and the parts to build your own. It connects to agents over AG-UI, A2A, MCP or plain chat endpoints, and renders interfaces that an agent sends with A2UI v1.0.
 
+- [Overview](#overview)
+- [Requirements](#requirements)
 - [Install](#install)
-- [Add a chat](#add-a-chat)
+- [Basic usage](#basic-usage)
 - [Compose your own chat](#compose-your-own-chat)
 - [Render A2UI](#render-a2ui)
 - [Keep credentials on the server](#keep-credentials-on-the-server)
 - [Package entry points](#package-entry-points)
-- [Component reference and guides](docs/README.md)
+- [Documentation](#documentation)
+- [License](#license)
+
+## Overview
+
+| Feature | What you get |
+| --- | --- |
+| [Layouts](docs/guides.md#choose-a-layout) | Embedded, floating, drawer and sheet chats that adapt to narrow screens |
+| [Messages](docs/guides.md#start-a-chat) | Streaming Markdown, reasoning, editing, regenerating and branches |
+| [Sessions](docs/guides.md#save-sessions) | A searchable history, saved in memory, through your API or with your own adapter |
+| [Models](docs/guides.md#choose-a-model) | A model picker with reasoning and other parameters |
+| [Input](docs/guides.md#accept-attachments) | Attachments and [voice input](docs/guides.md#add-voice-input) |
+| [Tools](docs/guides.md#run-tools-and-ask-for-approval) | Tools that run in the browser or on your server, with user approval |
+| [A2UI](docs/guides.md#render-a2ui-surfaces) | Forms, cards and other surfaces from your agent, with 18 built-in components and [custom catalogs](docs/guides.md#add-a-custom-catalog) |
+| [Theming](docs/guides.md#theming) | Light, dark and high-contrast themes, accent colors, CSS variables and [replaceable parts](docs/guides.md#replace-parts-of-the-chat) |
+| [Server](docs/guides.md#server-configuration) | A proxy that keeps credentials out of the browser |
+
+You can use it at three levels:
+
+- **`OmniChat`** is the complete interface. Start here.
+- **`OmniChatProvider` and the chat components** let you arrange the parts in your own layout.
+- **Hooks and the store** let you build your own interface, with or without React.
+
+## Requirements
+
+- React and React DOM `^19.2.0`
+- An endpoint that streams replies from your agent
+- Node.js 22 or later, if you use `omnichatkit/server` in Node.js
+
+Tailwind CSS is not required.
 
 ## Install
-
-OmniChatKit requires React and React DOM `^19.2.0` in your app.
 
 ```sh
 npm install omnichatkit react react-dom
@@ -24,7 +53,7 @@ Import the stylesheet once, for example in your root layout. The styles apply on
 import "omnichatkit/styles.css";
 ```
 
-## Add a chat
+## Basic usage
 
 `OmniChat` needs a transport. This one sends each turn to an AG-UI endpoint in your app.
 
@@ -41,6 +70,8 @@ export function Chat() {
   return <OmniChat transport={transport} title="Travel guide" />;
 }
 ```
+
+The chat fills its container, so give the parent element a height.
 
 The endpoint receives a POST request with a JSON body that contains `threadId`, `runId`, `messages`, `tools`, `state`, `context` and `forwardedProps`. It must answer with a `text/event-stream` of AG-UI events and finish with `RUN_FINISHED`, or `RUN_ERROR` if the run fails.
 
@@ -65,7 +96,7 @@ export async function POST(request: Request) {
 }
 ```
 
-If your backend does not speak AG-UI, choose [another adapter](docs/README.md#adapters).
+If your backend does not speak AG-UI, choose [another adapter](docs/guides.md#adapters).
 
 ## Compose your own chat
 
@@ -89,33 +120,7 @@ export function ChatPanel() {
 }
 ```
 
-For a headless chat, keep the provider and read its state with hooks. You can also create the store yourself and share it with code outside React.
-
-```tsx
-"use client";
-
-import { ChatManager, OmniChatProvider, useChatStore } from "omnichatkit";
-import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
-import { createOmniChatStore } from "omnichatkit/core";
-
-const transport = createAGUIAdapter({ url: "/api/chat" });
-const store = createOmniChatStore({ instanceId: "trip-chat" });
-
-function Status() {
-  const status = useChatStore(state => state.stream.status);
-  const count = useChatStore(state => Object.keys(state.messagesById).length);
-  return <p>{count} messages, {status}</p>;
-}
-
-export function ChatWithStatus() {
-  return (
-    <OmniChatProvider config={{ transport }} store={store}>
-      <Status />
-      <ChatManager />
-    </OmniChatProvider>
-  );
-}
-```
+You can also [build a headless chat](docs/guides.md#build-a-headless-chat) that uses only the hooks and the store.
 
 ## Render A2UI
 
@@ -147,52 +152,7 @@ An agent can send an A2UI v1.0 surface with its reply. Over AG-UI, put the messa
 }
 ```
 
-If your agent returns the surface as a tool result, name the tool with the optional `a2ui` prop. `identifier` selects a field in the result by name or JSON Pointer.
-
-```tsx
-"use client";
-
-import { OmniChat } from "omnichatkit";
-import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
-
-const transport = createAGUIAdapter({ url: "/api/chat" });
-
-export function TrainChat() {
-  return <OmniChat transport={transport} a2ui={{ toolName: "lookupTrain", identifier: "/display/ui" }} />;
-}
-```
-
-To let agents use your own components, register a custom catalog next to the built-in Basic Catalog.
-
-```tsx
-"use client";
-
-import { OmniChat } from "omnichatkit";
-import { defineCatalog } from "omnichatkit/a2ui";
-import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
-
-const transport = createAGUIAdapter({ url: "/api/chat" });
-
-const travel = defineCatalog({
-  catalogId: "https://example.com/catalogs/travel",
-  schema: {
-    components: {
-      FlightBadge: {
-        type: "object",
-        properties: { component: { const: "FlightBadge" }, flight: { type: "string" } },
-        required: ["component", "flight"],
-      },
-    },
-  },
-  components: { FlightBadge: item => <strong>{String(item.flight)}</strong> },
-});
-
-export function TravelChat() {
-  return <OmniChat transport={transport} a2uiCatalogs={[travel]} />;
-}
-```
-
-The agent selects it with `"@catalogId": "https://example.com/catalogs/travel"` on a component, or with `catalogId` on the whole surface.
+The guides explain how to [display a tool result as a surface](docs/guides.md#display-a-tool-result-as-a2ui) and [add your own components](docs/guides.md#add-a-custom-catalog).
 
 ## Keep credentials on the server
 
@@ -213,7 +173,7 @@ const handler = createOmniChatHandler({
 export { handler as GET, handler as POST, handler as OPTIONS };
 ```
 
-A request to `/api/chat` goes to `AGENT_URL` plus `/chat`. By default the proxy only accepts same-origin browser requests. It does not sign users in, so add `authenticate` and `rateLimit` before you expose it. See [server configuration](docs/README.md#server-configuration).
+A request to `/api/chat` goes to `AGENT_URL` plus `/chat`. By default the proxy only accepts same-origin browser requests. It does not sign users in, so add `authenticate` and `rateLimit` before you expose it. See [server configuration](docs/guides.md#server-configuration).
 
 ## Package entry points
 
@@ -233,8 +193,15 @@ A request to `/api/chat` goes to `AGENT_URL` plus `/chat`. By default the proxy 
 | `omnichatkit/styles.css` | Compiled styles |
 | `omnichatkit/tokens.css` | Design tokens for Tailwind CSS v4 apps |
 
-## Learn more
+## Documentation
 
-The [component reference and guides](docs/README.md) cover every component, layouts, sessions, models, attachments, voice input, tools, approvals, theming and troubleshooting.
+The [components and guides](docs/guides.md) document has a section with an example for every component.
+
+- [Guides](docs/guides.md#guides) for common tasks, from layouts to [troubleshooting](docs/guides.md#troubleshooting)
+- [Chat components](docs/guides.md#chat-components) and [hooks](docs/guides.md#hooks)
+- [UI primitives](docs/guides.md#ui-primitives) and [motion components](docs/guides.md#motion-components)
+- [A2UI Basic Catalog](docs/guides.md#a2ui-basic-catalog) and [A2UI engine](docs/guides.md#a2ui-engine)
+
+## License
 
 OmniChatKit is available under the [Apache-2.0 license](LICENSE).

@@ -61,11 +61,9 @@ test("the quickstart chat answers and confirms an A2UI action", async ({ page })
   await accessible(page);
 });
 
-test("a named tool result and custom catalogs render their surfaces", async ({ page }) => {
+test("a named tool result and a custom catalog render their surfaces", async ({ page }) => {
   await ask(page, "TrainChat", "Find a train");
   await expect(example(page).getByText("Platform 6", { exact: true })).toBeVisible();
-  await ask(page, "QuickstartTravelChat", "Show my flight");
-  await expect(example(page).getByText("NH 204", { exact: true })).toBeVisible();
   await ask(page, "SeatChat", "Which seats are free?");
   await button(page, "12B").click();
   await expect(example(page).getByRole("heading", { name: "Seat 12B selected" })).toBeVisible();
