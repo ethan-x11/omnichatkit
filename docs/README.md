@@ -1,61 +1,32 @@
 # OmniChatKit
 
-OmniChatKit is a React library for building AI chat. It gives you a complete chat interface that you can add with one component, and the parts to build your own. It connects to agents over AG-UI, A2A, MCP or plain chat endpoints, and renders interfaces that an agent sends with A2UI v1.0.
+OmniChatKit brings AI chat to React apps. Connect a backend to `<OmniChat />` to stream Markdown replies, show tool calls, and let users edit messages or explore alternate answers. Agents can also send interactive cards and forms using A2UI v1.0.
 
-- [Overview](#overview)
-- [Requirements](#requirements)
-- [Install](#install)
-- [Basic usage](#basic-usage)
-- [Compose your own chat](#compose-your-own-chat)
-- [Render A2UI](#render-a2ui)
-- [Keep credentials on the server](#keep-credentials-on-the-server)
-- [Package entry points](#package-entry-points)
-- [Documentation](#documentation)
-- [License](#license)
+[Install](#install) · [Quickstart](#basic-usage) · [Adapters](#connect-a-backend) · [Customization](#customize-the-chat) · [A2UI](#render-a2ui) · [Server setup](#keep-credentials-on-the-server) · [Reference](#documentation)
 
-## Overview
-
-| Feature | What you get |
+| What you want to build | Start with |
 | --- | --- |
-| [Layouts](guides.md#choose-a-layout) | Embedded, floating, drawer and sheet chats that adapt to narrow screens |
-| [Messages](guides.md#start-a-chat) | Streaming Markdown, reasoning, editing, regenerating and branches |
-| [Sessions](guides.md#save-sessions) | A searchable history, saved in memory, through your API or with your own adapter |
-| [Models](guides.md#choose-a-model) | A model picker with reasoning and other parameters |
-| [Input](guides.md#accept-attachments) | Attachments and [voice input](guides.md#add-voice-input) |
-| [Tools](guides.md#run-tools-and-ask-for-approval) | Tools that run in the browser or on your server, with user approval |
-| [A2UI](guides.md#render-a2ui-surfaces) | Forms, cards and other surfaces from your agent, with 18 built-in components and [custom catalogs](guides.md#add-a-custom-catalog) |
-| [Theming](guides.md#theming) | Light, dark and high-contrast themes, accent colors, CSS variables and [replaceable parts](guides.md#replace-parts-of-the-chat) |
-| [Server](guides.md#server-configuration) | A proxy that keeps credentials out of the browser |
-
-You can use it at three levels:
-
-- **`OmniChat`** is the complete interface. Start here.
-- **`OmniChatProvider` and the chat components** let you arrange the parts in your own layout.
-- **Hooks and the store** let you build your own interface, with or without React.
-
-## Requirements
-
-- React and React DOM `^19.2.0`
-- An endpoint that streams replies from your agent
-- Node.js 22 or later, if you use `omnichatkit/server` in Node.js
-
-Tailwind CSS is not required.
+| A chat panel, floating widget, drawer, or sheet | [`OmniChat`](#basic-usage) |
+| A chat with your own header, navigation, and page layout | [`OmniChatProvider` and `ChatManager`](#compose-your-own-chat) |
+| A custom interface that uses OmniChatKit for state and streaming | [React hooks or the framework-independent store](guides.md#build-a-headless-chat) |
 
 ## Install
 
+OmniChatKit requires Node.js 22 or later. Install it in an app that uses React and React DOM 19.2 or later in the 19.x series.
+
 ```sh
-npm install omnichatkit react react-dom
+npm install omnichatkit@1
 ```
 
-Import the stylesheet once, for example in your root layout. The styles apply only inside OmniChatKit components.
-
-```ts
-import "omnichatkit/styles.css";
-```
+Import `omnichatkit/styles.css` once in your app. The package includes compiled styles, so Tailwind CSS is optional.
 
 ## Basic usage
 
-`OmniChat` needs a transport. This one sends each turn to an AG-UI endpoint in your app.
+This Next.js App Router example runs locally without a model or API key. The chat sends each message to `/api/chat`, where a small route returns a fixed reply as AG-UI events.
+
+### 1. Add the chat
+
+Save this component as `app/chat/Chat.tsx`. The default embedded layout fills its parent, so the wrapper sets the height.
 
 ```tsx
 "use client";
@@ -67,26 +38,30 @@ import "omnichatkit/styles.css";
 const transport = createAGUIAdapter({ url: "/api/chat" });
 
 export function Chat() {
-  return <OmniChat transport={transport} title="Travel guide" />;
+  return (
+    <div style={{ height: "min(36rem, 80dvh)" }}>
+      <OmniChat transport={transport} title="Travel guide" />
+    </div>
+  );
 }
 ```
 
-The chat fills its container, so give the parent element a height.
+To serve the chat at `/chat`, put `export { Chat as default } from "./Chat";` in `app/chat/page.tsx`. You can also render `<Chat />` on an existing page.
 
-The endpoint receives a POST request with a JSON body that contains `threadId`, `runId`, `messages`, `tools`, `state`, `context` and `forwardedProps`. It must answer with a `text/event-stream` of AG-UI events and finish with `RUN_FINISHED`, or `RUN_ERROR` if the run fails.
+### 2. Add a local endpoint
 
-This route is enough to try the component. Replace the fixed reply with your agent.
+Create `app/api/chat/route.ts`. The route echoes the thread and run IDs from the request and sends the reply in two text events.
 
 ```ts
-// app/api/chat/route.ts
 export async function POST(request: Request) {
   const { threadId, runId } = await request.json();
+  const messageId = crypto.randomUUID();
   const events = [
     { type: "RUN_STARTED", threadId, runId },
-    { type: "TEXT_MESSAGE_START", messageId: "reply", role: "assistant" },
-    { type: "TEXT_MESSAGE_CONTENT", messageId: "reply", delta: "The next train leaves " },
-    { type: "TEXT_MESSAGE_CONTENT", messageId: "reply", delta: "from **platform 6**." },
-    { type: "TEXT_MESSAGE_END", messageId: "reply" },
+    { type: "TEXT_MESSAGE_START", messageId, role: "assistant" },
+    { type: "TEXT_MESSAGE_CONTENT", messageId, delta: "The next train leaves " },
+    { type: "TEXT_MESSAGE_CONTENT", messageId, delta: "from **platform 6**." },
+    { type: "TEXT_MESSAGE_END", messageId },
     { type: "RUN_FINISHED", threadId, runId },
   ];
   const body = events.map(event => `data: ${JSON.stringify(event)}\n\n`).join("");
@@ -96,17 +71,50 @@ export async function POST(request: Request) {
 }
 ```
 
-If your backend does not speak AG-UI, choose [another adapter](guides.md#adapters).
+### 3. Send a message
+
+Run `npm run dev`, open `/chat`, and ask “Which platform?” You should see the reply below, with the platform in bold.
+
+> The next train leaves from **platform 6**.
+
+If the chat stays busy, check the response in your browser’s Network panel. Each event needs a blank line after it. The stream must end with `RUN_FINISHED` or `RUN_ERROR`.
+
+## Connect a backend
+
+A transport sends messages to your backend and converts its replies into events the UI can render. Pick the adapter that matches your endpoint.
+
+| Backend | Adapter | Import from |
+| --- | --- | --- |
+| AG-UI over server-sent events | [`createAGUIAdapter`](guides.md#ag-ui) | `omnichatkit/adapters/ag-ui` |
+| A2A v1.0 over JSON-RPC | [`createA2AAdapter`](guides.md#a2a) | `omnichatkit/adapters/a2a` |
+| An MCP tool that handles each message | [`createMCPAdapter`](guides.md#mcp) | `omnichatkit/adapters/mcp` |
+| AI SDK UI messages or a custom JSON or SSE response | [`createClassicAdapter`](guides.md#classic) | `omnichatkit/adapters/classic` |
+
+For AG-UI, set the adapter’s `url` to your endpoint or [proxy requests through your server](#keep-credentials-on-the-server). Each turn sends a JSON `POST` with the message history, thread and run IDs, and any tools, state, context, or model parameters. The endpoint returns `text/event-stream`. If you use a different protocol, you can [implement a custom transport](guides.md#custom-transport).
+
+## Customize the chat
+
+| User action | Configuration |
+| --- | --- |
+| Open chat from a floating button | [`display="floating"`](guides.md#choose-a-layout) |
+| Search and reopen conversations | [`sessionStorage`](guides.md#save-sessions) with memory, an API, or a custom adapter |
+| Select a model and adjust thinking | [`modelSelector` and `mapReasoning`](guides.md#choose-a-model) |
+| Receive the whole answer at once | [`streaming={false}`](guides.md#choose-streaming-or-complete-replies) |
+| Attach files or dictate a message | [`acceptedFileTypes`](guides.md#accept-attachments) and [`voiceInput`](guides.md#add-voice-input) |
+| Review a tool call before it runs | [`useToolAction` with `requiresApproval`](guides.md#run-tools-and-ask-for-approval) |
+
+Use [theme tokens](guides.md#theming) for colors and contrast, or [replace individual components](guides.md#replace-parts-of-the-chat) to match your design system.
 
 ## Compose your own chat
 
-Use `OmniChatProvider` when your app controls the layout. Each provider owns one isolated chat.
+To place chat inside an existing page, wrap `ChatManager` in `OmniChatProvider`. The provider owns the conversation state. `ChatManager` renders the message list, pending approvals, and composer.
 
 ```tsx
 "use client";
 
 import { ChatManager, OmniChatProvider } from "omnichatkit";
 import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import "omnichatkit/styles.css";
 
 const transport = createAGUIAdapter({ url: "/api/chat" });
 
@@ -120,11 +128,13 @@ export function ChatPanel() {
 }
 ```
 
-You can also [build a headless chat](guides.md#build-a-headless-chat) that uses only the hooks and the store.
+Each provider creates an isolated store by default. You can also [supply a store and read its state from your own components](guides.md#build-a-headless-chat).
 
 ## Render A2UI
 
-An agent can send an A2UI v1.0 surface with its reply. Over AG-UI, put the message in a `CUSTOM` event named `a2ui`. `OmniChat` and `ChatManager` render it in the conversation without further setup.
+An A2UI surface is an interactive part of a reply. For example, a travel agent can show a boarding card with a **Confirm seat** button. Both `OmniChat` and `ChatManager` render the card inline.
+
+To try it, insert this object into the quickstart’s `events` array just before `RUN_FINISHED`. Add a trailing comma and replace `"boarding"` with `runId` so each turn creates a distinct card.
 
 ```json
 {
@@ -152,38 +162,64 @@ An agent can send an A2UI v1.0 surface with its reply. Over AG-UI, put the messa
 }
 ```
 
-The guides explain how to [display a tool result as a surface](guides.md#display-a-tool-result-as-a2ui) and [add your own components](guides.md#add-a-custom-catalog).
+The AG-UI adapter sends button actions to the chat URL by default. To handle them separately, add `envelopeUrl: "/api/actions"` beside `url` in the call to `createAGUIAdapter`. Then create `app/api/actions/route.ts`.
+
+```ts
+export async function POST(request: Request) {
+  const { envelope } = await request.json();
+  const action = envelope?.action;
+  if (action?.name !== "confirmSeat" || typeof action.surfaceId !== "string") {
+    return new Response(null, { status: 400 });
+  }
+
+  return Response.json([{
+    version: "1.0",
+    updateComponents: {
+      surfaceId: action.surfaceId,
+      components: [
+        { id: "details", component: "Column", children: ["platform"] },
+        { id: "platform", component: "Text", text: "## Seat confirmed" },
+      ],
+    },
+  }]);
+}
+```
+
+Send another message and click **Confirm seat**. The card replaces the platform number with **Seat confirmed** and removes the button. This example only updates the UI. In a booking app, confirm the reservation on the server before returning the update.
+
+You can also [render a field from a tool result](guides.md#display-a-tool-result-as-a2ui) or [register a custom catalog](guides.md#add-a-custom-catalog) alongside the 18 built-in components.
 
 ## Keep credentials on the server
 
-Anything passed to a transport in the browser is public. If your agent needs an API key, mount the proxy from `omnichatkit/server` and add the key there. This example is for the Next.js App Router. The handler takes a standard `Request` and returns a `Response`, so it also works in other server frameworks.
+If your agent requires a private API key, keep the browser pointed at `/api/chat`. Replace the local route in `app/api/chat/route.ts` with the proxy below. Set `AGENT_URL` to the backend’s base URL and `AGENT_API_KEY` to its bearer token in the server environment.
 
 ```ts
-// app/api/[...path]/route.ts
 import { createOmniChatHandler } from "omnichatkit/server";
+
+const { AGENT_URL, AGENT_API_KEY } = process.env;
+if (!AGENT_URL || !AGENT_API_KEY) {
+  throw new Error("Set AGENT_URL and AGENT_API_KEY on the server.");
+}
 
 const handler = createOmniChatHandler({
   basePath: "/api",
-  backendUrl: process.env.AGENT_URL,
+  backendUrl: AGENT_URL,
   resolveUpstream: () => ({
-    headers: { Authorization: `Bearer ${process.env.AGENT_API_KEY ?? ""}` },
+    headers: { Authorization: `Bearer ${AGENT_API_KEY}` },
   }),
 });
 
-export { handler as GET, handler as POST, handler as OPTIONS };
+export { handler as POST, handler as OPTIONS };
 ```
 
-A request to `/api/chat` goes to `AGENT_URL` plus `/chat`. By default the proxy only accepts same-origin browser requests. It does not sign users in, so add `authenticate` and `rateLimit` before you expose it. See [server configuration](guides.md#server-configuration).
+The proxy strips `/api` from the path. With `AGENT_URL=https://agent.example/v1`, a request to `/api/chat` reaches `https://agent.example/v1/chat`. The bearer token authenticates your server to the agent. Configure [user authentication and rate limits](guides.md#server-configuration) before opening the route to users.
 
 ## Package entry points
 
 | Import | Contents |
 | --- | --- |
 | `omnichatkit` | `OmniChat`, `OmniChatProvider`, chat components and hooks |
-| `omnichatkit/adapters/ag-ui` | AG-UI transport |
-| `omnichatkit/adapters/a2a` | A2A v1.0 transport |
-| `omnichatkit/adapters/mcp` | MCP transport |
-| `omnichatkit/adapters/classic` | Transport for AI SDK and custom JSON or SSE endpoints |
+| [Transport adapters](#connect-a-backend) | Separate imports for AG-UI, A2A, MCP, and Classic |
 | `omnichatkit/core` | Store, sessions and model helpers without React |
 | `omnichatkit/a2ui` | A2UI v1.0 processor, catalogs and validators |
 | `omnichatkit/a2ui/catalog-basic` | The 18 Basic Catalog components |
@@ -195,12 +231,11 @@ A request to `/api/chat` goes to `AGENT_URL` plus `/chat`. By default the proxy 
 
 ## Documentation
 
-The [components and guides](guides.md) document has a section with an example for every component.
+The [developer guide](guides.md) includes a working example for every public component.
 
-- [Guides](guides.md#guides) for common tasks, from layouts to [troubleshooting](guides.md#troubleshooting)
-- [Chat components](guides.md#chat-components) and [hooks](guides.md#hooks)
-- [UI primitives](guides.md#ui-primitives) and [motion components](guides.md#motion-components)
-- [A2UI Basic Catalog](guides.md#a2ui-basic-catalog) and [A2UI engine](guides.md#a2ui-engine)
+- **React** · [Chat components](guides.md#chat-components) · [Hooks](guides.md#hooks) · [UI primitives](guides.md#ui-primitives) · [Motion](guides.md#motion-components)
+- **A2UI** · [Surfaces](guides.md#render-a2ui-surfaces) · [Basic Catalog](guides.md#a2ui-basic-catalog) · [Engine](guides.md#a2ui-engine)
+- **Integration** · [Adapters](guides.md#adapters) · [Server configuration](guides.md#server-configuration) · [Troubleshooting](guides.md#troubleshooting)
 
 ## License
 
