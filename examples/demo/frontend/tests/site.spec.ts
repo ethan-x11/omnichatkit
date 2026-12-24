@@ -148,10 +148,11 @@ test("paper receipt, checkout, and compact flight labels",async({page})=>{
   expect(await city.evaluate(e=>e.getBoundingClientRect().height)).toBeLessThan(35);
 });
 
-test("pointer ink follows the cursor and respects pause",async({page})=>{
+test("pointer ink follows the cursor and respects reduced motion",async({page})=>{
   await page.emulateMedia({reducedMotion:"no-preference"});
   await page.goto("/");
-  await page.getByRole("button",{name:"Pause motion"}).waitFor();
+  await expect(page.getByRole("button",{name:/pause motion/i})).toHaveCount(0);
+  await expect.poll(()=>page.locator(".ink-trail").evaluate(el=>(el as HTMLCanvasElement).width)).toBeGreaterThan(300);
   await page.mouse.move(100,220);
   await page.mouse.move(450,260,{steps:12});
   const painted=()=>page.locator(".ink-trail").evaluate(el=>{
@@ -159,7 +160,7 @@ test("pointer ink follows the cursor and respects pause",async({page})=>{
     return canvas.getContext("2d")!.getImageData(0,0,canvas.width,canvas.height).data.some(Boolean);
   });
   await expect.poll(painted).toBeTruthy();
-  await page.getByRole("button",{name:"Pause motion"}).click();
+  await page.emulateMedia({reducedMotion:"reduce"});
   await expect.poll(painted).toBeFalsy();
 });
 
@@ -175,7 +176,7 @@ test("headline rotates without shifting the fixed line",async({page})=>{
   const start=await fixed.boundingBox();
   await expect(changing).toHaveText("Session Management",{timeout:6500});
   expect((await fixed.boundingBox())?.y).toBe(start?.y);
-  await page.getByRole("button",{name:"Pause motion"}).click();
+  await page.emulateMedia({reducedMotion:"reduce"});
   await expect(changing).toHaveText("Session Management");
 });
 

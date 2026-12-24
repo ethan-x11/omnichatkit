@@ -14,8 +14,8 @@ export function Poster(){
   </svg>;
 }
 
-export function Doodles({paused}:{paused:boolean}){
-  return <svg className="doodles" viewBox="-200 -200 400 400" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.1" data-paused={paused}>
+export function Doodles(){
+  return <svg className="doodles" viewBox="-200 -200 400 400" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.1">
     <g className="trails" transform="rotate(-24)" strokeWidth=".75">
       <ellipse rx="181" ry="83" opacity=".53" strokeDasharray="6 5"/>
       <path d="M-169-33C-125-109 99-96 158-42M176 15C147 82 20 100-89 73" opacity=".48"/>

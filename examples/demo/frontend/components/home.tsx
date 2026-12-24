@@ -1,5 +1,5 @@
 "use client";
-import {ArrowRight, ArrowDown, ArrowUpRight, Box, Braces, Workflow, PanelsTopLeft, MessagesSquare, GitBranch, Pause, Play, ShieldCheck} from "lucide-react";
+import {ArrowRight, ArrowDown, ArrowUpRight, Box, Braces, Workflow, PanelsTopLeft, MessagesSquare, GitBranch, ShieldCheck} from "lucide-react";
 import {motion} from "motion/react";
 import dynamic from "next/dynamic";
 import {useEffect,useState,useSyncExternalStore} from "react";
@@ -72,20 +72,19 @@ function listenMotion(update:()=>void){
 }
 
 export function Home(){
-  const [paused,pause]=useState(false);
   const [layer,select]=useState(1);
   const reduced=useSyncExternalStore(listenMotion,()=>matchMedia("(prefers-reduced-motion: reduce)").matches,()=>false);
   return <>
-    <InkTrail paused={paused||reduced}/>
-    <section className="hero" data-paused={paused}>
+    <InkTrail paused={reduced}/>
+    <section className="hero">
       <div className="wrap stage">
         <div className="art" aria-hidden>
           <Poster/>
-          <Doodles paused={paused||!!reduced}/>
-          <Sculpture paused={paused||!!reduced}/>
+          <Doodles/>
+          <Sculpture paused={reduced}/>
         </div>
         <div className="intro">
-          <Headline paused={paused||reduced}/>
+          <Headline paused={reduced}/>
           <p>Stream a reply, review a tool call, or fill out a form without leaving the conversation.</p>
           <div className="ctas"><Button asChild><Link href="/docs/01-getting-started">Get started <ArrowRight/></Link></Button>
             <Button asChild variant="outline"><Link href="/explorer">Explore package</Link></Button>
@@ -95,7 +94,6 @@ export function Home(){
         <div className="footline mono">
           <a href="#features"><ArrowDown size={15}/> Scroll to explore</a>
           <div>React 19 <b/> TypeScript <b/> A2UI 1.0 <b/> Apache 2.0</div>
-          {!reduced&&<button onClick={()=>pause(!paused)}>{paused?<Play size={14}/>:<Pause size={14}/>} {paused?"Resume":"Pause"} motion</button>}
         </div>
       </div>
     </section>
