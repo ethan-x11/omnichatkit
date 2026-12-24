@@ -1,0 +1,119 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createRef } from "react";
+import { expect, test, vi } from "vitest";
+import { OmniChat, useModelSelection, type OmniChatProps } from "../../../src";
+import { createMemorySessionAdapter, type TransportAdapter } from "../../../src/core";
+import { mockTopLayer } from "../ui/top-layer";
+
+mockTopLayer();
+
+const transport: TransportAdapter = {
+  protocol: "custom",
+  async *send({ forwardedProps }) {
+    const name = typeof forwardedProps?.modelId === "string" ? forwardedProps.modelId : "default";
+    yield { type: "text-delta", partId: "answer", delta: "Answer from " + name };
+    yield await Promise.resolve({ type: "run-finished" as const });
+  },
+};
+const models: OmniChatProps["models"] = ["first", "second"].map(id => ({
+  id, displayName: id, provider: "demo", contextWindowTokens: 4096, modalities: ["text"],
+  defaultParameters: { temperature: 0.4 },
+  capabilities: { reasoning: false, structuredOutputs: false, toolCalling: true, a2uiCatalogIds: [] },
+}));
+
+function send(text: string, scope = within(document.body)) {
+  fireEvent.change(scope.getByLabelText("Message"), { target: { value: text } });
+  fireEvent.click(scope.getByRole("button", { name: "Send" }));
+}
+
+test("the React 19 ref, theme, slot hooks, model defaults and middleware belong to one chat", async () => {
+  const ref = createRef<HTMLDivElement>();
+  function Header() { return <strong>{useModelSelection().activeModel?.displayName}</strong>; }
+  const onBeforeSend = vi.fn();
+  render(<><OmniChat ref={ref} transport={transport} models={models} defaultModelId="second"
+    components={{ ChatHeader: Header }} classNames={{ chatManager: "conversation" }}
+    middleware={[{ onBeforeSend }]} theme={{ mode: "dark", seed: { accentHue: 210, accentChroma: 0.1 } }} />
+    <OmniChat transport={transport} /></>);
+  const root = ref.current;
+  if (!root) throw new Error("Missing chat ref");
+  expect(root.closest("[data-theme=dark]")?.getAttribute("style")).toContain("--oc-seed-h");
+  const chat = within(root);
+  expect(chat.getByText("second").closest(".conversation")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Sessions" })).toBeNull();
+  send("Hello", chat);
+  await chat.findByText("Answer from second");
+  expect(onBeforeSend.mock.calls[0]?.[0]).toMatchObject({ forwardedProps: { modelId: "second", temperature: 0.4 } });
+  expect(screen.getAllByText("Start a conversation")).toHaveLength(1);
+});
+
+test("storage is lazy, saves completed messages and restores them after remount", async () => {
+  const adapter = createMemorySessionAdapter();
+  const props = { transport, sessionStorage: adapter, models, defaultModelId: "first" };
+  const view = render(<OmniChat {...props} />);
+  const list = async () => (await adapter.list({ limit: 5 })).sessions;
+  expect(await list()).toHaveLength(0);
+  send("Plan a trip");
+  await screen.findByText("Answer from first");
+  await waitFor(async () => {
+    const id = (await list())[0]?.id ?? "";
+    expect((await adapter.get(id))?.messages.map(item => item.role)).toEqual(["user", "assistant"]);
+  });
+  view.unmount();
+  render(<OmniChat {...props} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Plan a trip" }));
+  await screen.findByText("Answer from first");
+});
+
+test("a failed create retains the prompt and avoids sending to the transport", async () => {
+  const storage = createMemorySessionAdapter();
+  vi.spyOn(storage, "create").mockRejectedValueOnce(new Error("private error"));
+  const run = vi.fn((request: Parameters<TransportAdapter["send"]>[0]) => transport.send(request));
+  render(<OmniChat sessionStorage={storage} transport={{ ...transport, send: run }} sessionVariant="none" />);
+  send("Stay here");
+  expect((await screen.findByRole("alert")).textContent).not.toContain("private");
+  expect(screen.getByDisplayValue("Stay here")).toBeTruthy();
+  expect(run).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByText("Answer from default");
+});
+
+test("a failed append can be retried without repeating inference", async () => {
+  const storage = createMemorySessionAdapter();
+  const append = vi.spyOn(storage, "appendMessages").mockRejectedValueOnce(new Error("internal detail"));
+  const before = vi.fn();
+  render(<OmniChat transport={transport} middleware={[{ onBeforeSend: before }]} sessionStorage={storage} />);
+  send("Save this");
+  await screen.findByRole("alert");
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => { expect(screen.queryByRole("alert")).toBeNull(); });
+  expect(append).toHaveBeenCalledTimes(2);
+  expect(before).toHaveBeenCalledTimes(1);
+  expect(await screen.findByRole("button", { name: "Save this" })).toBeTruthy();
+});
+
+test("a streamed server tool uses the configured renderer without registering a client action", async () => {
+  render(<OmniChat toolRenderers={{ "rail:*": ({ status }) => <strong>Rail lookup {status}</strong> }}
+    transport={{ protocol: "custom", async *send() {
+      yield { type: "tool-call", payload: { type: "input-available", toolCallId: "lookup", toolName: "rail:find", input: {} } };
+      yield { type: "tool-call", payload: { type: "output-available", toolCallId: "lookup", output: "Express" } };
+      yield await Promise.resolve({ type: "run-finished" as const });
+    } }} />);
+  send("Find a train");
+  await screen.findByText("Rail lookup output-available");
+});
+
+test.each(["inline", "docked", "modal", "tabs"] as const)("renders streamed %s surfaces", async mode => {
+  render(<OmniChat a2uiCanvasMode={mode} transport={{ protocol: "custom", async *send() {
+    yield { type: "a2ui", payload: { version: "1.0", createSurface: { surfaceId: "rail",
+      components: [{ component: "Text", id: "root", text: "Platform six" }] } } };
+    yield await Promise.resolve({ type: "run-finished" as const });
+  } }} />);
+  send("Where?");
+  fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Next question" } });
+  if (mode === "modal") fireEvent.click(await screen.findByRole("button", { name: "Canvas" }));
+  const text = await screen.findByText("Platform six");
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("Next question");
+  expect(!!text.closest("article")).toBe(mode === "inline" || mode === "modal");
+  if (mode === "tabs") expect(text.closest("[role=tabpanel]")).toBeTruthy();
+});

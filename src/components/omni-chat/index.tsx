@@ -1,0 +1,115 @@
+import { useLayoutEffect, useMemo, useState, type Ref } from "react";
+import { createMemorySessionAdapter } from "../../core/sessions/local-adapters";
+import type { SessionStorageAdapter } from "../../core/sessions/types";
+import { useChatStore } from "../../hooks/use-chat-store";
+import { useOmniChat } from "../../hooks/use-omni-chat";
+import type { Theme, ThemeScopeProps } from "../../ui/theme-scope";
+import { A2UICanvas } from "../a2ui-canvas";
+import { useWorkspace } from "../a2ui-canvas/surface";
+import { ChatManager, type ChatManagerProps } from "../chat-manager";
+import { ChatOptionsContext, type ChatOptions } from "../chat-manager/options";
+import { LayoutShell, type ChatDisplayMode, type LayoutShellProps } from "../layout-shell";
+import { OmniChatProvider, type OmniChatConfig } from "../provider";
+import { SessionManager, type SessionManagerProps } from "../session-manager";
+import type { ToolRendererRegistry } from "../tools/customization";
+
+export interface ThemeConfig {
+  mode?: Theme;
+  seed?: ThemeScopeProps["seed"];
+}
+
+export interface OmniChatProps extends ChatManagerProps,
+  Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "motionPreset" | "telemetry" | "middleware">,
+  Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "open" | "defaultOpen" | "onOpenChange"> {
+  ref?: Ref<HTMLDivElement>;
+  display?: ChatDisplayMode;
+  theme?: ThemeConfig | Theme;
+  defaultModelId?: string;
+  /** Disabled by default. Supply an adapter to share history across mounts. */
+  sessionStorage?: SessionStorageAdapter | { mode: "disabled" | "memory" };
+  sessionVariant?: SessionManagerProps["variant"] | "none";
+  toolRenderers?: ToolRendererRegistry;
+  a2uiCanvasMode?: NonNullable<ChatOptions["canvasMode"]>;
+}
+
+function useCanvas(mode: ChatOptions["canvasMode"]) {
+  const { processor } = useOmniChat();
+  const ids = useChatStore(state => {
+    if (!state.activeSessionId || mode === "inline" || mode === "modal") return [];
+    const thread = state.threadIndex[state.activeSessionId] ?? [];
+    return thread.flatMap(id => state.messagesById[id]?.parts.flatMap(part =>
+      part.type === "a2ui-surface" ? [part.surfaceId] : []) ?? []);
+  });
+  const surfaces = useMemo(() => Array.from(new Set(ids), surfaceId => ({ surfaceId, title: surfaceId })), [ids]);
+  const snapshots = useWorkspace(processor, surfaces);
+  if (mode === "inline" || mode === "modal") return undefined;
+  const last = surfaces.filter((_, index) => snapshots[index]).at(-1);
+  if (!last) return null;
+  return mode === "tabs" ? <A2UICanvas mode="tabs" surfaces={surfaces} processor={processor} /> :
+    <A2UICanvas processor={processor} surfaceId={last.surfaceId} />;
+}
+
+function Workspace({ storage, config }: { storage: SessionStorageAdapter | undefined; config: OmniChatProps }) {
+  const { store } = useOmniChat();
+  const { display = "embedded", sessionVariant = storage ? "inline-drawer" : "none", toolRenderers,
+    a2uiCanvasMode = "inline", defaultModelId, components, classNames, modelSelector, attachments,
+    acceptedFileTypes, voiceInput, showVoiceLabel } = config;
+  const canvas = useCanvas(a2uiCanvasMode);
+  const [saving, setSaving] = useState(false);
+  const [retry, setRetry] = useState<() => void>();
+  const draft = useChatStore(state => !state.activeSessionId && !state.models.activeModelId);
+  useLayoutEffect(() => {
+    if (!draft || !defaultModelId) return;
+    const registry = store.getState().models.registry;
+    const model = Object.hasOwn(registry, defaultModelId) && registry[defaultModelId];
+    if (!model) throw new RangeError("Unknown default model");
+    store.dispatch({ type: "model/switch", modelId: model.id, discovered: model, timestamp: Date.now(), effective: model.capabilities });
+  }, [defaultModelId, draft, store]);
+
+  async function save(replyId: string, regenerate: boolean) {
+    if (!storage) return;
+    const { messagesById, sessionsById } = store.getState();
+    const reply = messagesById[replyId];
+    if (!reply) { setRetry(undefined); return; }
+    const parent = reply.parentId && messagesById[reply.parentId];
+    const session = sessionsById[reply.sessionId];
+    if (!session) return;
+    setSaving(true);
+    try {
+      const version = await storage.appendMessages(session.id, !regenerate && parent ? [parent, reply] : [reply], session.etag);
+      const current = store.getState().sessionsById[session.id];
+      if (current && version.etag) store.dispatch({ type: "session/upsert", session: { ...current, etag: version.etag } });
+      setRetry(undefined);
+    } catch {
+      setRetry(() => () => { void save(replyId, regenerate); });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const custom = { ...(components && { components }), ...(classNames && { classNames }) };
+  const sessions = sessionVariant !== "none" && <SessionManager {...custom} variant={sessionVariant}
+    {...(storage && { storage })} />;
+  const chat = <ChatManager {...custom} {...(modelSelector && { modelSelector })}
+    {...(attachments !== undefined && { attachments })} {...(acceptedFileTypes !== undefined && { acceptedFileTypes })}
+    {...(voiceInput && { voiceInput })} {...(showVoiceLabel && { showVoiceLabel })} />;
+  const panes = { sessions, canvas };
+  return <ChatOptionsContext value={{ toolRenderers, canvasMode: a2uiCanvasMode, storage, saving, retry,
+    ...(storage && { save: (id, regenerate) => { void save(id, regenerate); } }) }}>
+    {display === "embedded" ? <LayoutShell {...panes}>{chat}</LayoutShell> :
+      <LayoutShell mode={display} {...config}><LayoutShell {...panes}>{chat}</LayoutShell></LayoutShell>}
+  </ChatOptionsContext>;
+}
+
+/** Owns one isolated provider. Use OmniChatProvider directly to compose a headless chat. */
+export function OmniChat(props: OmniChatProps) {
+  const { sessionStorage, theme, ref } = props;
+  const source = sessionStorage && "list" in sessionStorage ? sessionStorage : sessionStorage?.mode;
+  const storage = useMemo(() => source === "memory" ? createMemorySessionAdapter() :
+    !source || source === "disabled" || source.mode === "disabled" ? undefined : source, [source]);
+  const { mode, seed } = typeof theme === "string" ? { mode: theme } : theme ?? {};
+  return <OmniChatProvider config={{ ...props, theme: mode ?? "light", ...(seed && { seed }),
+    ...(storage && { rehydrate: (id: string) => storage.get(id) }) }}>
+    <div data-slot="oc-omni-chat" ref={ref}><Workspace storage={storage} config={props} /></div>
+  </OmniChatProvider>;
+}

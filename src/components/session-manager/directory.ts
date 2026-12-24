@@ -65,9 +65,12 @@ export function useDirectory(storage: SessionStorageAdapter | undefined, close: 
     return () => { clearTimeout(timer); };
   }, [search]);
 
-  const local = sessions.filter(s => (!storage || s.id.startsWith("draft_")) && s.archived === archived &&
+  // A first prompt creates a local record after the current adapter page was read.
+  const records = new Map((storage ? page.sessions : []).map(row => [row.id, row]));
+  for (const session of sessions) records.set(session.id, session);
+  const rows = [...records.values()].filter(s => s.archived === archived &&
     s.title.toLowerCase().includes(query.toLowerCase()));
-  const rows = [...local, ...(storage ? page.sessions : [])]
+  const visible = rows
     .map(s => optimistic?.id === s.id ? optimistic : s)
     .filter(s => s.id !== undo?.id && s.archived === archived)
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAtMs - a.updatedAtMs);
@@ -152,7 +155,7 @@ export function useDirectory(storage: SessionStorageAdapter | undefined, close: 
   }
 
   return {
-    rows, activeSessionId, search, setSearch, query, archived, setArchived, loading,
+    rows: visible, activeSessionId, search, setSearch, query, archived, setArchived, loading,
     pending: busy || !!conflict || !!undo?.commit,
     more: page.nextCursor ? () => { void read(page.nextCursor ?? undefined); } : undefined,
     failed: failed || !!retry, retry: () => { if (retry) void run(retry); else refresh(); },

@@ -20,6 +20,7 @@ export interface LayoutShellProps {
   host?: ReactNode;
   /** Optional embedded SessionManager and docked canvas. */
   sessions?: ReactNode;
+  /** Pass null while waiting for a canvas to keep the chat and its draft mounted. */
   canvas?: ReactNode;
   /** A focusable button that accepts forwarded props and a ref. */
   trigger?: ReactElement;
@@ -56,8 +57,9 @@ export function LayoutShell(props: LayoutShellProps) {
   if (embedded) return <div ref={root} className={className} data-slot="oc-layout" data-mode={mode}
     data-narrow={mobile} data-split={width >= 1024}>
     {sessions}
-    {canvas == null ? children : <TabPanels label={title} split={width >= 1024} items={[
-      { value: "chat", title, content: children }, { value: "canvas", title: "Canvas", content: canvas },
+    {canvas === undefined ? children : <TabPanels label={title} split={canvas === null || width >= 1024} items={[
+      { value: "chat", title, content: children },
+      ...(canvas === null ? [] : [{ value: "canvas", title: "Canvas", content: canvas }]),
     ]} />}
   </div>;
 

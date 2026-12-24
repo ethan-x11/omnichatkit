@@ -1,3 +1,10 @@
+export { OmniChat, type OmniChatProps, type ThemeConfig } from "./components/omni-chat";
+export type { ModelDefinition, ModelParameters, SessionRecord } from "./core/state/types";
+export type { SessionStorageAdapter } from "./core/sessions/types";
+export type { TelemetrySink } from "./core/telemetry/sink";
+export type { TransportAdapter } from "./core/transport";
+export type { CatalogDefinition } from "./a2ui/catalog-registry";
+export type { MotionPreset } from "./motion/tokens";
 export { LayoutShell, type ChatDisplayMode, type DockPosition, type LayoutShellProps } from "./components/layout-shell";
 export type {
   ManagerCustomization, OmniChatSlotComponents, OmniChatClassNames, ComposerProps, MessageItemProps, ModelControls, ModelProperty,

@@ -3,6 +3,7 @@ import { defaultSessionTitle } from "../../core/sessions/controller";
 import type { CanonicalMessage, JsonValue, MessagePart, OmniChatState } from "../../core/state/types";
 import type { TransportAdapter, TransportSendRequest } from "../../core/transport";
 import type { OmniChatRuntime } from "../../hooks/use-omni-chat";
+import type { ChatOptions } from "./options";
 
 export type Attachment = Extract<MessagePart, { type: "attachment" }>;
 export function textOf(message: CanonicalMessage) {
@@ -46,7 +47,7 @@ function history(state: OmniChatState, protocol: TransportAdapter["protocol"]): 
 
 type Turn = { text: string; files: Attachment[]; edit?: string } | { regenerate: string };
 
-export function startTurn(runtime: OmniChatRuntime, turn: Turn) {
+export function startTurn(runtime: OmniChatRuntime, turn: Turn, options: ChatOptions) {
   const { store } = runtime;
   const initial = store.getState();
   if (initial.stream.activeMessageId || initial.models.negotiating) throw new Error("Chat is busy");
@@ -74,7 +75,18 @@ export function startTurn(runtime: OmniChatRuntime, turn: Turn) {
   else store.dispatch({ type: "message/append", message: { ...reply, sessionId, role: "assistant",
     parentId: store.getState().threadIndex[sessionId]?.at(-1) ?? null } });
   const state = store.getState();
-  runtime.startStream(reply.id, { threadId: sessionId, runId: crypto.randomUUID(),
+  const handle = runtime.startStream(reply.id, { threadId: sessionId, runId: crypto.randomUUID(),
     messages: history(state, runtime.transport.protocol),
-    forwardedProps: { ...state.models.parameters, ...(modelId && { modelId }) } });
+    forwardedProps: { ...state.models.parameters, ...(modelId && { modelId }) } }, event => {
+    // The provider validates and applies the envelope before delivering the event.
+    if (event.type !== "a2ui" || !event.payload || typeof event.payload !== "object" || !("createSurface" in event.payload)) return;
+    const surface = event.payload.createSurface;
+    if (!surface || typeof surface !== "object" || !("surfaceId" in surface) || typeof surface.surfaceId !== "string") return;
+    const { surfaceId } = surface;
+    store.dispatch({ type: "part/upsert", messageId: reply.id, part: {
+      type: "a2ui-surface", id: "surface:" + surfaceId, surfaceId,
+      placement: options.canvasMode === "docked" || options.canvasMode === "tabs" ? "docked" : "inline",
+    } });
+  });
+  if (options.save) void handle.done.then(() => options.save?.(reply.id, "regenerate" in turn));
 }

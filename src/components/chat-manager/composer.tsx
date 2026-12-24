@@ -1,11 +1,13 @@
 import { ArrowUp, Plus, Square } from "lucide-react";
-import { useEffect, useRef, useState, type ComponentPropsWithRef } from "react";
+import { useContext, useEffect, useRef, useState, type ComponentPropsWithRef } from "react";
+import { defaultSessionTitle } from "../../core/sessions/controller";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { useOmniChat } from "../../hooks/use-omni-chat";
 import { Button, Textarea } from "../../ui/forms";
 import type { ComposerProps } from "../customization";
 import { ModelSelector } from "../model-selector";
 import { AttachmentCard } from "./attachment";
+import { ChatOptionsContext } from "./options";
 import { accepts, inputModalities, startTurn, type Attachment } from "./turn";
 
 function readFile(file: File, signal: AbortSignal) {
@@ -42,6 +44,8 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
   const selector = typeof modelSelector === "object" ? modelSelector : {};
   const VoiceInput = voiceInput === true ? components.VoiceInput : voiceInput;
   const runtime = useOmniChat();
+  const options = useContext(ChatOptionsContext);
+  const createKey = useRef<string | null>(null);
   const models = useChatStore(state => state.models);
   const streaming = useChatStore(state => !!state.stream.activeMessageId);
   const error = useChatStore(state => state.stream.lastError);
@@ -70,7 +74,7 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const incompatible = files.some(file => !allowed(file.name, file.mimeType)) || (!textEnabled && !!text.trim());
-  const disabled = incompatible || streaming || loading || models.negotiating || (!text.trim() && !files.length);
+  const disabled = incompatible || streaming || loading || options.saving || !!options.retry || models.negotiating || (!text.trim() && !files.length);
 
   async function attach(selection: File[]) {
     if (selection.some(file => !allowed(file.name, file.type))) {
@@ -92,18 +96,38 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
     }
   }
 
-  return <form data-slot="oc-composer" className={names.composer} onSubmit={event => {
-    event.preventDefault();
-    if (disabled) return;
+  async function submit() {
+    const { store } = runtime;
     try {
-      startTurn(runtime, { text: text.trim(), files });
+      if (options.storage && !store.getState().activeSessionId) {
+        setLoading(true);
+        const now = Date.now();
+        createKey.current ??= "draft_" + crypto.randomUUID();
+        const session = await options.storage.create({ title: defaultSessionTitle(text), createdAtMs: now, updatedAtMs: now,
+          pinned: false, archived: false, tags: [], modelId: models.activeModelId, modelParameters: models.parameters }, createKey.current);
+        if (store.getState().activeSessionId || !form.current) return;
+        store.dispatch({ type: "session/upsert", session });
+        store.dispatch({ type: "session/select", sessionId: session.id });
+      }
+      startTurn(runtime, { text: text.trim(), files }, options);
       setText("");
       setFiles([]);
       setNotice("");
     } catch {
       setNotice("Could not send this message. Try again.");
+    } finally {
+      setLoading(false);
     }
+  }
+
+  const form = useRef<HTMLFormElement>(null);
+  return <form ref={form} data-slot="oc-composer" className={names.composer} onSubmit={event => {
+    event.preventDefault();
+    if (!disabled) void submit();
   }}>
+    {options.retry && <div role="alert">Could not save this conversation.
+      <Button disabled={options.saving} onClick={options.retry}>Retry</Button>
+    </div>}
     {(incompatible || notice || error) && <div role="alert">
       {incompatible ? "Remove unsupported attachments or text to send." : notice || error?.message}
     </div>}
@@ -126,7 +150,7 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
         </AttachButton>
       </>}
       <ComposerInput className={names.composerInput} rows={1} aria-label="Message" placeholder={textEnabled ? "Write a message…" : "Attach a file"}
-        readOnly={!textEnabled && !text} value={text} onChange={event => { setText(event.target.value); }}
+        readOnly={loading || (!textEnabled && !text)} value={text} onChange={event => { setText(event.target.value); }}
         onKeyDown={event => {
           if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();

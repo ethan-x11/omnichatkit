@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { Suspense, useId, useState } from "react";
+import { Suspense, useContext, useId, useState } from "react";
 import { getSiblingInfo } from "../../core/branching/branches";
 import type { MessagePart } from "../../core/state/types";
 import { useChatStore } from "../../hooks/use-chat-store";
@@ -11,6 +11,7 @@ import { A2UICanvas } from "../a2ui-canvas";
 import type { MessageItemProps } from "../customization";
 import { ToolCallGroup } from "../tools/group";
 import { AttachmentCard } from "./attachment";
+import { ChatOptionsContext } from "./options";
 import { startTurn, textOf } from "./turn";
 
 type Reasoning = Extract<MessagePart, { type: "reasoning" }>;
@@ -30,9 +31,10 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
   const { MessageAvatar, MessageHeader, MessageText, ReasoningBlock: Reasoning = ReasoningBlock,
     Attachment = AttachmentCard, MessageActions = "div" } = components;
   const runtime = useOmniChat();
+  const options = useContext(ChatOptionsContext);
   const message = useChatStore(state => state.messagesById[messageId]);
   const siblings = useChatStore(state => state.messagesById[messageId] && getSiblingInfo(state, messageId));
-  const busy = useChatStore(state => !!state.stream.activeMessageId || state.models.negotiating);
+  const busy = useChatStore(state => !!state.stream.activeMessageId || state.models.negotiating) || options.saving || !!options.retry;
   const pending = useChatStore(state => state.stream.activeMessageId === messageId);
   const calls = useChatStore(state => message?.parts.flatMap(part =>
     part.type === "tool-call" ? state.toolCallsById[part.toolCallId] ?? [] : []) ?? []);
@@ -52,7 +54,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
     </strong>
     {edit !== undefined ? <form onSubmit={event => {
       event.preventDefault();
-      startTurn(runtime, { edit: messageId, text: edit.trim(), files: parts.filter(p => p.type === "attachment") });
+      startTurn(runtime, { edit: messageId, text: edit.trim(), files: parts.filter(p => p.type === "attachment") }, options);
       setEdit(undefined);
     }}>
       <Textarea autoFocus aria-label="Edit message" value={edit} onChange={event => { setEdit(event.target.value); }}
@@ -71,9 +73,11 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
             </Suspense> : text;
           }
           case "attachment": return <Attachment className={names.attachment} key={part.id} file={part} />;
-          case "tool-call": return part === group && <ToolCallGroup key={part.id} calls={calls} />;
-          case "a2ui-surface": return part.placement === "inline" &&
-            <A2UICanvas key={part.id} processor={runtime.processor} surfaceId={part.surfaceId} />;
+          case "tool-call": return part === group && <ToolCallGroup key={part.id} calls={calls}
+            {...(options.toolRenderers && { config: { renderers: options.toolRenderers } })} />;
+          case "a2ui-surface": return (options.canvasMode ? options.canvasMode === "inline" || options.canvasMode === "modal"
+            : part.placement === "inline") && <A2UICanvas key={part.id} processor={runtime.processor}
+              mode={options.canvasMode === "modal" ? "modal" : "inline"} surfaceId={part.surfaceId} />;
           case "error": return <div key={part.id} role="alert">{part.message}</div>;
         }
       })}
@@ -88,7 +92,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
         </>}
         {user && <Button variant="borderless" disabled={busy} onClick={() => { setEdit(textOf(message)); }}>Edit</Button>}
         {role === "assistant" && <Button variant="borderless" disabled={busy}
-          onClick={() => { startTurn(runtime, { regenerate: messageId }); }}>Regenerate</Button>}
+          onClick={() => { startTurn(runtime, { regenerate: messageId }, options); }}>Regenerate</Button>}
       </MessageActions>
     </>}
   </article>;

@@ -1091,6 +1091,12 @@
     border-top: 1px solid var(--oc-border);
   }
 
+  [data-omnichat-root]:has(> [data-slot="oc-omni-chat"]),
+  [data-omnichat-root] > [data-slot="oc-omni-chat"] {
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
   [data-omnichat-root] [data-slot="oc-layout"] {
     display: flex;
     width: 100%;

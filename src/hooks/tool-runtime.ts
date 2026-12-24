@@ -138,10 +138,6 @@ export function createToolRuntime(store: OmniChatStore) {
 
   async function* send(adapter: TransportAdapter, messageId: string, request: TransportSendRequest,
     signal: AbortSignal, sink?: TelemetrySink): AsyncGenerator<NormalizedStreamEvent> {
-    if (!registrations.size) {
-      yield* adapter.send({ ...request, signal });
-      return;
-    }
     const tools = [...(request.tools ?? [])];
     const available = new Map(registrations);
     for (const { current: def } of available.values()) {
@@ -153,9 +149,11 @@ export function createToolRuntime(store: OmniChatStore) {
     const messages = [...request.messages];
     let runId = request.runId;
     for (let round = 0; round < 16; round++) {
-      const started = new Map<string, Registration>();
+      // Server tools also need message parts, but only registered client actions may execute locally.
+      const started = new Map<string, Registration | undefined>();
       const jobs = new Map<string, Promise<Error | undefined>>();
-      for await (const event of adapter.send({ ...request, runId, messages: [...messages], tools, signal })) {
+      const turn = available.size ? { ...request, runId, messages: [...messages], tools, signal } : { ...request, signal };
+      for await (const event of adapter.send(turn)) {
         if (event.type === "run-finished") break;
         yield event;
         // The stream router validates the frame before resuming this generator.
@@ -164,22 +162,30 @@ export function createToolRuntime(store: OmniChatStore) {
         if (typeof id !== "string" || jobs.has(id)) continue;
         if (!started.has(id) && (type === "start" || type === "input-available") && typeof toolName === "string") {
           const entry = available.get(toolName);
-          if (!entry) continue;
           store.dispatch({ type: "tool/start", messageId, toolCallId: id, toolName,
-            requiresApproval: entry.current.requiresApproval ?? false });
+            requiresApproval: entry?.current.requiresApproval ?? false });
           started.set(id, entry);
         }
         const registration = started.get(id);
-        if (!registration) continue;
-        if (toolName !== undefined && toolName !== registration.current.name) throw new Error("Tool name changed");
+        if (!started.has(id)) continue;
+        if (toolName !== undefined && toolName !== read(id)?.toolName) throw new Error("Tool name changed");
         if (type === "input-delta" && typeof delta === "string") transition(id, { type, delta });
         if (type === "input-end" || type === "input-available") {
           transition(id, { type: "input-end", ...(type === "input-available" && input !== undefined && { input }) });
           const call = read(id);
           if (call?.status !== "input-available") throw new Error("Malformed tool arguments");
+          if (!registration) {
+            transition(id, { type: "execute", atMs: Date.now() });
+            continue;
+          }
           // Attach a rejection handler immediately while the adapter continues streaming other calls.
           jobs.set(id, invoke(call, registration, signal, sink).then(() => undefined,
             (cause: unknown) => new Error("Tool handling failed", { cause })));
+        } else if (!registration && type === "output-available" && event.payload.output !== undefined) {
+          transition(id, { type: "success", atMs: Date.now(), output: event.payload.output });
+        } else if (!registration && type === "output-error") {
+          transition(id, { type: "failure", atMs: Date.now(),
+            error: { code: "TOOL_FAILED", message: "Tool call failed.", recoverable: true } });
         }
       }
       if (!jobs.size) {

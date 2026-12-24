@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button as BaseButton } from "@base-ui/react/button";
 import { MessageSquareText, SlidersHorizontal, TrainFront, UserRound } from "lucide-react";
 import { useState } from "react";
-import { ChatManager, ModelSelector, OmniChatProvider, useChatStore, useModelSelection, type ModelSelectorProps, type OmniChatSlotComponents } from "omnichatkit";
+import { ChatManager, ModelSelector, OmniChat, OmniChatProvider, useChatStore, useModelSelection, useSessions, type ModelSelectorProps, type OmniChatSlotComponents } from "omnichatkit";
 import { Button, VoiceInput } from "omnichatkit/ui";
 import { createOmniChatStore, type ModelDefinition, type TransportAdapter } from "omnichatkit/core";
 import "omnichatkit/styles.css";
@@ -137,16 +137,51 @@ function Demo({ long, toggle }: { long: boolean; toggle: () => void }) {
   </OmniChatProvider>;
 }
 
+const standaloneSlots = {
+  ...chatSlots,
+  ChatHeader: ({ className }) => {
+    const { activeSession } = useSessions();
+    return <div className={className}><TrainFront size={19} aria-hidden /><span>{activeSession?.title ?? "Rail assistant"}</span></div>;
+  },
+  EmptyState: () => <div className={styles.welcome}>
+    <TrainFront size={28} aria-hidden />
+    <h2>Where are you headed?</h2>
+    <p>Ask about departures, journey times or platforms.</p>
+  </div>,
+} satisfies Partial<OmniChatSlotComponents>;
+
+function Standalone() {
+  const [dark, setDark] = useState(false);
+  return <>
+    <div className={styles.title}>
+      <div><h1>Coastal rail guide</h1><p>Chats stay in memory while this view is open.</p></div>
+      <div className={styles.controls}>
+        <BaseButton aria-pressed={dark} onClick={() => setDark(value => !value)}>Dark theme</BaseButton>
+      </div>
+    </div>
+    <div className={styles.panel + " " + styles.standalone}>
+      <OmniChat transport={transport} models={models} defaultModelId="guide" modelSelector={selector}
+        sessionStorage={{ mode: "memory" }} theme={{ mode: dark ? "dark" : "light" }}
+        components={standaloneSlots} classNames={{ chatHeader: styles.heading, messageHeader: styles.author,
+          messageAvatar: styles.avatar, sendButton: styles.send, stopButton: styles.stop }} />
+    </div>
+  </>;
+}
+
 export default function ChatPreview() {
   const [long, setLong] = useState(false);
+  const [standalone, setStandalone] = useState(false);
   return <>
     <header><div className="bar">
       <span className="logo"><MessageSquareText size={22} aria-hidden /></span>
       <strong>Chat lab</strong>
+      <BaseButton className={styles.toggle} aria-pressed={standalone} onClick={() => setStandalone(value => !value)}>
+        Standalone
+      </BaseButton>
       <Link href="/v2-preview" className={styles.link}>Provider lab</Link>
     </div></header>
-    <main className={styles.main}>
-      <Demo long={long} key={String(long)} toggle={() => { setLong(value => !value); }} />
+    <main className={standalone ? styles.main + " " + styles.full : styles.main}>
+      {standalone ? <Standalone /> : <Demo long={long} key={String(long)} toggle={() => { setLong(value => !value); }} />}
     </main>
   </>;
 }
