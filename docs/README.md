@@ -1,8 +1,62 @@
-# OmniChatKit V1 server macros
+# OmniChatKit V1
+
+OmniChatKit is a React chat library. Start with `OmniChat` for a complete interface, or compose your own layout with `OmniChatProvider` and `ChatManager`.
+
+## Install V1
+
+Use React and React DOM `^19.2.0` in your host app. Once V1 is available in your npm registry, install it in the app.
+
+```sh
+npm install omnichatkit@1
+```
+
+For the local Next.js preview, run `pnpm link:preview` from the library root. This builds V1 and links it into the preview through yalc.
+
+## Start a chat
+
+Import the stylesheet once and point the AG-UI adapter at your chat endpoint.
+
+```tsx
+"use client";
+
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import "omnichatkit/styles.css";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+
+export function Chat() {
+  return <OmniChat transport={transport} />;
+}
+```
+
+The host app supplies `/api/chat`. It receives a POST request and returns AG-UI events in a `text/event-stream` response. Keep provider credentials on the server.
+
+## Use your own layout
+
+Use the same transport in a provider when the host app controls the page layout. Each provider owns an isolated chat store by default.
+
+```tsx
+"use client";
+
+import { ChatManager, OmniChatProvider } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import "omnichatkit/styles.css";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+
+export function ChatPanel() {
+  return (
+    <OmniChatProvider config={{ transport }}>
+      <ChatManager />
+    </OmniChatProvider>
+  );
+}
+```
 
 ## Display a tool result as A2UI
 
-Pass the same optional `a2ui` prop to `ChatManager` or `OmniChat`. The example selects a nested field from the result of `lookupTrain`.
+Pass the optional `a2ui` prop to `ChatManager` or `OmniChat`. The example selects a nested field from the result of `lookupTrain`.
 
 ```tsx
 <ChatManager a2ui={{ toolName: "lookupTrain", identifier: "/display/ui" }} />
