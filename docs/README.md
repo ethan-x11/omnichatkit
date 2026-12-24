@@ -271,9 +271,29 @@ const models: ModelDefinition[] = [{
 }];
 
 export function ReasoningChat() {
-  return <OmniChat transport={transport} models={models} defaultModelId="guide-large" modelSelector={{}} />;
+  return (
+    <OmniChat transport={transport} models={models} defaultModelId="guide-large" modelSelector={{}}
+      mapReasoning={effort => ({ reasoning_effort: effort })} />
+  );
 }
 ```
+
+Use `mapReasoning(effort, modelId)` on `OmniChat` or `ChatManager` to translate the selected effort into request fields. It runs on send, edit and regenerate, including non-streaming turns. The session keeps the original selection. Without a mapper, the transport receives `reasoningEffort` unchanged. With no selection, the mapper is skipped.
+
+For example, for a backend that accepts a boolean for Gemma and effort levels for other models, pass this callback as `mapReasoning`.
+
+```ts
+import type { ChatManagerProps } from "omnichatkit";
+import type { JsonValue } from "omnichatkit/core";
+
+export const mapReasoning: ChatManagerProps["mapReasoning"] = (effort, modelId): Record<string, JsonValue> => {
+  if (modelId === "google/gemma-4-e4b") return { thinking: effort === "on" };
+  if (effort === "on" || effort === "off") return {};
+  return { reasoning_effort: effort };
+};
+```
+
+The returned JSON fields replace `reasoningEffort` in `forwardedProps`. Return `{}` to omit it. AG-UI sends these fields inside `forwardedProps`, Classic merges them into the request body, and custom transports choose what to forward. For providers that expect nested fields you can return `{ chat_template_kwargs: { enable_thinking: effort === "on" } }`. Match the fields to your backend. In the local preview, `thinking` is a flag for the server route, which adds Gemma 4's `<|think|>` system marker only for On.
 
 Reasoning text appears in a collapsible "Thought" block. It comes from the adapter's reasoning events, or from text between `<think>` and `</think>`. Set `showReasoningAfterGeneration={false}` to remove the block when the reply finishes.
 
@@ -1023,6 +1043,7 @@ A complete chat with layout, sessions, model selection, tools and A2UI. It creat
 | `theme` | `Theme \| ThemeConfig` | `"light"` | [Theme](#theming), or `{ mode, seed }` |
 | `motionPreset` | `"fluid" \| "snappy" \| "minimal" \| "none"` | `"fluid"` | Animation style |
 | `streaming` | `boolean` | `true` | `false` shows complete replies only |
+| `mapReasoning` | `(effort, modelId) => Record<string, JsonValue>` | None | Maps the selected effort to provider request fields |
 | `attachments` | `boolean` | On with `acceptedFileTypes` | Shows the file picker |
 | `acceptedFileTypes` | `string \| readonly string[]` | None | MIME types, wildcards or extensions |
 | `voiceInput` | `boolean \| ComponentType<VoiceInputProps>` | `false` | Pass [`VoiceInput`](#voiceinput) |
@@ -1111,6 +1132,7 @@ The message list, pending approvals and composer in one component.
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `streaming` | `boolean` | `true` | `false` shows complete replies only |
+| `mapReasoning` | `(effort, modelId) => Record<string, JsonValue>` | None | Maps the selected effort to provider request fields |
 | `a2ui` | `{ toolName?: string; identifier?: string }` | None | [Tool result to render as a surface](#display-a-tool-result-as-a2ui) |
 | `attachments` | `boolean` | On with `acceptedFileTypes` | Shows the file picker |
 | `acceptedFileTypes` | `string \| readonly string[]` | None | MIME types, wildcards or extensions |

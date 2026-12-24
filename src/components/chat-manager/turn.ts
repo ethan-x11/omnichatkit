@@ -63,6 +63,10 @@ export function startTurn(runtime: OmniChatRuntime, turn: Turn, options: ChatOpt
   const createdAtMs = Date.now();
   let sessionId = initial.activeSessionId;
   const modelId = initial.models.activeModelId;
+  const { reasoningEffort, ...parameters } = initial.models.parameters;
+  const forwarded = reasoningEffort && options.mapReasoning
+    ? { ...parameters, ...options.mapReasoning(reasoningEffort, modelId) }
+    : initial.models.parameters;
   if ("text" in turn) {
     if (!sessionId) {
       sessionId = "draft_" + crypto.randomUUID();
@@ -88,7 +92,7 @@ export function startTurn(runtime: OmniChatRuntime, turn: Turn, options: ChatOpt
     streaming: options.streaming,
     ...(options.a2ui && { a2ui: options.a2ui }),
     messages: history(state, runtime.transport.protocol),
-    forwardedProps: { ...state.models.parameters, ...(modelId && { modelId }) } }, event => {
+    forwardedProps: { ...forwarded, ...(modelId && { modelId }) } }, event => {
     // The provider validates and applies the envelope before delivering the event.
     if (event.type !== "a2ui" || !event.payload || typeof event.payload !== "object" || !("createSurface" in event.payload)) return;
     const surface = event.payload.createSurface;

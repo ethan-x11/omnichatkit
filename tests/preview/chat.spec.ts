@@ -477,6 +477,36 @@ test("binary thinking streams into a separate disclosure before the answer and s
   await expect(page.locator('[data-slot="oc-reasoning"]')).toHaveCount(1);
 });
 
+test("Gemma sends a thinking flag instead of an effort level in both reply modes", async ({ page }) => {
+  const id = "google/gemma-4-e4b";
+  await page.route("**/api/models", request => request.fulfill({ json: { data: [
+    { id, reasoning: { allowed_options: ["off", "on"], default: "on" } },
+  ] } }));
+  await page.route("**/api/chat", request => request.fulfill((request.request().postDataJSON() as { stream: boolean }).stream
+    ? completion("First answer") : { json: { choices: [{ message: { content: "Second answer" } }] } }));
+  await page.goto(route);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Standalone").click();
+  await button("Travel guide On").click();
+  await page.getByRole("option", { name: /gemma-4-e4b/ }).click();
+  for (const thinking of [true, false]) {
+    if (!thinking) {
+      await button("Streaming").click();
+      await button("gemma-4-e4b On").click();
+      await page.getByRole("combobox", { name: "Thinking", exact: true }).selectOption({ label: "Off" });
+      await page.keyboard.press("Escape");
+    }
+    await page.getByLabel("Message", { exact: true }).fill("Hi");
+    const posted = page.waitForRequest("**/api/chat");
+    await button("Send").click();
+    const body = (await posted).postDataJSON() as { messages: unknown[] };
+    expect(body).toMatchObject({ model: id, thinking, stream: thinking });
+    expect(body).not.toHaveProperty("reasoning_effort");
+    expect(body.messages).not.toContainEqual(expect.objectContaining({ role: "system" }));
+    await expect(page.getByText(thinking ? "First answer" : "Second answer")).toBeVisible();
+  }
+});
+
 test("an interrupted reasoning stream ends the indicator and offers recovery", async ({ page }) => {
   await page.route("**/api/models", request => request.fulfill({ json: { data: [
     { id: "local/interrupted", reasoning: { allowed_options: ["on"], default: "on" } },

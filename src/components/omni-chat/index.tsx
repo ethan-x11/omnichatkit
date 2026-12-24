@@ -95,7 +95,7 @@ function Workspace({ storage, config }: { storage: SessionStorageAdapter | undef
   const sessions = sessionVariant !== "none" && <SessionManager {...custom} variant={sessionVariant}
     {...(storage && { storage })} />;
   const chat = <ChatManager {...custom} showToolCalls={showToolCalls} toolCallConfig={toolCallConfig}
-    streaming={config.streaming} a2ui={config.a2ui} showJumpLabel={config.showJumpLabel}
+    streaming={config.streaming} mapReasoning={config.mapReasoning} a2ui={config.a2ui} showJumpLabel={config.showJumpLabel}
     showReasoningAfterGeneration={config.showReasoningAfterGeneration}
     showEditLabel={showEditLabel} {...(modelSelector && { modelSelector })}
     {...(attachments !== undefined && { attachments })} {...(acceptedFileTypes !== undefined && { acceptedFileTypes })}

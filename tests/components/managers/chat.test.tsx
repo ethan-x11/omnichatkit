@@ -349,6 +349,38 @@ test("custom model parameters retain scalar types on the next transport request"
   expect(requests[0]?.forwardedProps).toEqual({ modelId: "demo", mode: "auto", depth: 0, cache: false });
 });
 
+test("reasoning mapping changes only the outgoing request and preserves the selection on regeneration", async () => {
+  const { store, customize, requests } = setup(undefined, 1);
+  act(() => { store.dispatch({ type: "model/parameters", parameters: { reasoningEffort: "off", temperature: 0 } }); });
+  customize({ streaming: false, mapReasoning: (effort, id) => ({
+    chat_template_kwargs: { enable_thinking: effort !== "off" }, modelId: "ignored", provider: id,
+  }) });
+  submit("Mapped");
+  await screen.findByText("Answer 1");
+  expect(requests[0]?.forwardedProps).toEqual({
+    modelId: "demo", temperature: 0, chat_template_kwargs: { enable_thinking: false }, provider: "demo",
+  });
+  expect(store.getState().models.parameters).toEqual({ reasoningEffort: "off", temperature: 0 });
+  customize({ mapReasoning: () => ({}) });
+  fireEvent.click(button("Regenerate"));
+  await screen.findByText("Answer 2");
+  expect(requests[1]?.forwardedProps).toEqual({ modelId: "demo", temperature: 0 });
+  customize({});
+  submit("Default");
+  await screen.findByText("Answer 3");
+  expect(requests[2]?.forwardedProps).toEqual({ modelId: "demo", reasoningEffort: "off", temperature: 0 });
+});
+
+test("reasoning mapping is skipped when no effort is selected", async () => {
+  const { customize, requests } = setup();
+  const mapReasoning = vi.fn(() => ({ thinking: true }));
+  customize({ mapReasoning });
+  submit("Unspecified");
+  await screen.findByText("Answer 1");
+  expect(mapReasoning).not.toHaveBeenCalled();
+  expect(requests[0]?.forwardedProps).not.toHaveProperty("thinking");
+});
+
 test("the active model gates uploads and rejects mismatched files even if the picker allows them", async () => {
   const { store, requests, customize } = setup(undefined, 1);
   customize({ attachments: true });

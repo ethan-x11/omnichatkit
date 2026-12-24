@@ -1,11 +1,13 @@
 import { createContext } from "react";
 import type { SessionStorageAdapter } from "../../core/sessions/types";
+import type { JsonValue, ModelParameters } from "../../core/state/types";
 import type { TransportSendRequest } from "../../core/transport";
 import type { ToolRendererRegistry } from "../tools/customization";
 
 export interface ChatOptions {
   title?: string | undefined;
   streaming?: boolean | undefined;
+  mapReasoning?: ((effort: NonNullable<ModelParameters["reasoningEffort"]>, modelId: string | null) => Record<string, JsonValue>) | undefined;
   a2ui?: TransportSendRequest["a2ui"];
   toolRenderers?: ToolRendererRegistry | undefined;
   canvasMode?: "inline" | "docked" | "tabs" | "modal";

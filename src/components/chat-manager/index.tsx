@@ -73,15 +73,17 @@ export type ChatManagerProps = ComposerProps & MessageListProps & {
   a2ui?: ChatOptions["a2ui"];
   /** Set false to deliver text and reasoning together on completion. Applies from the next turn. */
   streaming?: boolean | undefined;
+  /** Replace reasoningEffort in forwardedProps with provider-specific JSON fields. Return {} to omit it. */
+  mapReasoning?: ChatOptions["mapReasoning"];
 };
 
 export function ChatManager({ components = {}, classNames = {}, showEditLabel = false,
-  showToolCalls = true, toolCallConfig, streaming, a2ui, showJumpLabel, showReasoningAfterGeneration, ...composer }: ChatManagerProps = {}) {
+  showToolCalls = true, toolCallConfig, streaming, mapReasoning, a2ui, showJumpLabel, showReasoningAfterGeneration, ...composer }: ChatManagerProps = {}) {
   const { ChatHeader, MessageList: List = MessageList, Composer: Input = Composer } = components;
   const options = useContext(ChatOptionsContext);
   const custom = { components, classNames };
   const focus = useFocusFallback();
-  return <ChatOptionsContext value={{ ...options, streaming, a2ui }}>
+  return <ChatOptionsContext value={{ ...options, streaming, mapReasoning, a2ui }}>
     <div {...focus} data-slot="oc-chat-manager" className={classNames.chatManager}>
       <ChatStatus />
       {ChatHeader && <ChatHeader className={classNames.chatHeader} />}

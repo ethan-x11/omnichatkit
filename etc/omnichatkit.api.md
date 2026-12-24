@@ -316,6 +316,7 @@ export function ChatManager(input?: ChatManagerProps): JSX.Element;
 export type ChatManagerProps = ComposerProps & MessageListProps & {
     a2ui?: ChatOptions["a2ui"];
     streaming?: boolean | undefined;
+    mapReasoning?: ChatOptions["mapReasoning"];
 };
 
 // @public (undocumented)
@@ -324,6 +325,8 @@ interface ChatOptions {
     a2ui?: TransportSendRequest["a2ui"];
     // (undocumented)
     canvasMode?: "inline" | "docked" | "tabs" | "modal";
+    // (undocumented)
+    mapReasoning?: ((effort: NonNullable<ModelParameters["reasoningEffort"]>, modelId: string | null) => Record<string, JsonValue>) | undefined;
     // (undocumented)
     retry?: (() => void) | undefined;
     // (undocumented)
