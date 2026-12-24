@@ -54,7 +54,11 @@ Without the backend, choose **Connect model** in the playground. The browser cal
 | LM Studio | Load a model, start the server and turn on CORS. Paste an API token if the server requires one |
 | Custom | The base URL of an OpenAI-compatible API, usually ending in `/v1`, and its key. Use HTTPS unless it runs on this computer |
 
+Ollama and LM Studio start with their default addresses. Change the base URL if yours uses another port. Any address that isn't on this computer must use HTTPS.
+
 A connected model answers messages and generates interfaces. Each generated interface is checked against A2UI 1.0, and a labeled template is shown if it fails twice. Weather, bookings and the catalog examples stay simulated.
+
+Turn on **Think** in the message box to let the model reason before it answers. The reasoning appears as a Thought you can open. It applies from the next message and also works with the backend. The site sends `reasoning_effort`, or the marker LM Studio needs for Gemma 4. Models that can't switch keep their usual behavior. Without a model, the thoughts are scripted samples.
 
 Keys stay in memory until you disconnect, refresh or start the backend. They go only to the server you choose. Only use servers you trust, because they receive your conversation. Never enter real credentials into example forms.
 
@@ -71,7 +75,7 @@ Local keyword retrieval works without embeddings. To enable optional semantic se
 - **Backend offline** — Start the Python service and compare its address with the one in the status line. The page checks every few seconds.
 - **Backend online but replies are simulated** — Set `OPENAI_MODEL` in `backend/.env` and restart the backend.
 - **The backend stops on startup** — `OPENAI_BASE_URL` must use HTTPS unless the model runs on this computer.
-- **LM Studio rejects the token** — Copy only the token, which starts with `sk-lm-`. Its log can say "Unexpected endpoint" for a rejected token.
+- **LM Studio rejects the token** — Its tokens start with `sk-lm-`. Keys from other services, such as OpenRouter, belong under **Custom**. Its log can say "Unexpected endpoint" for a rejected token.
 - **No models listed** — Some servers omit model discovery. Type the model name.
 - **Slow responses** — Load the model first and check that the endpoint supports streaming.
 - **Missing guide content** — Run the frontend build from the complete repository checkout.

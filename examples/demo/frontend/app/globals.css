@@ -10,13 +10,14 @@
 :root {background:#0e0f0c;--site-accent:#bdff47;--site-accent-deep:#446514}
 :root[data-theme=light] {background:#fcf8e9}
 html {scroll-behavior:smooth;scroll-padding-top:104px}
-.site {
+/* Dialogs open outside .site, so they need the palette too. */
+.site,.connect {
   --bg:oklch(15.6% .006 114);--ink:oklch(96.8% .016 91);--muted:oklch(75% .018 95);
   --line:oklch(95% .015 98 / .165);--panel:oklch(20.5% .009 114);--soft:oklch(95% .015 98 / .048);
-  --a:var(--site-accent);--max:1320px;
-  min-height:100svh;background:var(--bg);color:var(--ink);font-family:"Geist Variable",Arial,sans-serif;color-scheme:dark;
+  --a:var(--site-accent);--max:1320px;color-scheme:dark;
 }
-:root[data-theme=light] .site,.site[data-theme=light]{
+.site {min-height:100svh;background:var(--bg);color:var(--ink);font-family:"Geist Variable",Arial,sans-serif}
+:root[data-theme=light] :is(.site,.connect),.site[data-theme=light]{
   --bg:oklch(97.5% .019 94);--ink:oklch(19% .009 115);--muted:oklch(43% .022 101);--panel:#fffef4;
   --line:oklch(20% .015 114 / .2);--soft:oklch(30% .11 120 / .055);--a:var(--site-accent-deep);color-scheme:light;
 }

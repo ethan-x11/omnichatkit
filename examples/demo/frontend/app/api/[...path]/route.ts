@@ -41,7 +41,7 @@ async function proxy(request:NextRequest,{params}:{params:Promise<{path:string[]
   try{
     const upstream=await fetch(url+"/api/"+endpoint,{
       method:"POST",headers:{"Content-Type":"application/json"},redirect:"error",cache:"no-store",
-      body:await request.text(),signal:AbortSignal.any([request.signal,AbortSignal.timeout(130000)])
+      body:await request.text(),signal:AbortSignal.any([request.signal,AbortSignal.timeout(310000)])
     });
     return new Response(upstream.body,{status:upstream.status,headers:{
       "Content-Type":upstream.headers.get("content-type")??"application/json",

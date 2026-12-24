@@ -13,7 +13,7 @@ export const prompts=[
 ];
 
 export type Message={role:string;content?:string};
-export type Turn={messages:Message[];runId:string;threadId:string};
+export type Turn={messages:Message[];runId:string;threadId:string;forwardedProps?:{thinking?:boolean}};
 type Frame=Record<string,unknown>;
 
 // Whole words only. These also decide which messages reach a connected model, so "information" must not ask for a form.
@@ -48,10 +48,25 @@ export function confirmation(action?:{name:string;surfaceId:string;sourceCompone
 }
 export const mediaPolicy=(url:string)=>url.startsWith("https://images.unsplash.com/");
 
-function frames({messages,runId,threadId}:Turn){
+const thoughts:Record<string,string>={
+  weather:"They want a forecast. I need the weather tool first, then a card that is easy to scan.",
+  form:"A form needs clear labels and checks that explain themselves. I will use fictional contact details.",
+  dashboard:"The numbers matter most here. A few small charts will say more than a long paragraph.",
+  booking:"Booking changes something, so I should ask for approval before I use the tool.",
+  example:"This one is in the catalog already. I only need to load it and fill in the sample data.",
+  chat:"Let me work out what they need. A short answer with something to try next will help most.",
+};
+
+function frames({messages,runId,threadId,forwardedProps}:Turn){
   const {kind,input,example}=intent(messages);
   const messageId=crypto.randomUUID(),toolCallId=crypto.randomUUID();
   const out:Frame[]=[{type:"RUN_STARTED",runId,threadId}];
+  function think(body:string){
+    const messageId=crypto.randomUUID();
+    out.push({type:"TEXT_MESSAGE_START",messageId,role:"assistant"});
+    for(const delta of ("<think>"+body+"</think>").match(/\S+\s*/g)??[])out.push({type:"TEXT_MESSAGE_CONTENT",messageId,delta});
+    out.push({type:"TEXT_MESSAGE_END",messageId});
+  }
   function text(body:string){
     out.push({type:"TEXT_MESSAGE_START",messageId,role:"assistant"});
     for(const delta of body.match(/\S+\s*/g)??[])out.push({type:"TEXT_MESSAGE_CONTENT",messageId,delta});
@@ -75,6 +90,7 @@ function frames({messages,runId,threadId}:Turn){
       out.push({type:"CUSTOM",name:"a2ui",value});
     }
   }
+  if(forwardedProps?.thinking&&kind!=="result")think(thoughts[kind]??thoughts.chat);
   if(kind==="result"){
     text(JSON.parse(input).status==="reserved"?"Simulated reservation confirmed.":"Reservation cancelled.");
   }else if(kind==="example"&&example){

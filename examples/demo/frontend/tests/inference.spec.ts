@@ -1,13 +1,13 @@
 import {expect,test,type Page} from "@playwright/test";
 import dashboard from "../generated/dashboard.json";
-import {InferenceError,baseUrl,chat,connect,discover,explain,readEvents,type Provider,type Reason} from "../lib/inference";
+import {InferenceError,baseUrl,chat,connect,discover,explain,readEvents,withThinking,type Piece,type Provider,type Reason} from "../lib/inference";
 import {gallery,intent} from "../lib/simulation";
 import {checkSurface,readSurface} from "../lib/surface-check";
 import {fakeModel} from "./servers";
 
 const custom=(url:string,rest:Partial<Provider>={}):Provider=>({server:"custom",url,key:"",model:"test-model",...rest});
 const reason=async(work:Promise<unknown>)=>work.then(()=>"none",error=>error instanceof InferenceError?error.reason:String(error));
-const collect=async(work:AsyncIterable<string>)=>{let all="";for await(const part of work)all+=part;return all};
+const collect=async(work:AsyncIterable<Piece>,kind:Piece["type"]="text")=>{let all="";for await(const {type,text} of work)if(type===kind)all+=text;return all};
 
 test.describe("direct client",()=>{
   test("accepts only safe addresses",()=>{
@@ -38,13 +38,13 @@ test.describe("direct client",()=>{
       await connect(provider);
       expect(model.seen.at(-1)?.body?.max_tokens).toBe(2);
       await connect({...provider,model:"new-style"});
-      expect(await collect(chat(provider,[{role:"user",content:"Hi"}],undefined,5000))).toBe("Streaming from the test model");
+      expect(await collect(chat(provider,[{role:"user",content:"Hi"}],{limit:5000}))).toBe("Streaming from the test model");
     }finally{model.close()}
   });
 
   test("names each problem",async()=>{
     const model=await fakeModel({key:"right"}),open=await fakeModel();
-    const ask=(content:string)=>collect(chat(custom(open.url),[{role:"user",content}],undefined,5000));
+    const ask=(content:string)=>collect(chat(custom(open.url),[{role:"user",content}],{limit:5000}));
     try{
       expect(await reason(discover(custom(model.url)))).toBe("missing-key");
       expect(await reason(connect(custom(model.url,{key:"wrong"})))).toBe("key");
@@ -66,9 +66,44 @@ test.describe("direct client",()=>{
     const address=server.address() as {port:number};
     const silent=custom(`http://127.0.0.1:${address.port}/v1`);
     try{
-      expect(await reason(collect(chat(silent,[],undefined,200)))).toBe("timeout");
-      expect(await reason(collect(chat(silent,[],AbortSignal.abort(),200)))).toContain("AbortError");
+      expect(await reason(collect(chat(silent,[],{limit:200})))).toBe("timeout");
+      expect(await reason(collect(chat(silent,[],{signal:AbortSignal.abort(),limit:200})))).toContain("AbortError");
     }finally{server.closeAllConnections();server.close()}
+  });
+
+  test("asks each model to think in the way it understands",()=>{
+    const system={role:"system" as const,content:"Be brief."},user={role:"user" as const,content:"Hi"},messages=[system,user];
+    const at=(model:string,rest:Partial<Provider>={})=>custom("http://127.0.0.1:1234/v1",{model,...rest});
+    expect(withThinking(at("qwen"),messages)).toEqual({messages});
+    for(const model of ["qwen","gemma-3-12b","gemma-40b"])expect(withThinking(at(model),messages,true),model).toEqual({messages,reasoning_effort:"high"});
+    for(const model of ["qwen","google/gemma-4-e4b"])expect(withThinking(at(model),messages,false),model).toEqual({messages,reasoning_effort:"none"});
+    for(const elsewhere of [{server:"ollama" as const},{url:"https://api.example.com/v1"}])expect(withThinking(at("gemma-4",elsewhere),messages,true)).toEqual({messages,reasoning_effort:"high"});
+    for(const model of ["gemma-4-12b","google/gemma-4-e4b","gemma4:12b","Gemma4"]){
+      expect(withThinking(at(model),messages,true),model).toEqual({messages:[{role:"system",content:"<|think|>\nBe brief."},user]});
+    }
+    expect(withThinking(at("gemma4"),[user],true).messages.map(({role})=>role)).toEqual(["system","user"]);
+    expect(system.content,"the caller's messages stay as they were").toBe("Be brief.");
+  });
+
+  test("keeps thoughts apart from the answer, and copes with servers that have no such setting",async()=>{
+    const server=await fakeModel({models:["test-model","gemma-4-test","fixed"]});
+    const ask=(provider:Provider,kind:Piece["type"],thinking=true)=>collect(chat(provider,[{role:"user",content:"Hi"}],{thinking,limit:5000}),kind);
+    try{
+      for(const model of ["test-model","gemma-4-test"]){
+        const provider=custom(server.url,{model});
+        expect(await ask(provider,"thought"),model).toBe("Weighing the options.");
+        expect(await ask(provider,"text"),model).toBe("Streaming from the test model");
+        expect(await ask(provider,"thought",false),model).toBe("");
+      }
+      const fixed=custom(server.url,{model:"fixed"}),before=server.seen.length;
+      expect(await ask(fixed,"text")).toBe("Streaming from the test model");
+      expect(await ask(fixed,"text",false)).toBe("Streaming from the test model");
+      // Refused once, asked again without it, and not tried a second time.
+      expect(server.seen.slice(before).map(({body})=>body?.reasoning_effort)).toEqual(["high",undefined,undefined]);
+      const failed=server.seen.length;
+      expect(await reason(ask(custom(server.url,{model:"gone"}),"text"))).toBe("model");
+      expect(server.seen.length,"other problems are not retried").toBe(failed+1);
+    }finally{server.close()}
   });
 
   test("explains every problem without repeating the key",()=>{
@@ -80,8 +115,14 @@ test.describe("direct client",()=>{
       expect(text).not.toContain("sk-secret");
     }
     const ollama:Provider={server:"ollama",url:"http://127.0.0.1:11434/v1",key:"",model:"x"},down=new InferenceError("unreachable");
-    expect(explain(down,ollama,here)).toBe("Can’t reach Ollama. Check that it is running.");
+    expect(explain(down,ollama,here)).toBe("Can’t reach Ollama at 127.0.0.1:11434. Check that it is running.");
     expect(explain(down,ollama,hosted)).toContain("add https://demo.example to OLLAMA_ORIGINS");
+    // LM Studio also has an API under /api/v1, but it is not this one.
+    const studio:Provider={server:"lmstudio",url:"http://127.0.0.1:1234/api/v1",key:"sk-or-v1-secret",model:"x"},rejected=new InferenceError("key");
+    expect(explain(new InferenceError("address"),studio,here)).toContain("LM Studio normally uses http://127.0.0.1:1234/v1.");
+    expect(explain(rejected,studio,here)).toContain("This key isn’t from LM Studio");
+    expect(explain(rejected,studio,here)).not.toContain("secret");
+    expect(explain(rejected,{...studio,key:"sk-lm-old"},here)).toContain("LM Studio rejected the API key.");
   });
 });
 
@@ -155,8 +196,8 @@ test.describe("playground",()=>{
       await page.goto("/demo");
       await expect(status(page)).toContainText("Mock mode");
       await page.getByRole("button",{name:"Connect model"}).click();
-      await expect(dialog(page).getByLabel("Base URL")).toHaveCount(0);
       await dialog(page).getByRole("radio",{name:/LM Studio/}).check();
+      await expect(dialog(page).getByLabel("Base URL")).toHaveValue("http://127.0.0.1:1234/v1");
       await expect(dialog(page)).toContainText("LM Studio needs an API token.");
       const key=dialog(page).getByLabel(/API token/);
       await key.fill("sk-lm-wrong");
@@ -191,6 +232,57 @@ test.describe("playground",()=>{
     }finally{model.close()}
   });
 
+  test("thinks only when asked to, in mock mode",async({page})=>{
+    await page.goto("/demo");
+    const think=page.getByRole("button",{name:"Think",exact:true}),thoughts=page.locator('.chat [data-slot="oc-reasoning"]');
+    const pane=page.locator(".chat"),reply="This response is streaming through its AG-UI adapter";
+    await expect(think).toHaveAttribute("aria-pressed","false");
+    await send(page,"Hello");
+    await expect(pane).toContainText(reply);
+    await expect(thoughts).toHaveCount(0);
+    await think.click();
+    await expect(think).toHaveAttribute("aria-pressed","true");
+    await expect(pane,"the conversation stays").toContainText(reply);
+    await page.getByRole("button",{name:"Weather",exact:true}).click();
+    await expect(pane).toContainText("Austin, TX");
+    await expect(thoughts).toHaveCount(1);
+    await expect(pane).not.toContainText("think>");
+  });
+
+  test("switches the connected model's thinking on and off",async({page})=>{
+    const model=await fakeModel();
+    const asked=()=>model.seen.filter(({body})=>body?.stream).map(({body})=>body!);
+    try{
+      await page.goto("/demo");
+      await page.getByRole("button",{name:"Connect model"}).click();
+      await dialog(page).getByRole("radio",{name:/Custom/}).check();
+      await dialog(page).getByLabel("Base URL").fill(model.url);
+      await dialog(page).getByLabel("Model",{exact:true}).fill("test-model");
+      await dialog(page).getByRole("button",{name:"Connect"}).click();
+      await expect(dialog(page)).toHaveCount(0);
+
+      const think=page.getByRole("button",{name:"Think",exact:true}),pane=page.locator(".chat"),thoughts=pane.locator('[data-slot="oc-reasoning"]');
+      await think.click();
+      await send(page,"Hello");
+      await expect(pane).toContainText("Streaming from the test model");
+      await expect(thoughts).toHaveCount(1);
+      await thoughts.getByRole("button").first().click();
+      await expect(thoughts).toContainText("Weighing the options.");
+      await expect(pane).not.toContainText("think>");
+
+      await send(page,"Show me a contact card");
+      await expect(pane).toContainText("Card from the test model");
+      await expect(thoughts).toHaveCount(2);
+
+      await think.click();
+      await send(page,"Hello again");
+      await expect(pane.getByText("Streaming from the test model")).toHaveCount(2);
+      await expect(thoughts).toHaveCount(2);
+      expect(asked().map(({reasoning_effort})=>reasoning_effort)).toEqual(["high","high","none"]);
+      expect(JSON.stringify(asked()),"thoughts are not sent back").not.toContain("Weighing");
+    }finally{model.close()}
+  });
+
   test("keeps the connection when a reply is cut off",async({page})=>{
     const model=await fakeModel();
     try{
@@ -219,9 +311,54 @@ test.describe("playground",()=>{
     await page.goto("/demo");
     await page.getByRole("button",{name:"Connect model"}).click();
     await dialog(page).getByRole("radio",{name:/Ollama/}).check();
-    await expect(dialog(page)).toContainText("Can’t reach Ollama. Check that it is running.");
+    await expect(dialog(page)).toContainText("Can’t reach Ollama at 127.0.0.1:11434. Check that it is running.");
     await expect(dialog(page).getByLabel("Model")).toBeEditable();
     await expect(dialog(page).getByLabel(/API (key|token)/)).toHaveCount(0);
+  });
+
+  test("uses another address for Ollama, and the default again once it is cleared",async({page})=>{
+    const model=await fakeModel();
+    try{
+      await serve(page,11434,null);
+      await page.goto("/demo");
+      await page.getByRole("button",{name:"Connect model"}).click();
+      await dialog(page).getByRole("radio",{name:/Ollama/}).check();
+      const address=dialog(page).getByLabel("Base URL"),find=dialog(page).getByRole("button",{name:"Find models"});
+      await expect(address).toHaveValue("http://127.0.0.1:11434/v1");
+      await address.fill("");
+      await find.click();
+      await expect(dialog(page)).toContainText("Can’t reach Ollama at 127.0.0.1:11434.");
+      await address.fill(model.url);
+      await expect(dialog(page)).not.toContainText("Can’t reach");
+      await find.click();
+      await expect(dialog(page).getByLabel("Model")).toHaveValue("test-model");
+      await dialog(page).getByRole("button",{name:"Connect"}).click();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(status(page)).toContainText("test-model · Ollama");
+      await send(page,"Hello");
+      await expect(page.locator(".chat")).toContainText("Streaming from the test model");
+      await page.getByRole("button",{name:"Model settings"}).click();
+      await expect(address).toHaveValue(model.url);
+    }finally{model.close()}
+  });
+
+  test("follows the site's theme and accent",async({page})=>{
+    const look=(selector:string)=>page.locator(selector).evaluate(element=>{
+      const style=getComputedStyle(element);
+      return [...["--panel","--ink","--muted","--line","--a"].map(name=>style.getPropertyValue(name)),style.colorScheme];
+    });
+    await page.goto("/demo");
+    const seen:string[]=[];
+    for(const theme of ["dark","light"]){
+      if(theme==="light")await page.locator(".actions [aria-pressed]").click();
+      await expect(page.locator(".site")).toHaveAttribute("data-theme",theme);
+      await page.getByRole("button",{name:"Connect model"}).click();
+      expect(await look(".connect"),theme).toEqual(await look(".site"));
+      seen.push(await dialog(page).evaluate(element=>getComputedStyle(element).backgroundColor));
+      await page.keyboard.press("Escape");
+      await expect(dialog(page)).toHaveCount(0);
+    }
+    expect(seen[0]).not.toBe(seen[1]);
   });
 
   test("hands over to the backend as soon as it starts, and forgets the direct key",async({page})=>{

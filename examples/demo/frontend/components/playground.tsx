@@ -4,7 +4,7 @@ import {useSearchParams} from "next/navigation";
 import {useState, useContext, useMemo, useEffect, useRef, useCallback,createContext,type ComponentProps} from "react";
 import {OmniChat,useToolAction,useOmniChat,useChatStore} from "omnichatkit";
 import {createAGUIAdapter} from "omnichatkit/adapters/ag-ui";
-import {ArrowUpRight,SlidersHorizontal,RefreshCw,Trash2} from "lucide-react";
+import {ArrowUpRight,Brain,SlidersHorizontal,RefreshCw,Trash2} from "lucide-react";
 import {gallery,mediaPolicy,promptFor,prompts,simulate} from "@/lib/simulation";
 import {signal} from "@/lib/companion";
 import {analytics} from "./analytics";
@@ -18,9 +18,11 @@ import {Button} from "./ui/button";
 
 const delivered = new WeakSet<{text:string}>();
 const Prompt=createContext<{text:string}|null>(null);
+const Thinking=createContext<{on:boolean;toggle:()=>void}>({on:false,toggle:()=>undefined});
 function PromptInput(props:ComponentProps<"textarea">){
   const input=useRef<HTMLTextAreaElement>(null);
   const prompt=useContext(Prompt);
+  const thinking=useContext(Thinking);
   useEffect(()=>{
     const field=input.current;
     if(!field||!prompt||delivered.has(prompt))return;
@@ -34,7 +36,9 @@ function PromptInput(props:ComponentProps<"textarea">){
     },60);
     return ()=>clearTimeout(timer);
   },[prompt]);
-  return <textarea {...props} ref={input}/>;
+  return <><textarea {...props} ref={input}/>
+    <button type="button" className="think" aria-label="Think" aria-pressed={thinking.on} onClick={thinking.toggle}
+      title={thinking.on?"Thinking is on. Replies take longer.":"Let the model think before it answers"}><Brain size={16} aria-hidden/><span>Think</span></button></>;
 }
 const Inspect=createContext<(value:string)=>void>(()=>undefined);
 function Booking(){
@@ -75,6 +79,10 @@ export function Playground(){
   const mode=useTheme();
   const [chosen,choose]=useState<Provider|null>(null);
   const [failure,setFailure]=useState("");
+  const [thinking,setThinking]=useState(false);
+  // Read when a message is sent, so a switch never replaces the transport under a running reply.
+  const wanted=useRef(false);
+  const mind=useMemo(()=>({on:thinking,toggle(){wanted.current=!wanted.current;setThinking(wanted.current)}}),[thinking]);
   const [lab,toggle]=useState(false);
   const [generation,reset]=useState(0);
   const [prompt,send]=useState<{text:string}|null>(()=>initial==="analytics"?{text:prompts[3][1]}:initial&&gallery.some(e=>e.slug===initial)?{text:promptFor(initial)}:null);
@@ -101,7 +109,7 @@ export function Playground(){
   const live=backend.online&&!!backend.model;
   const change=useCallback((next:Provider|null)=>{choose(next);setFailure("")},[]);
   const transport=useMemo(()=>{
-    const adapter=createAGUIAdapter({url:"/api/agent/orchestrator",envelopeUrl:"/api/a2ui/action",timeoutMs:direct?patience+5000:125000,
+    const adapter=createAGUIAdapter({url:"/api/agent/orchestrator",envelopeUrl:"/api/a2ui/action",timeoutMs:patience+5000,
       fetch:async(url,init)=>{
         const signal=init.signal as AbortSignal;
         // Only the action name and source identifiers are needed for simulated submissions.
@@ -134,7 +142,7 @@ export function Playground(){
       broken.current=false;setBusy(true);setFailure("");
       const fail=(message="The last reply was interrupted. Try again.")=>{broken.current=true;setFailure(message)};
       try{
-        for await(const event of adapter.send(req)){
+        for await(const event of adapter.send({...req,forwardedProps:{...req.forwardedProps,thinking:wanted.current}})){
           if(event.type==="a2ui")inspect(old=>[event.payload,...old].slice(0,12));
           if(event.type==="error"&&(direct||live)){
             const {payload}=event;
@@ -171,12 +179,12 @@ export function Playground(){
       </select></div>
     <div className="lab">
       <section className="chat pane">
-        <Inspect value={readModel}><Prompt value={prompt}><OmniChat key={generation} title="OmniChatKit" transport={transport} display={display as Props["display"]}
+        <Inspect value={readModel}><Thinking value={mind}><Prompt value={prompt}><OmniChat key={generation} title="OmniChatKit" transport={transport} display={display as Props["display"]}
           sessionStorage={{mode:"memory"}} sessionVariant="inline-sheet" components={slots} a2uiCatalogs={catalogs}
           a2uiCanvasMode={canvas as Props["a2uiCanvasMode"]} motionPreset={motion as Props["motionPreset"]}
           theme={{mode:(theme==="site"?mode:theme) as "dark"|"light"|"high-contrast",seed:accentSeed(accent)}}
           defaultOpen urlPolicy={mediaPolicy} host={<div className="empty">Application workspace</div>}/>
-        </Prompt></Inspect>
+        </Prompt></Thinking></Inspect>
       </section>
       {lab&&<aside className="pane inspector"><h2>Advanced lab</h2>
         <Select title="Layout" value={display} change={v=>{send(null);layout(v)}} options={["embedded","floating","sheet","drawer","inline-sheet","inline-drawer"]}/>

@@ -1,3 +1,4 @@
+import re
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
@@ -38,6 +39,28 @@ async def client(provider: Provider, timeout: float = 60):
         async with AsyncOpenAI(base_url=provider.url, api_key=provider.key.get_secret_value() or "local",
                                http_client=http, max_retries=0, timeout=timeout) as api:
             yield api
+
+
+GEMMA_4 = re.compile(r"(?:^|/)gemma-?4(?:[-.:]|$)", re.I)
+
+
+def with_thinking(state: dict, messages: list[dict]):
+    """Return the messages and options that switch thinking. None keeps the model's own default."""
+    thinking, url = state.get("thinking"), state["api"].base_url
+    if thinking is None:
+        return messages, {}
+    # LM Studio starts Gemma 4's thinking on a marker at the top of the system turn.
+    # Ollama and hosted APIs use the setting. Only Ollama's default port tells it apart here.
+    marked = GEMMA_4.search(state["model"]) and url.scheme == "http" and url.port != 11434
+    if not thinking or not marked:
+        return messages, {"reasoning_effort": "high" if thinking else "none"}
+    first, *rest = messages
+    return [{**first, "content": "<|think|>\n" + first["content"]}, *rest], {}
+
+
+def thought(part) -> str:
+    # LM Studio and Ollama use different names for the same thing.
+    return getattr(part, "reasoning_content", None) or getattr(part, "reasoning", None) or ""
 
 
 async def discover(provider: Provider):

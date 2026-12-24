@@ -18,6 +18,7 @@ class State(TypedDict, total=False):
     messages: list[dict]
     prompt: str
     route: str
+    thinking: bool | None
 
 
 def tool(name, args):

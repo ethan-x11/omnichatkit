@@ -87,7 +87,7 @@
 .waterfall {width:53%}
 .waterfall span {display:block;height:12px;border-radius:3px}
 .shade {position:fixed;inset:0;background:#0009;backdrop-filter:blur(6px);z-index:60}
-.connect {--panel:#1a1b15;--muted:#c6c6b7;--line:#ffffff25;--soft:#ffffff08;--ink:#fffbea;--bg:#10110d;--a:var(--site-accent);color:var(--ink);background:var(--panel);position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(92%,480px);border-radius:12px;border:1px solid var(--line);padding:32px;z-index:62;max-height:94svh;overflow:auto;font:14px "Geist Variable",sans-serif}
+.connect {color:var(--ink);background:var(--panel);position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(92%,480px);border-radius:12px;border:1px solid var(--line);padding:32px;z-index:62;max-height:94svh;overflow:auto;font:14px "Geist Variable",sans-serif}
 .connect h2 {font-size:23px;font-weight:550;letter-spacing:-.04em}
 .connect .icon {float:right}
 .connect label,.connect input {display:block;width:100%;margin-top:10px}
@@ -130,6 +130,14 @@
 @media(max-width:480px){.servers {grid-template-columns:1fr}.connect {padding:24px}}
 .chat [data-slot="oc-composer"] textarea {color:inherit;flex:1;min-width:0;padding:9px 12px;resize:none}
 .preview,.samples>* {min-width:0}
+/* The chat makes this a round icon. Label it when there is room. Uses the text color, because the chat can have its own theme. */
+.think {display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid color-mix(in oklch,currentColor 26%,transparent);font-size:14px;font-weight:550}
+.think:hover {background:color-mix(in oklch,currentColor 9%,transparent)}
+.think[aria-pressed=true] {background:var(--site-accent);border-color:transparent;color:#12140c}
+@container (min-width:420px){
+  .think {width:auto;padding:0 14px;border-radius:99px}
+  .think span {display:inline}
+}
 
 @media(max-width:480px){.playground .workhead {gap:10px}.workhead .flexrow{gap:6px}}
 .workhead h1:after,.prose h1:after,.reference>h1:after {content:"";display:inline-block;vertical-align:top;width:.66em;height:.67em;margin-left:9px;background:var(--a);mask:url(/spark.svg) center/contain no-repeat}

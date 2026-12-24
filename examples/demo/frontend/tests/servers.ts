@@ -36,7 +36,7 @@ export async function freePort(){
   return port;
 }
 
-type Seen={method:string;path:string;key:string;body:{model?:string;stream?:boolean;messages?:{role:string;content:string}[];max_tokens?:number}|null};
+type Seen={method:string;path:string;key:string;body:{model?:string;stream?:boolean;messages?:{role:string;content:string}[];max_tokens?:number;reasoning_effort?:string}|null};
 /** A small OpenAI-compatible server. The last message decides how it behaves. */
 export async function fakeModel({key="",models=["test-model","text-embedding-test"]}:{key?:string;models?:string[]}={}){
   const seen:Seen[]=[];
@@ -58,13 +58,19 @@ export async function fakeModel({key="",models=["test-model","text-embedding-tes
     if(request.url!=="/v1/chat/completions")return json(200,{error:"Unexpected endpoint or method."});
     if(body.model==="new-style"&&body.max_tokens)return json(400,{error:{message:"Use max_completion_tokens instead."}});
     if(!models.includes(body.model)&&body.model!=="new-style")return json(404,{error:{message:`model "${body.model}" not found`}});
-    const wanted=body.messages.at(-1).content;
-    const content=!body.messages[0].content.startsWith("Generate a single A2UI")?"Streaming from the test model"
+    if(body.model==="fixed"&&body.reasoning_effort)return json(400,{error:{message:"Unknown field reasoning_effort."}});
+    const wanted=body.messages.at(-1).content,system=body.messages[0].content;
+    // Gemma 4 listens to a marker, and Ollama names the field differently from LM Studio.
+    const gemma=body.model.startsWith("gemma"),thinks=gemma?system.startsWith("<|think|>"):body.reasoning_effort==="high";
+    const idea=thinks?{[gemma?"reasoning":"reasoning_content"]:"Weighing the options."}:{};
+    const content=!system.includes("Generate a single A2UI")?"Streaming from the test model"
       :wanted.includes("broken")?"Sorry, here is your interface: {"
       :"<think>A card.</think>Sure!\n```json\n"+JSON.stringify([{version:"1.0",createSurface:{surfaceId:"mine",components:[{id:"root",component:"Text",text:"Card from the test model"}]}}])+"\n```";
-    if(!body.stream)return json(200,{id:"x",object:"chat.completion",choices:[{index:0,message:{role:"assistant",content}}]});
+    if(!body.stream)return json(200,{id:"x",object:"chat.completion",choices:[{index:0,message:{role:"assistant",content,...idea}}]});
     response.writeHead(200,{"Content-Type":"text/event-stream",...cors});
-    const send=(text:string)=>response.write("data: "+JSON.stringify({id:"x",object:"chat.completion.chunk",choices:[{index:0,delta:{content:text}}]})+"\n\n");
+    const write=(delta:unknown)=>response.write("data: "+JSON.stringify({id:"x",object:"chat.completion.chunk",choices:[{index:0,delta}]})+"\n\n");
+    const send=(content:string)=>write({content});
+    for(const [name,text] of Object.entries(idea))for(const part of text.match(/.{1,9}/g)!)write({[name]:part});
     if(wanted==="stop halfway"){send("Half a rep");setTimeout(()=>response.destroy(),150);return}
     if(wanted==="end early"){send("Half a rep");response.end();return}
     for(const part of content.match(/[\s\S]{1,12}/g)!)send(part);

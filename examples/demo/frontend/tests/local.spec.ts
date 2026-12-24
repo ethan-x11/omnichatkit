@@ -33,6 +33,16 @@ test("a local copy finds the Python backend by itself and runs its agents",async
     await expect(chat.locator(".widget")).toHaveCount(4);
     expect(model.seen.every(request=>request.key==="local-key")).toBe(true);
 
+    // Health checks also reach the model server. They have no body.
+    const effort=()=>model.seen.findLast(request=>request.body)?.body?.reasoning_effort;
+    const thoughts=chat.locator('[data-slot="oc-reasoning"]');
+    await expect(thoughts).toHaveCount(0);
+    expect(effort()).toBe("none");
+    await page.getByRole("button",{name:"Think",exact:true}).click();
+    await page.getByRole("button",{name:"Streaming",exact:true}).click();
+    await expect(thoughts).toHaveCount(1);
+    expect(effort()).toBe("high");
+
     // The proxy is for this computer's own pages only.
     const health=`http://127.0.0.1:${port}/api/health`;
     expect((await page.request.get(health,{headers:{Origin:"https://example.org"}})).status()).toBe(404);

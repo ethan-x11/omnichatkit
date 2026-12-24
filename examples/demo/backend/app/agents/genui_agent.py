@@ -1,9 +1,24 @@
 import json
 
 from jsonschema import ValidationError
+from langgraph.config import get_stream_writer
+from openai import APIStatusError
 
 from app.agents.a2ui.catalog import BASIC, CUSTOM, DASHBOARD, EXAMPLES, replay
 from app.services.example_indexer import search
+from app.utils.llm_factory import thought, with_thinking
+
+
+async def complete(state, messages):
+    create = state["api"].chat.completions.create
+    turns, options = with_thinking(state, messages)
+    try:
+        return await create(model=state["model"], messages=turns, **options)
+    except APIStatusError as exc:
+        # The server may not know the thinking setting. Let the model decide.
+        if not options or exc.status_code not in (400, 422):
+            raise
+        return await create(model=state["model"], messages=messages)
 
 
 async def genui_agent(state):
@@ -27,9 +42,10 @@ async def genui_agent(state):
         f"Example format: {json.dumps(template)}"
     )
     for attempt in range(2):
-        answer = await state["api"].chat.completions.create(
-            model=state["model"], messages=[{"role": "system", "content": instructions},
-                                             {"role": "user", "content": prompt}])
+        answer = await complete(state, [{"role": "system", "content": instructions},
+                                        {"role": "user", "content": prompt}])
+        if idea := answer.choices and thought(answer.choices[0].message):
+            get_stream_writer()(f"<think>{idea}</think>")
         try:
             raw = answer.choices[0].message.content or ""
             messages = json.loads(raw.strip().removeprefix("```json").removesuffix("```"))

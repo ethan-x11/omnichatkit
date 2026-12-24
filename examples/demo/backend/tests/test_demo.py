@@ -120,3 +120,52 @@ def test_configured_model(api, monkeypatch):
     assert "Template fallback" in str(run("Build a dashboard"))
     assert run("Reserve two seats")[1]["toolCallName"]=="reserveSeats"
     assert "/v1/chat/completions" in observed
+
+
+def test_thinking(api, monkeypatch):
+    import httpx
+    from app.utils import llm_factory
+    factory = httpx.AsyncClient
+    bodies = []
+
+    def handle(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        if body["model"] == "fixed" and "reasoning_effort" in body:
+            return httpx.Response(400, json={"error":{"message":"unknown field"}})
+        gemma = body["model"].startswith("gemma")
+        on = body["messages"][0]["content"].startswith("<|think|>") if gemma else body.get("reasoning_effort") == "high"
+        field = "reasoning" if gemma else "reasoning_content"
+        if not body.get("stream"):
+            message = {"role":"assistant", "content":"invalid", **({field:"Hmm"} if on else {})}
+            return httpx.Response(200, json={"id":"x", "choices":[{"index":0, "message":message}]})
+        deltas = [*([{field:"Hm"}, {field:"m"}] if on else []), {"content":"Hi"}]
+        chunks = [{"id":"x", "object":"chat.completion.chunk", "choices":[{"index":0, "delta":d}]} for d in deltas]
+        return httpx.Response(200, headers={"content-type":"text/event-stream"},
+                              text="".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n")
+
+    monkeypatch.setattr(llm_factory, "AsyncClient", lambda **kw: factory(transport=httpx.MockTransport(handle), **kw))
+
+    def run(model, text="Hello", url="http://localhost:1234/v1", **props):
+        bodies.clear()
+        monkeypatch.setattr(chat.Provider, "default", lambda: chat.Provider(url=url, model=model))
+        turn = {"threadId":"a", "runId":"b", "messages":[{"role":"user","content":text}], "forwardedProps":props}
+        response = api.post("/api/agent/orchestrator", json=turn)
+        frames = [json.loads(line[6:]) for line in response.text.splitlines() if line]
+        assert frames[-1]["type"] == "RUN_FINISHED"
+        return "".join(f.get("delta", "") for f in frames), [b.get("reasoning_effort") for b in bodies]
+
+    assert run("demo") == ("Hi", [None])
+    assert run("demo", thinking=False) == ("Hi", ["none"])
+    assert run("demo", thinking=True) == ("<think>Hmm</think>Hi", ["high"])
+    assert run("google/gemma-4-e4b", thinking=False) == ("Hi", ["none"])
+    assert run("gemma-4-e4b", thinking=True) == ("<think>Hmm</think>Hi", [None])
+    for elsewhere in ("http://localhost:11434/v1", "https://api.example.com/v1"):
+        assert run("gemma-4-e4b", url=elsewhere, thinking=True)[1] == ["high"]
+    # Tools stay available when only the thinking setting is refused.
+    assert run("fixed", thinking=True) == ("Hi", ["high", None])
+    assert "tools" in bodies[-1]
+    text, efforts = run("demo", "Build a dashboard", thinking=True)
+    assert text.startswith("<think>Hmm</think>") and "Template fallback" in text
+    assert efforts == ["high", "high"]
+    assert run("fixed", "Build a dashboard", thinking=True)[1] == ["high", None, "high", None]

@@ -22,10 +22,15 @@ class Message(BaseModel):
     content: str | None = Field(default=None, max_length=64000)
 
 
+class Preferences(BaseModel):
+    thinking: bool | None = None
+
+
 class Turn(BaseModel):
     runId: str = Field(min_length=1, max_length=256)
     threadId: str = Field(min_length=1, max_length=256)
     messages: list[Message] = Field(min_length=1, max_length=300)
+    forwardedProps: Preferences = Preferences()
 
 
 class Action(BaseModel):
@@ -70,8 +75,9 @@ async def orchestrator(turn: Turn):
         yield sse(dict(type="RUN_STARTED", **ids))
         message = None
         try:
-            async with asyncio.timeout(120), client(provider) as api:
+            async with asyncio.timeout(300), client(provider, 300) as api:
                 state = {"api": api, "model": provider.model, "surface": "ui-"+uuid4().hex,
+                         "thinking": turn.forwardedProps.thinking,
                          "messages": [m.model_dump() for m in turn.messages]}
                 async for item in workflow.astream(state, stream_mode="custom"):
                     if isinstance(item, str):

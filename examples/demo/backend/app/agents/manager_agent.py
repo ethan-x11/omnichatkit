@@ -7,6 +7,7 @@ from openai import APIStatusError
 from app.agents.a2ui.catalog import EXAMPLES
 from app.agents.prompts.agent_prompts import MANAGER_AGENT_PROMPT
 from app.agents.tools import AGENT_ROUTER
+from app.utils.llm_factory import thought, with_thinking
 
 
 async def manager_agent(state):
@@ -34,27 +35,42 @@ async def stream_or_route(state, prompt):
     emit = get_stream_writer()
     history = [{"role": m["role"], "content": m["content"]} for m in state["messages"][-24:]
                if m["role"] in ("assistant", "user") and m.get("content")]
-    create = state["api"].chat.completions.create
-    try:
-        stream = await create(model=state["model"], stream=True, tools=[AGENT_ROUTER],
-                              messages=[{"role": "system", "content": MANAGER_AGENT_PROMPT}, *history])
-    except APIStatusError as exc:
-        # Some compatible servers reject the tools parameter before sending a token.
-        if exc.status_code not in (400, 422, 501):
-            raise
-        stream = await create(model=state["model"], stream=True, messages=history)
-    name, arguments = "", ""
+    plain = [{"role": "system", "content": MANAGER_AGENT_PROMPT}, *history]
+    messages, options = with_thinking(state, plain)
+    # Some compatible servers reject the thinking setting or the tools parameter before sending a token.
+    attempts = [(messages, {"tools": [AGENT_ROUTER], **options}), (plain, {"tools": [AGENT_ROUTER]}), (history, {})]
+    if not options:
+        attempts.pop(1)
+    while True:
+        turns, extra = attempts.pop(0)
+        try:
+            stream = await state["api"].chat.completions.create(
+                model=state["model"], stream=True, messages=turns, **extra)
+            break
+        except APIStatusError as exc:
+            if exc.status_code not in (400, 422, 501) or not attempts:
+                raise
+    name, arguments, thinking = "", "", False
     async with stream:
         async for chunk in stream:
             if not chunk.choices:
                 continue
             delta = chunk.choices[0].delta
+            # The chat folds text between these tags into a Thought.
+            if idea := thought(delta):
+                emit(idea if thinking else "<think>" + idea)
+                thinking = True
+            if thinking and (delta.content or delta.tool_calls):
+                emit("</think>")
+                thinking = False
             if delta.content:
                 emit(delta.content)
             for call in delta.tool_calls or []:
                 if call.index == 0 and call.function:
                     name += call.function.name or ""
                     arguments += call.function.arguments or ""
+    if thinking:
+        emit("</think>")
     if name == "agent_router":
         args = json.loads(arguments)
         if args.get("route") in ("weather", "booking", "ui"):

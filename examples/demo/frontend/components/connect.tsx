@@ -5,7 +5,7 @@ import {useEffect,useId,useRef,useState,type FormEvent} from "react";
 import {InferenceError,baseUrl,connect,discover,explain,label,servers,type Provider,type Server} from "@/lib/inference";
 import {Button} from "./ui/button";
 
-const about:Record<Server,string>={ollama:"127.0.0.1:11434",lmstudio:"127.0.0.1:1234",custom:"OpenAI-compatible API"};
+const about:Record<Server,string>={ollama:"Port 11434 by default",lmstudio:"Port 1234 by default",custom:"OpenAI-compatible API"};
 export function Connect({provider,change}:{provider:Provider|null;change:(next:Provider|null)=>void}){
   const [open,setOpen]=useState(false);
   const [server,setServer]=useState<Server>();
@@ -22,8 +22,7 @@ export function Connect({provider,change}:{provider:Provider|null;change:(next:P
   async function run(step:"list"|"connect",target:Provider){
     active.current?.abort();
     const abort=active.current=new AbortController();
-    const custom=target.server==="custom";
-    const next={...target,url:custom?baseUrl(target.url):servers[target.server].url,key:target.key.trim(),model:target.model.trim()};
+    const next={...target,url:baseUrl(target.url||servers[target.server].url),key:target.key.trim(),model:target.model.trim()};
     if(!next.url){setInfo("Enter an address that starts with https://. Plain http:// works on this computer only.");return}
     setBusy(step);setInfo("");
     try{
@@ -40,9 +39,10 @@ export function Connect({provider,change}:{provider:Provider|null;change:(next:P
     }finally{if(active.current===abort)setBusy(undefined)}
   }
   function choose(next:Server){
-    setServer(next);setUrl("");setKey("");setModel("");list([]);setInfo("");
+    const {url}=servers[next];
+    setServer(next);setUrl(url);setKey("");setModel("");list([]);setInfo("");
     active.current?.abort();setBusy(undefined);
-    if(next!=="custom")void run("list",{server:next,url:"",key:"",model:""});
+    if(url)void run("list",{server:next,url,key:"",model:""});
   }
   function show(){
     setOpen(true);
@@ -73,8 +73,9 @@ export function Connect({provider,change}:{provider:Provider|null;change:(next:P
             <input type="radio" name={name} checked={server===id} onChange={()=>choose(id)}/><strong>{servers[id].name}</strong><small>{about[id]}</small></label>)}
         </fieldset>
         {server&&<>
-          {server==="custom"&&<label>Base URL<input type="text" inputMode="url" autoComplete="off" spellCheck={false} value={url} placeholder="https://example.com/v1"
-            onChange={event=>{setUrl(event.target.value);setKey("");setModel("");list([])}}/></label>}
+          {/* A key belongs to one address. Never carry it over to the next. */}
+          <label>Base URL<input type="text" inputMode="url" autoComplete="off" spellCheck={false} value={url} placeholder={servers[server].url||"https://example.com/v1"}
+            onChange={event=>{setUrl(event.target.value);setKey("");setModel("");list([]);setInfo("")}}/></label>
           {server!=="ollama"&&<label>{server==="lmstudio"?"API token · if LM Studio asks for one":"API key · optional"}
             <input type="password" autoComplete="off" value={key} onChange={event=>setKey(event.target.value)}/></label>}
           <label>Model{server!=="custom"&&models.length
