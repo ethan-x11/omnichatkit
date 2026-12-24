@@ -1,9 +1,11 @@
 "use client";
 import {useState} from "react";
 import Link from "next/link";
+import {usePathname} from "next/navigation";
 import {Search} from "lucide-react";
 import guides from "@/generated/guides.json";
-export function DocsSearch({slug}:{slug?:string}){
+export function DocsSearch(){
+  const path=usePathname();
   const [query,set]=useState("");
   const search=query.toLowerCase().trim();
   const hits=guides.filter(g=>g.body.toLowerCase().includes(search));
@@ -12,7 +14,7 @@ export function DocsSearch({slug}:{slug?:string}){
     <h3>{search?hits.length+" matches":"Documentation"}</h3>
     {hits.map(g=>{
       const at=g.body.toLowerCase().indexOf(search);
-      return <Link key={g.slug} aria-current={slug===g.slug?"page":undefined} href={"/docs/"+g.slug}>{g.title}
+      return <Link key={g.slug} aria-current={path==="/docs/"+g.slug?"page":undefined} href={"/docs/"+g.slug}>{g.title}
         {search&&<small>…{g.body.slice(Math.max(0,at-23),at+60)}…</small>}</Link>
     })}
   </aside>;

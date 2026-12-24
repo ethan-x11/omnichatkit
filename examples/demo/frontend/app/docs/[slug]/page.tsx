@@ -5,7 +5,6 @@ import gfm from "remark-gfm";
 import {createHighlighter} from "shiki";
 import type {Element} from "hast";
 import guides from "@/generated/guides.json";
-import {DocsSearch} from "@/components/docs-search";
 import {CopyButton} from "@/components/copy";
 import {anchor} from "@/lib/guides";
 
@@ -31,8 +30,7 @@ async function Guide({slug}:{slug:string}){
   const highlighter=await colors;
   const headings=[...body.replace(/```[^]*?```/g,"").matchAll(/^## (.+)$/gm)].map(m=>m[1]);
   function id(node?:Element){return anchor(body.split("\n")[(node?.position?.start.line??1)-1])}
-  return <div className="work columns docs">
-    <DocsSearch slug={slug}/>
+  return <div className="guide">
     <article className="prose">
       <Markdown remarkPlugins={[gfm]} components={{
         h2:({node,children})=><h2 id={id(node)}>{children}</h2>,h3:({node,children})=><h3 id={id(node)}>{children}</h3>,

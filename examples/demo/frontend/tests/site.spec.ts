@@ -27,6 +27,42 @@ test("navigation, theme and API lookup",async ({page})=>{
   await expect(page.locator(".reference:visible pre").first()).toContainText("omnichatkit/adapters/ag-ui");
 });
 
+for(const start of ["/explorer/examples/interactive-button","/docs/09-troubleshooting"])test("choosing from the side list keeps its place at "+start,async({page})=>{
+  await page.setViewportSize({width:1280,height:560});
+  await page.goto(start);
+  const list=page.locator(".directory:not(.toc):visible"),place=()=>list.evaluate(element=>element.scrollTop);
+  // Take a link that is already in view, so that clicking it does not scroll the list.
+  const next=await list.evaluate(element=>{
+    element.scrollTop=200;
+    const {top,height}=element.getBoundingClientRect();
+    return [...element.querySelectorAll("a:not([aria-current])")].find(link=>link.getBoundingClientRect().top>top+height/2)!.getAttribute("href")!;
+  });
+  expect(await place()).toBe(200);
+  await page.evaluate(()=>scrollTo(0,document.body.scrollHeight/3));
+  await list.locator(`a[href="${next}"]`).click();
+  await expect(page).toHaveURL(next);
+  await expect(list.locator("[aria-current]")).toHaveAttribute("href",next);
+  expect(await place()).toBe(200);
+  // The new page still starts at its top, clear of the sticky header.
+  const title=page.locator(".reference:visible > h2, .prose:visible h1").first();
+  await expect(title).toBeInViewport({ratio:1});
+  expect((await title.boundingBox())!.y).toBeGreaterThan(78);
+});
+
+test("a search in the side list stays while its results are opened",async({page})=>{
+  await page.goto("/explorer");
+  for(const [path,text,results] of [["/explorer","card",["Stats Card","Task Card"]],["/docs","theme",["Troubleshooting","Motion"]]] as const){
+    await page.goto(path);
+    const search=page.getByRole("searchbox");
+    await search.fill(text);
+    for(const name of results){
+      await page.locator(".directory:not(.toc):visible").getByRole("link",{name}).first().click();
+      await expect(page.locator(".directory [aria-current]:visible")).toContainText(name);
+      await expect(search).toHaveValue(text);
+    }
+  }
+});
+
 test("reload cycles the site accent while navigation and theme changes preserve it",async({page})=>{
   const root=page.locator("html");
   const site=page.locator(".site");
