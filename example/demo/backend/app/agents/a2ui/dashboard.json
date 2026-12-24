@@ -1,0 +1,92 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "dashboard",
+      "components": [
+        {
+          "component": "Column",
+          "id": "root",
+          "children": [
+            "widget0",
+            "widget1",
+            "widget2",
+            "widget3"
+          ]
+        },
+        {
+          "component": "DataTable",
+          "id": "widget0",
+          "@catalogId": "https://omnichatkit.dev/catalogs/analytics/v1",
+          "title": "Conversations by channel",
+          "data": [
+            {
+              "label": "Chat",
+              "value": 5820
+            },
+            {
+              "label": "Voice",
+              "value": 1680
+            },
+            {
+              "label": "Email",
+              "value": 2420
+            }
+          ]
+        },
+        {
+          "component": "WaterfallChart",
+          "id": "widget1",
+          "@catalogId": "https://omnichatkit.dev/catalogs/analytics/v1",
+          "title": "Open tickets",
+          "data": [
+            {
+              "label": "Opened",
+              "value": 860
+            },
+            {
+              "label": "Resolved",
+              "value": -710
+            },
+            {
+              "label": "Reopened",
+              "value": 45
+            }
+          ]
+        },
+        {
+          "component": "PieChart",
+          "id": "widget2",
+          "@catalogId": "https://omnichatkit.dev/catalogs/analytics/v1",
+          "title": "Resolution mix",
+          "data": [
+            {
+              "label": "Answered",
+              "value": 71
+            },
+            {
+              "label": "Escalated",
+              "value": 21
+            },
+            {
+              "label": "Pending",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "component": "RiskGauge",
+          "id": "widget3",
+          "@catalogId": "https://omnichatkit.dev/catalogs/analytics/v1",
+          "title": "Queue risk",
+          "data": [
+            {
+              "label": "Risk",
+              "value": 24
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

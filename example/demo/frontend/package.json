@@ -1,0 +1,47 @@
+{
+  "name": "omnichatkit-frontend-demo",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/content.mjs && next dev --hostname 127.0.0.1",
+    "build": "node scripts/content.mjs && next build",
+    "typecheck": "node scripts/content.mjs && tsc --noEmit",
+    "test": "playwright test",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@fontsource-variable/caveat": "^5",
+    "@fontsource-variable/geist": "^5",
+    "@fontsource-variable/geist-mono": "^5",
+    "@react-three/fiber": "^9",
+    "@radix-ui/react-dialog": "^1",
+    "@radix-ui/react-slot": "^1",
+    "class-variance-authority": "^0.7",
+    "clsx": "^2",
+    "lucide-react": "^1",
+    "motion": "^12",
+    "omnichatkit": "1.0.0",
+    "react-markdown": "^10",
+    "remark-gfm": "^4",
+    "shiki": "^4",
+    "tailwind-merge": "^3",
+    "three": "^0.182.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/three": "^0.182.0",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  },
+  "packageManager": "yarn@1.22.22"
+}
