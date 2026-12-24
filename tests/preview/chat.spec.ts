@@ -430,6 +430,15 @@ test("binary thinking streams into a separate disclosure before the answer and s
   await button("Send").click();
   const thinking = button("Thinking…");
   await expect(thinking).toHaveAttribute("aria-expanded", "false");
+  await button("binary On").click();
+  const properties = page.locator('[data-slot="oc-model-properties"]');
+  for (const name of ["Thinking", "Response length"]) {
+    const field = properties.getByRole("combobox", { name, exact: true });
+    await expect(field).toBeDisabled();
+    await expect(field).toHaveCSS("opacity", "0");
+    await expect(properties.locator("label").filter({ hasText: name }).locator("small")).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
   await thinking.click();
   await expect(page.getByText("Checking", { exact: true })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("phase")));
@@ -455,7 +464,8 @@ test("binary thinking streams into a separate disclosure before the answer and s
   await expect(page.locator('[data-slot="oc-reasoning"] [data-slot="oc-motion-accordion"]').last()).toHaveCSS("height", "0px");
   await expect(page.getByText("Take the express.")).toBeVisible();
   await button("binary On").click();
-  await page.getByRole("combobox", { name: "Thinking", exact: true }).selectOption({ label: "Off" });
+  await expect(properties.getByRole("combobox", { name: "Response length" })).toBeEnabled();
+  await properties.getByRole("combobox", { name: "Thinking", exact: true }).selectOption({ label: "Off" });
   await page.keyboard.press("Escape");
   await input.fill("When?");
   await button("Send").click();

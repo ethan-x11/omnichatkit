@@ -2387,7 +2387,7 @@
     overflow-wrap: anywhere;
   }
 
-  [data-omnichat-root] [data-slot="oc-model-properties"] label:hover {
+  [data-omnichat-root] [data-slot="oc-model-properties"] label:hover:has(select:enabled) {
     background: color-mix(in oklch, var(--oc-fg) 7%, transparent);
   }
 
@@ -2412,6 +2412,11 @@
     height: 100%;
     opacity: 0;
     cursor: pointer;
+  }
+
+  /* The label already shows the disabled state. Keep the native picker transparent. */
+  [data-omnichat-root] [data-slot="oc-model-properties"] label select:disabled {
+    opacity: 0;
   }
 
   [data-omnichat-root] [data-slot="oc-model-properties"] svg {
