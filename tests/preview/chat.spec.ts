@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const route = "/v1-preview/chat";
 
@@ -136,6 +136,16 @@ test("changing modalities rechecks files before send and Enter submits a multili
 
 test("attachment previews keep the draft, expand images and remove only the chosen file", async ({ page }) => {
   await page.goto(route);
+  await checkAttachments(page);
+});
+
+test("Standalone supports the same attachment picker, previews and sending", async ({ page }) => {
+  await page.goto(route);
+  await page.getByRole("button", { name: "Standalone" }).click();
+  await checkAttachments(page);
+});
+
+async function checkAttachments(page: Page) {
   const input = page.locator("input[type=file]");
   const draft = page.getByLabel("Message", { exact: true });
   await draft.fill("Check this route");
@@ -145,7 +155,9 @@ test("attachment previews keep the draft, expand images and remove only the chos
   await expect(alert).toContainText("Supported files");
   const name = "coastal-rail-route-".repeat(6) + "diagram.png";
   const png = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1] ?? "");
-  await input.setInputFiles([
+  const choosing = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Attach files" }).click();
+  await (await choosing).setFiles([
     { name, mimeType: "image/png", buffer: Buffer.from(png, "base64") },
     { name: "timetable.PDF", mimeType: "application/pdf", buffer: Buffer.alloc(1536) },
   ]);
@@ -170,7 +182,7 @@ test("attachment previews keep the draft, expand images and remove only the chos
   await expect(messages).toContainText("Attachment received");
   await expect(page.getByRole("button", { name: "Remove " + name })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
-});
+}
 
 test("model search, parameters and negotiated limits work by keyboard", async ({ page }) => {
   await page.goto(route);
