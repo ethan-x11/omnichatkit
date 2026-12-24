@@ -1,7 +1,5 @@
+import { encoder, recordReader, sseFields } from "../inference/records";
 import type { MacroExpander } from "./index";
-
-const frameLimit = 2 * 1024 * 1024;
-const encoder = new TextEncoder();
 
 function rewrite(text: string, expander: MacroExpander, eventType?: string) {
   if (text.trim() === "[DONE]" || !/^\s*[[{]/.test(text)) return text;
@@ -21,14 +19,9 @@ function rewrite(text: string, expander: MacroExpander, eventType?: string) {
 }
 
 function event(block: string, expander: MacroExpander) {
-  const lines = block.split(/\r\n?|\n/);
-  const isData = (line: string) => line === "data" || line.startsWith("data:");
-  const data = lines.filter(isData);
-  if (!data.length) return block;
-  const text = data.map(line => line.slice(5).replace(/^ /, "")).join("\n");
-  const result = rewrite(text, expander, lines.filter(line => line.startsWith("event:")).at(-1)?.slice(6).trim());
+  const { metadata, text, eventType } = sseFields(block);
+  const result = rewrite(text, expander, eventType);
   if (text === result) return block;
-  const metadata = lines.filter(line => !isData(line));
   return [...metadata, "data: " + result].join("\n");
 }
 
@@ -40,55 +33,17 @@ export function macroFrames(headers: Headers, expander: MacroExpander): Transfor
   if (!sse && !lines && type !== "application/json" && type !== "application/a2ui+json") return;
   for (const name of ["content-length", "content-encoding", "etag", "content-md5"]) headers.delete(name);
 
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let pending = "";
-  let block = "";
-  let size = 0;
-  let afterCR = false;
-  function append(bytes: Uint8Array) {
-    size += bytes.length;
-    if (size > frameLimit) throw new RangeError("Macro frame too large");
-    pending += decoder.decode(bytes, { stream: true });
-  }
+  const read = recordReader(sse, lines);
   function emit(frame: string, suffix: string, controller: TransformStreamDefaultController<Uint8Array>) {
     const result = sse ? event(frame, expander) : rewrite(frame, expander);
     controller.enqueue(encoder.encode(result + suffix));
   }
   return {
     transform(chunk, controller) {
-      if (!sse && !lines) {
-        append(chunk);
-        return;
-      }
-      // Scan only the new bytes. CR and LF cannot occur inside a UTF-8 code point.
-      let start = 0;
-      for (let i = 0; i < chunk.length; i++) {
-        const byte = chunk[i];
-        const skip = afterCR && byte === 10;
-        afterCR = byte === 13;
-        if (skip) {
-          start = i + 1;
-          continue;
-        }
-        if (!afterCR && byte !== 10) continue;
-        append(chunk.subarray(start, i));
-        start = i + 1;
-        const line = pending + decoder.decode();
-        pending = "";
-        if (sse && line) {
-          block += line + "\n";
-          size++;
-        } else {
-          emit(sse ? block.slice(0, -1) : line, sse ? "\n\n" : "\n", controller);
-          block = "";
-          size = 0;
-        }
-      }
-      append(chunk.subarray(start));
+      for (const frame of read(chunk)) emit(frame, sse ? "\n\n" : "\n", controller);
     },
     flush(controller) {
-      const tail = block + pending + decoder.decode();
-      if (tail) emit(tail, sse ? "\n\n" : "", controller);
+      for (const frame of read()) emit(frame, sse ? "\n\n" : "", controller);
     },
   };
 }

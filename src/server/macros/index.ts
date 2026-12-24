@@ -1,4 +1,4 @@
-import { validateAgentToRenderer } from "../../a2ui/schemas/generated/server";
+import { message } from "../inference/message";
 import { isJson } from "../../a2ui/validation/json";
 import { isA2UIIdentifier } from "../../a2ui/validation/rules";
 import type { A2UIAgentToRendererMessage, A2UIValue, BasicCatalog, Catalog, Component } from "../../a2ui/validation/types";
@@ -16,11 +16,6 @@ export interface MacroDefinition {
   validate?: (call: Component) => boolean;
   /** Return flat primitives, including a replacement with the original ID. */
   expand: (call: Component, context: { surfaceId: string; catalogId: string }) => readonly Component[];
-}
-
-function message(value: unknown): A2UIAgentToRendererMessage {
-  if (!isJson(value) || !validateAgentToRenderer(value)) throw new TypeError("Invalid A2UI agent message");
-  return value as A2UIAgentToRendererMessage;
 }
 
 /** Keep one instance per trusted tenant/session, and discard it when the session ends. */
