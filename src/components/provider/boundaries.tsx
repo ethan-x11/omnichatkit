@@ -31,7 +31,7 @@ abstract class ItemBoundary<Props extends MessageErrorBoundaryProps> extends Tra
 export class MessageErrorBoundary extends ItemBoundary<MessageErrorBoundaryProps> {
   protected readonly boundary = "message";
 
-  render() {
+  render(): ReactNode {
     if (!this.state.failed) return this.props.children;
     return (
       <div data-slot="oc-message-error">
@@ -46,7 +46,7 @@ export class MessageErrorBoundary extends ItemBoundary<MessageErrorBoundaryProps
 export class ToolCallErrorBoundary extends ItemBoundary<ToolCallErrorBoundaryProps> {
   protected readonly boundary = "tool";
 
-  render() {
+  render(): ReactNode {
     return this.state.failed ? this.props.fallback : this.props.children;
   }
 }

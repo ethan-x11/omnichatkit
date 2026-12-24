@@ -105,7 +105,9 @@ export class A2UIMessageProcessor {
     }
   }
 
-  async runAction(surfaceId: string, call: FunctionCall, options?: BasicOptions, navigation?: BasicNavigation) {
+  async runAction(
+    surfaceId: string, call: FunctionCall, options?: BasicOptions, navigation?: BasicNavigation,
+  ): Promise<ReturnType<SurfaceDataModel["read"]>> {
     if (!validateFunctionCall(call)) throw new TypeError("Invalid action call");
     try {
       return await resolve(call, this.#context(surfaceId, options), 0, navigation);

@@ -85,7 +85,7 @@ export class SurfaceErrorBoundary extends TrackedBoundary<SurfaceErrorBoundaryPr
     }
   };
 
-  render() {
+  render(): ReactNode {
     return this.state.error
       ? <Failure title={this.props.title} error={this.state.error} reload={this.state.reload} retry={this.retry} />
       : this.props.children;

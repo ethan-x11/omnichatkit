@@ -71,7 +71,9 @@ async function fields(input: Record<string, A2UIValue>, ctx: ExpressionContext, 
 }
 
 /** Navigation privileges apply exclusively to a top-level user action. */
-export async function evaluateBasicFunction(call: FunctionCall, context: ExpressionContext, navigation?: BasicNavigation) {
+export async function evaluateBasicFunction(
+  call: FunctionCall, context: ExpressionContext, navigation?: BasicNavigation,
+): Promise<Value> {
   if (!validateFunctionCall(call) || !isBasic(call)) throw new TypeError("Invalid Basic Catalog call");
   return runBasic(call, context, item => resolve(item, context, 1), navigation);
 }
