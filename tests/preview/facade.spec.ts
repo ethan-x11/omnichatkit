@@ -54,7 +54,7 @@ test("standalone chat keeps sessions and replies across theme and session change
     await expect(button("New chat")).toBeVisible();
   };
   const input = page.getByLabel("Message", { exact: true });
-  await expect(button("Travel guide Medium")).toBeVisible();
+  await expect(button("Travel guide On")).toBeVisible();
   await button("Streaming").click();
   await input.fill("First trip");
   await button("Send").click();

@@ -19,7 +19,7 @@ test("typing dots animate only while waiting and respect reduced motion", async 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(route);
   await page.getByRole("button", { name: "Standalone" }).click();
-  await page.getByRole("button", { name: "Travel guide Medium" }).click();
+  await page.getByRole("button", { name: "Travel guide On" }).click();
   await page.getByRole("option", { name: /local\/test/ }).click();
   await page.getByLabel("Message", { exact: true }).fill("Train status?");
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -115,7 +115,7 @@ test("changing modalities rechecks files before send and Enter submits a multili
     name: "map.png", mimeType: "image/png", buffer: Buffer.from("sample"),
   });
   await expect(button("Remove map.png")).toBeVisible();
-  await button("Travel guide Medium").click();
+  await button("Travel guide On").click();
   await page.getByRole("option", { name: /Text only/ }).click();
   await expect(page.getByText("Switched to Text only")).toBeVisible();
   await expect(button("Attach files")).toBeDisabled();
@@ -195,14 +195,14 @@ test("model search, parameters and negotiated limits work by keyboard", async ({
   await picker.getByLabel("Temperature").fill("0");
   await picker.getByLabel("Top P").fill("0.85");
   await picker.getByLabel("Max output tokens").fill("512");
-  await picker.getByLabel("Reasoning effort").selectOption("high");
+  await picker.getByLabel("Reasoning effort").selectOption("off");
   await page.keyboard.press("Escape");
   await expect(button("Model settings")).toBeFocused();
   await button("Model settings").click();
   await expect(picker.getByLabel("Temperature")).toHaveValue("0");
   await expect(picker.getByLabel("Top P")).toHaveValue("0.85");
   await expect(picker.getByLabel("Max output tokens")).toHaveValue("512");
-  await expect(picker.getByLabel("Reasoning effort")).toHaveValue("high");
+  await expect(picker.getByLabel("Reasoning effort")).toHaveValue("off");
   await search.fill("unknown");
   await expect(picker.getByText("No matching models")).toBeVisible();
   await search.press("Escape");
@@ -326,7 +326,7 @@ test("non-streaming replies arrive together with separate reasoning and switchin
   await page.goto(route);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Standalone").click();
-  await button("Travel guide Medium").click();
+  await button("Travel guide On").click();
   await page.getByRole("option", { name: /local\/chat/ }).click();
   const toggle = button("Streaming");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -362,6 +362,29 @@ test("a non-boolean stream option is rejected before inference", async ({ reques
   const response = await request.post("/api/chat", { data: { model: "test", messages: [], stream: "false" } });
   expect(response.status()).toBe(400);
 });
+
+for (const mode of ["provider", "standalone"]) {
+  test(`Travel guide thinking switches off and back on in ${mode} mode`, async ({ page }) => {
+    await page.goto(route);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    if (mode === "standalone") await button("Standalone").click();
+    for (const setting of ["Off", "On"]) {
+      await button(setting === "Off" ? "Travel guide On" : "Travel guide Off").click();
+      const thinking = page.getByRole("combobox", { name: "Thinking", exact: true });
+      await expect(thinking.locator("option:enabled")).toHaveText(["Off", "On"]);
+      await thinking.selectOption({ label: setting });
+      await page.keyboard.press("Escape");
+      await expect(button("Travel guide " + setting)).toBeVisible();
+      await page.getByLabel("Message", { exact: true }).fill("Next departure with thinking " + setting);
+      await button("Send").click();
+      const reply = page.getByRole("article", { name: "Assistant" }).last();
+      await expect(reply).toContainText("carriage 4", { timeout: 10000 });
+      await expect(button("Stop")).toHaveCount(0);
+      await expect(reply.locator('[data-slot="oc-reasoning"]')).toHaveCount(setting === "On" ? 1 : 0);
+      if (mode === "standalone") await expect(reply).toContainText("Check platform");
+    }
+  });
+}
 
 test("binary thinking streams into a separate disclosure before the answer and stays out of history", async ({ page }) => {
   await page.route("**/api/models", request => request.fulfill({ json: { data: [
@@ -399,7 +422,7 @@ test("binary thinking streams into a separate disclosure before the answer and s
   await page.goto(route);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Standalone").click();
-  await button("Travel guide Medium").click();
+  await button("Travel guide On").click();
   await page.getByRole("option", { name: /local\/binary/ }).click();
   await expect(button("binary On")).toBeVisible();
   const input = page.getByLabel("Message", { exact: true });
@@ -454,7 +477,7 @@ test("an interrupted reasoning stream ends the indicator and offers recovery", a
   await page.goto(route);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Standalone").click();
-  await button("Travel guide Medium").click();
+  await button("Travel guide On").click();
   await page.getByRole("option", { name: /local\/interrupted/ }).click();
   await page.getByLabel("Message", { exact: true }).fill("Which train?");
   await button("Send").click();
@@ -479,7 +502,7 @@ test("inline picker refreshes endpoint models without sending the draft and rout
   await page.goto(route);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByLabel("Message", { exact: true }).fill("Next train?");
-  await button("Travel guide Medium").click();
+  await button("Travel guide On").click();
   const menu = page.getByRole("dialog", { name: "Model for this chat" });
   await expect(menu.getByRole("option", { name: /Travel guide/ })).toContainText("Default");
   await button("Refresh models").click();
