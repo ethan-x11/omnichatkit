@@ -1,44 +1,62 @@
-import {createServer} from "node:http";
+import {existsSync} from "node:fs";
+import {resolve} from "node:path";
 import {expect,test} from "@playwright/test";
+import {fakeModel,freePort,startBackend,startSite} from "./servers";
 
-test("local model discovery, streaming, generated interface and disconnect",async({page})=>{
-  test.skip(!process.env.DEMO_URL,"Requires the local Next proxy and Python API");
-  const server=createServer(async(request,response)=>{
-    const chunks=[];
-    for await(const chunk of request)chunks.push(chunk);
-    const json=(value:unknown)=>{
-      response.writeHead(200,{"Content-Type":"application/json"});
-      response.end(JSON.stringify(value));
-    };
-    if(request.url==="/v1/models")return json({object:"list",data:[{id:"test-model",object:"model"}]});
-    const body=JSON.parse(Buffer.concat(chunks).toString());
-    if(body.stream){
-      response.writeHead(200,{"Content-Type":"text/event-stream"});
-      response.end('data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Streaming through Python"}}]}\n\ndata: [DONE]\n\n');
-    }else{
-      const content=JSON.stringify([{version:"1.0",createSurface:{surfaceId:"test",components:[
-        {id:"root",component:"Text",text:"Generated card from the test model"}
-      ]}}]);
-      json({id:"x",object:"chat.completion",choices:[{index:0,message:{role:"assistant",content}}]});
-    }
-  });
-  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve));
+const python=["Scripts/python.exe","bin/python"].map(file=>resolve("../backend/.venv",file)).find(existsSync);
+
+test("a local copy finds the Python backend by itself and runs its agents",async({page})=>{
+  test.skip(!python,"Set up the Python backend first");
+  test.setTimeout(90000);
+  const model=await fakeModel({key:"local-key"});
+  const [port,backendPort]=[await freePort(),await freePort()];
+  const backend="http://127.0.0.1:"+backendPort,stops=[model.close];
   try{
-    const address=server.address();
-    if(!address||typeof address==="string")throw Error("Missing test server");
-    await page.goto("/demo");
-    await page.getByRole("button",{name:"Connect model"}).click();
-    await page.getByLabel("Base URL").fill("http://127.0.0.1:"+address.port+"/v1");
-    await page.getByRole("button",{name:"Discover"}).click();
-    await expect(page.getByLabel("Model ID")).toHaveValue("test-model");
-    await page.getByRole("button",{name:"Connect",exact:true}).click();
-    await expect(page.locator(".notice")).toContainText("Live");
+    stops.push(await startSite(port,{OMNI_LOCAL:"1",OMNI_BACKEND_URL:backend+"/"}));
+    await page.goto(`http://127.0.0.1:${port}/demo`);
+    const status=page.locator(".notice"),connect=page.getByRole("button",{name:"Connect model"});
+    await expect(status).toContainText("Backend offline");
+    await expect(status).toContainText(backend);
+    await expect(connect).toBeVisible();
+
+    stops.push(await startBackend(python!,backendPort,{OPENAI_BASE_URL:model.url,OPENAI_MODEL:"test-model",OPENAI_API_KEY:"local-key",EMBEDDING_MODEL:""}));
+    await expect(status).toContainText("Backend online",{timeout:15000});
+    await expect(status).toContainText("test-model");
+    await expect(status).not.toContainText("Backend offline");
+    await expect(connect).toHaveCount(0);
+
+    const chat=page.locator(".chat");
     await page.getByRole("button",{name:"Streaming",exact:true}).click();
-    await expect(page.locator(".chat")).toContainText("Streaming through Python");
-    await page.getByRole("button",{name:"Form",exact:true}).click();
-    await expect(page.locator(".chat")).toContainText("Generated card from the test model");
-    await page.getByRole("button",{name:"Model settings"}).click();
-    await page.getByRole("button",{name:"Disconnect"}).click();
-    await expect(page.locator(".notice")).toContainText("Mock mode");
-  }finally{server.close()}
+    await expect(chat).toContainText("Streaming from the test model");
+    // The Python validator is stricter about the text around the JSON, so it shows its own template here.
+    await page.getByRole("button",{name:"Dashboard",exact:true}).click();
+    await expect(chat.locator(".widget")).toHaveCount(4);
+    expect(model.seen.every(request=>request.key==="local-key")).toBe(true);
+
+    // The proxy is for this computer's own pages only.
+    const health=`http://127.0.0.1:${port}/api/health`;
+    expect((await page.request.get(health,{headers:{Origin:"https://example.org"}})).status()).toBe(404);
+    expect((await page.request.post(`http://127.0.0.1:${port}/api/providers/connect`,{data:{}})).status()).toBe(404);
+
+    stops.pop()!();
+    await status.getByRole("button",{name:"Check again"}).click();
+    await expect(status).toContainText("Backend offline");
+    await expect(connect).toBeVisible();
+  }finally{for(const stop of stops.reverse())stop()}
+});
+
+test("explains a backend address that cannot work",async({page})=>{
+  const other=await fakeModel();
+  const ports=[await freePort(),await freePort()];
+  const stops=[other.close];
+  try{
+    stops.push(...await Promise.all([
+      startSite(ports[0],{OMNI_LOCAL:"1",OMNI_BACKEND_URL:"localhost:8000"}),
+      startSite(ports[1],{OMNI_LOCAL:"1",OMNI_BACKEND_URL:other.origin}),
+    ]));
+    await page.goto(`http://127.0.0.1:${ports[0]}/demo`);
+    await expect(page.locator(".notice")).toContainText("OMNI_BACKEND_URL is not a valid web address.");
+    await page.goto(`http://127.0.0.1:${ports[1]}/demo`);
+    await expect(page.locator(".notice")).toContainText("Another program answered at this address.");
+  }finally{for(const stop of stops.reverse())stop()}
 });

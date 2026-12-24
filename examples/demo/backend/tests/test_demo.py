@@ -4,6 +4,7 @@ from copy import deepcopy
 import pytest
 from fastapi.testclient import TestClient
 from jsonschema import ValidationError
+from pydantic import ValidationError as SettingsError
 
 from app.agents.a2ui.catalog import EXAMPLES, DASHBOARD, replay, validate
 from app.main import app
@@ -39,14 +40,19 @@ def api(monkeypatch):
 
 
 def test_local_boundaries(api):
-    assert api.get("/api/health").json()["ready"] is False
-    assert api.get("/api/models", headers={"x-connection": "unknown"}).status_code == 401
-    assert api.get("/api/models", headers={"Origin":"https://example.org"}).status_code == 403
-    for url in ("file:///foo", "http://remote.example", "https://user:pass@remote.example"):
-        response = api.post("/api/providers/connect", json={"url":url, "key":"hidden"})
-        assert response.status_code == 422
-        assert "hidden" not in response.text
+    assert api.get("/api/health").json() == {"status": "ok", "ready": False, "model": ""}
+    assert api.get("/api/health", headers={"Origin":"https://example.org"}).status_code == 403
     assert api.post("/api/agent/orchestrator", json={}).status_code == 422
+    turn = {"threadId":"a","runId":"b","messages":[{"role":"user","content":"Hi"}]}
+    assert api.post("/api/agent/orchestrator", json=turn).status_code == 503
+
+
+@pytest.mark.parametrize("url", ["file:///foo", "http://remote.example", "https://user:pass@remote.example"])
+def test_unusable_address_stops_startup(url, monkeypatch):
+    monkeypatch.setattr(chat.Provider, "default", lambda: chat.Provider(url=url, key="hidden"))
+    with pytest.raises(SettingsError) as error, TestClient(app):
+        pass
+    assert "hidden" not in str(error.value)
 
 
 def test_demo_action(api):
@@ -59,7 +65,7 @@ def test_demo_action(api):
     assert api.post("/api/a2ui/action", json={"envelope":{}}).status_code == 422
 
 
-def test_provider_lifecycle(api, monkeypatch):
+def test_configured_model(api, monkeypatch):
     # Use the real OpenAI client with a deterministic in-process HTTP transport.
     import httpx
     from app.utils import llm_factory
@@ -89,17 +95,18 @@ def test_provider_lifecycle(api, monkeypatch):
 
     monkeypatch.setattr(llm_factory, "AsyncClient", lambda **kw:factory(
         transport=httpx.MockTransport(handle), **kw))
-    provider = {"url":"http://localhost:11434/v1","model":"demo","key":"example-key"}
-    assert api.post("/api/providers/test",json=provider).json()["models"] == ["demo"]
-    session = api.post("/api/providers/connect",json=provider).json()
-    assert "example-key" not in str(session)
-    headers = {"x-connection":session["token"]}
-    assert api.get("/api/health",headers=headers).json()["ready"]
-    assert api.get("/api/models",headers=headers).json()["data"][0]["id"]=="demo"
+    def configure(model):
+        monkeypatch.setattr(chat.Provider, "default", lambda: chat.Provider(
+            url="http://localhost:11434/v1", model=model, key="example-key"))
+
+    configure("missing")
+    assert api.get("/api/health").json() == {"status":"ok", "ready":False, "model":"missing"}
+    configure("demo")
+    assert api.get("/api/health").json() == {"status":"ok", "ready":True, "model":"demo"}
 
     def run(text):
         turn = {"threadId":"a","runId":"b","messages":[{"role":"user","content":text}]}
-        response = api.post("/api/agent/orchestrator",headers=headers,json=turn)
+        response = api.post("/api/agent/orchestrator",json=turn)
         return [json.loads(line[6:]) for line in response.text.splitlines() if line]
 
     frames = run("Hello")
@@ -113,5 +120,3 @@ def test_provider_lifecycle(api, monkeypatch):
     assert "Template fallback" in str(run("Build a dashboard"))
     assert run("Reserve two seats")[1]["toolCallName"]=="reserveSeats"
     assert "/v1/chat/completions" in observed
-    assert api.delete("/api/providers/connect",headers=headers).status_code == 204
-    assert api.get("/api/health",headers=headers).status_code == 401

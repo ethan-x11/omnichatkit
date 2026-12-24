@@ -102,8 +102,10 @@ test("button action and reset",async ({page})=>{
 
 test("hosted fallback supports chat, weather, dashboards and approvals",async({page})=>{
   await page.goto("/demo");
-  await expect(page.locator(".notice")).toContainText("fork the repo and configure backend to test it in action");
-  if(!process.env.DEMO_URL)await expect(page.getByText("Connect model")).toHaveCount(0);
+  if(!process.env.DEMO_URL){
+    await expect(page.locator(".notice")).toContainText("fork the repo and configure backend to test it in action");
+    await expect(page.getByRole("button",{name:"Connect model"})).toBeVisible();
+  }
   const chat=page.locator(".chat");
   const message=page.getByLabel("Message",{exact:true});
   await message.fill("tell me something unexpected");

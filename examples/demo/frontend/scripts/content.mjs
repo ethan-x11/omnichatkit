@@ -18,6 +18,7 @@ const examples = readdirSync(gallery).filter(f => f.endsWith(".json")).sort().ma
 });
 save("examples", examples);
 for (const name of ["dashboard","analytics"]) save(name,JSON.parse(read("../backend/app/agents/a2ui/"+name+".json")));
+save("catalog",Object.keys(JSON.parse(read("../../../src/a2ui/schemas/v1_0/basic_catalog.json")).components));
 
 const dir = "../../../docs/guides";
 const guides = readdirSync(dir).filter(f => f.endsWith(".md")).sort().map(file => ({

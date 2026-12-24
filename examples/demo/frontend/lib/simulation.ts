@@ -12,9 +12,25 @@ export const prompts=[
   ["Approval","Reserve two seats"],
 ];
 
-type Message={role:string;content?:string};
-type Turn={messages:Message[];runId:string;threadId:string};
+export type Message={role:string;content?:string};
+export type Turn={messages:Message[];runId:string;threadId:string};
 type Frame=Record<string,unknown>;
+
+// Whole words only. These also decide which messages reach a connected model, so "information" must not ask for a form.
+const topics=[
+  ["booking",/\b(reserve|reservations?|book seats)\b/],
+  ["weather",/\b(weather|forecast)\b/],
+  ["dashboard",/\b(dashboard|chart|table|gauge)s?\b/],
+  ["form",/\b(forms?|registration)\b/],
+  ["interface",/\b(ui|a2ui|interface|widget|card|grid|graph|visualize)s?\b/],
+] as const;
+export function intent(messages:Message[]){
+  const last=messages.at(-1);
+  const input=last?.content?.toLowerCase().trim()??"";
+  const example=gallery.find(e=>input===promptFor(e.slug).toLowerCase() || input===e.name.toLowerCase());
+  const kind=last?.role==="tool"?"result":example?"example":topics.find(([,pattern])=>pattern.test(input))?.[0]??"chat";
+  return {kind,input,example};
+}
 
 export function confirmation(action?:{name:string;surfaceId:string;sourceComponentId?:string}){
   if(!action)return [];
@@ -33,8 +49,7 @@ export function confirmation(action?:{name:string;surfaceId:string;sourceCompone
 export const mediaPolicy=(url:string)=>url.startsWith("https://images.unsplash.com/");
 
 function frames({messages,runId,threadId}:Turn){
-  const last=messages.at(-1);
-  const input=last?.content?.toLowerCase().trim()??"";
+  const {kind,input,example}=intent(messages);
   const messageId=crypto.randomUUID(),toolCallId=crypto.randomUUID();
   const out:Frame[]=[{type:"RUN_STARTED",runId,threadId}];
   function text(body:string){
@@ -60,20 +75,19 @@ function frames({messages,runId,threadId}:Turn){
       out.push({type:"CUSTOM",name:"a2ui",value});
     }
   }
-  const match=gallery.find(e=>input===promptFor(e.slug).toLowerCase() || input===e.name.toLowerCase());
-  if(last?.role==="tool"){
+  if(kind==="result"){
     text(JSON.parse(input).status==="reserved"?"Simulated reservation confirmed.":"Reservation cancelled.");
-  }else if(match){
-    text("**"+match.name+"** · Sample data");
-    render(match.messages);
-  }else if(/reserv|book seats/.test(input)){
+  }else if(kind==="example"&&example){
+    text("**"+example.name+"** · Sample data");
+    render(example.messages);
+  }else if(kind==="booking"){
     text("Review this simulated booking before continuing.");
     tool("reserveSeats",{seats:2});
-  }else if(/dashboard|chart|table|gauge/.test(input)){
+  }else if(kind==="dashboard"){
     text("**Support overview** · Sample data from 9,920 conversations.");
     render(dashboard);
-  }else if(/form|register|weather|forecast/.test(input)){
-    const weather=/weather|forecast/.test(input);
+  }else if(kind==="form"||kind==="weather"){
+    const weather=kind==="weather";
     if(weather){
       tool("get_weather",{city:"Austin"});
       out.push({type:"TOOL_CALL_RESULT",toolCallId,content:"Austin · Sample forecast"});

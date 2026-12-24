@@ -42,4 +42,4 @@ async def client(provider: Provider, timeout: float = 60):
 
 async def discover(provider: Provider):
     async with client(provider, 6) as api:
-        return [model.id for model in (await api.models.list()).data][:200]
+        return [model.id for model in (await api.models.list()).data or []][:200]

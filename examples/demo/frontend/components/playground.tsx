@@ -10,12 +10,14 @@ import {signal} from "@/lib/companion";
 import {analytics} from "./analytics";
 import {BrandMark,repo,useAccent,useTheme} from "./shell";
 import {accentSeed} from "@/lib/palette";
-import {Connect,type Connection} from "./connect";
+import {useBackend} from "@/lib/backend";
+import {respond,patience} from "@/lib/direct-agent";
+import {label,type Provider} from "@/lib/inference";
+import {Connect} from "./connect";
 import {Button} from "./ui/button";
 
 const delivered = new WeakSet<{text:string}>();
 const Prompt=createContext<{text:string}|null>(null);
-const empty={token:"",model:""};
 function PromptInput(props:ComponentProps<"textarea">){
   const input=useRef<HTMLTextAreaElement>(null);
   const prompt=useContext(Prompt);
@@ -71,9 +73,8 @@ function Select({title,value,options,change}:{title:string;value:string;options:
 export function Playground(){
   const initial=useSearchParams().get("example");
   const mode=useTheme();
-  const [connection,setConnection]=useState<Connection>(empty);
-  const [local,setLocal]=useState(false);
-  const [status,setStatus]=useState("Checking connection…");
+  const [chosen,choose]=useState<Provider|null>(null);
+  const [failure,setFailure]=useState("");
   const [lab,toggle]=useState(false);
   const [generation,reset]=useState(0);
   const [prompt,send]=useState<{text:string}|null>(()=>initial==="analytics"?{text:prompts[3][1]}:initial&&gallery.some(e=>e.slug===initial)?{text:promptFor(initial)}:null);
@@ -88,48 +89,28 @@ export function Playground(){
   const [events,record]=useState<string[]>([]);
   const [surface,inspect]=useState<unknown[]>([]);
   const [busy,setBusy]=useState(false);
-  const token=useRef("");
+  const broken=useRef(false);
   useEffect(()=>{
     if(!busy)return;
     signal("busy");
-    return ()=>signal("done");
+    return ()=>signal(broken.current?"failed":"done");
   },[busy]);
-  const change=useCallback((next:Connection)=>{
-    token.current=next.token;setConnection(next);setStatus("");
-  },[]);
-  const check=useCallback(async(signal?:AbortSignal)=>{
-    setStatus("Checking connection…");
-    try{
-      const response=await fetch("/api/health",{signal:signal??AbortSignal.timeout(10000),cache:"no-store",headers:{"X-Connection":token.current}});
-      if(signal?.aborted)return;
-      const data=response.ok?await response.json():null;
-      setLocal(response.status!==404 && data?.local!==false);
-      if(data?.ready)change({token:token.current,model:data.model});
-      else{setConnection(empty);setStatus(data?.status?"No active model.":"")}
-    }catch{if(!signal?.aborted){setStatus("Backend unavailable.");setConnection(empty)}}
-  },[change]);
-  useEffect(()=>{
-    const abort=new AbortController();
-    const timer=setTimeout(()=>check(abort.signal),0);
-    const clear=()=>{
-      if(token.current)void fetch("/api/providers/connect",{method:"DELETE",headers:{"X-Connection":token.current},keepalive:true}).catch(()=>undefined);
-      token.current="";
-    };
-    window.addEventListener("pagehide",clear);
-    return ()=>{clearTimeout(timer);abort.abort();clear();window.removeEventListener("pagehide",clear)};
-  },[check]);
+  // A running backend replaces a direct connection. Forget its key too.
+  const {backend,recheck}=useBackend(busy,useCallback(()=>choose(null),[]));
+  const direct=backend.online?null:chosen;
+  const live=backend.online&&!!backend.model;
+  const change=useCallback((next:Provider|null)=>{choose(next);setFailure("")},[]);
   const transport=useMemo(()=>{
-    const adapter=createAGUIAdapter({url:"/api/agent/orchestrator",envelopeUrl:"/api/a2ui/action",timeoutMs:125000,
+    const adapter=createAGUIAdapter({url:"/api/agent/orchestrator",envelopeUrl:"/api/a2ui/action",timeoutMs:direct?patience+5000:125000,
       fetch:async(url,init)=>{
         const signal=init.signal as AbortSignal;
-        const mocked=!connection.model;
         // Only the action name and source identifiers are needed for simulated submissions.
         const data=JSON.parse(init.body);
         if(data.envelope?.action){
           data.envelope.action.context={};delete data.envelope.action.userMessage;
           delete data.metadata;
         }
-        const response=mocked?simulate(init.body,signal):await fetch(url,{...init,signal,headers:{...init.headers,"X-Connection":connection.token},body:JSON.stringify(data)});
+        const response=direct?respond(init.body,direct,signal):live?await fetch(url,{...init,signal,body:JSON.stringify(data)}):simulate(init.body,signal);
         if(!response.ok && url.includes("orchestrator"))throw new Error("Model unavailable");
         if(!response.body || !url.includes("orchestrator"))return response;
         // Observe event names only. Forward the original bytes without buffering the reply.
@@ -150,29 +131,40 @@ export function Playground(){
         return new Response(stream,{headers:response.headers});
       }});
     return {...adapter,async *send(req:Parameters<typeof adapter.send>[0]){
-      setBusy(true);
+      broken.current=false;setBusy(true);setFailure("");
+      const fail=(message="The last reply was interrupted. Try again.")=>{broken.current=true;setFailure(message)};
       try{
         for await(const event of adapter.send(req)){
           if(event.type==="a2ui")inspect(old=>[event.payload,...old].slice(0,12));
-          if(event.type==="error"&&connection.model){setConnection(empty);setStatus("Live run interrupted. Retry to reconnect.")}
+          if(event.type==="error"&&(direct||live)){
+            const {payload}=event;
+            fail(payload&&typeof payload==="object"&&"message" in payload?String(payload.message):undefined);
+          }
           yield event;
         }
       }catch(error){
-        if(!req.signal?.aborted&&connection.model){setConnection(empty);setStatus("Live run interrupted. Retry to reconnect.")}
+        if(!req.signal?.aborted&&(direct||live))fail();
         throw error;
       }finally{setBusy(false)}
     }};
-  },[connection]);
+  },[direct,live]);
   return <div className="work playground">
     <div className="workhead"><div><span className="eyebrow">Interactive demo</span><h1>Playground</h1></div>
-      <div className="flexrow">{local&&<Connect connection={connection} change={change}/>}
+      <div className="flexrow">{backend.checked&&!backend.online&&<Connect provider={chosen} change={change}/>}
       <Button variant="outline" aria-expanded={lab} onClick={()=>toggle(!lab)}><SlidersHorizontal/>Advanced lab</Button>
       <button title="Clear conversations" aria-label="Clear conversations" className="icon" onClick={()=>{send(null);reset(n=>n+1);record([]);inspect([])}}><Trash2/></button></div>
     </div>
-    <div className="notice" role="status">{connection.model?<><i className="online"/> Live · {connection.model}</>:<>
-      <strong>Mock mode</strong><span>{status} fork the repo and configure backend to test it in action</span>
-      <a href={repo+"/fork"}>Fork repository <ArrowUpRight size={13}/></a><Link href="/docs/demo-setup">Setup guide</Link>
-      <button onClick={()=>check()}><RefreshCw size={13}/>Retry connection</button></>}</div>
+    <div className="notice" role="status">{!backend.checked?<span>Checking connection…</span>:<>
+      {backend.online?<><strong><i className="online"/> Backend online</strong>
+        {backend.model?<span>{backend.model}{!failure&&!backend.ready&&". The model server didn’t list this model. Check backend/.env if replies fail."}{failure&&". "+failure}</span>
+          :<span>No model is set, so replies are simulated. Add <code>OPENAI_MODEL</code> to <code>backend/.env</code> and restart the backend.</span>}</>
+      :direct?<><strong><i className="online"/> Live</strong><span>{failure||direct.model+" · "+label(direct)}</span></>
+      :!backend.local&&<><strong>Mock mode</strong><span>Connect a model, or fork the repo and configure backend to test it in action</span></>}
+      {backend.local&&!backend.online&&<><strong className="off"><i className="offline"/> Backend offline</strong>
+        {!direct&&<span>{backend.problem||"Replies are simulated until it starts."} {backend.url&&<>Checking <code>{backend.url}</code></>}</span>}</>}
+      {!backend.local&&!direct&&<a href={repo+"/fork"}>Fork repository <ArrowUpRight size={13}/></a>}
+      {!direct&&!(live&&backend.ready)&&<Link href="/docs/demo-setup">Setup guide</Link>}
+      {backend.local&&<button onClick={recheck}><RefreshCw size={13}/>Check again</button>}</>}</div>
     <div className="scenarios">{prompts.map(([label,text])=><button key={label} disabled={busy} onClick={()=>send({text})}>{label}</button>)}
       <select aria-label="Basic Catalog examples" value="" disabled={busy} onChange={e=>send({text:promptFor(e.target.value)})}>
         <option value="" disabled>All {gallery.length} examples</option>{gallery.map(e=><option value={e.slug} key={e.slug}>{e.name}</option>)}

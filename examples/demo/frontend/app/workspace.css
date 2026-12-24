@@ -57,6 +57,7 @@
 .playground .btn,.connect .btn {font-size:14px;min-height:40px;padding:0 15px}
 .notice {border:1px solid var(--line);border-radius:12px;font-size:13px;padding:13px 18px;background:color-mix(in oklch,var(--a) 4%,var(--panel));color:var(--muted);gap:14px}
 .notice strong {color:var(--a)}
+.notice .off {color:var(--ink)}
 .notice span {flex:1;min-width:220px}
 .notice a,.notice button {gap:5px;color:var(--ink);font-weight:500}
 .scenarios {margin:18px 0}
@@ -92,6 +93,20 @@
 .connect label,.connect input {display:block;width:100%;margin-top:10px}
 .connect label {margin-top:18px}
 .connect .flexrow button:not(.btn) {color:var(--a)}
+.connect select {display:block;width:100%;margin-top:10px;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.connect form p:empty {display:none}
+.servers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:20px}
+.servers label {position:relative;margin:0;padding:12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.servers input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.servers :is(strong,small) {display:block;overflow-wrap:anywhere}
+.servers strong {font-weight:550}
+.servers small {color:var(--muted);font-size:12px;line-height:1.4;margin-top:3px}
+.servers label:hover {background:var(--soft)}
+.servers label:has(:checked) {border-color:var(--a);box-shadow:inset 0 0 0 1px var(--a)}
+.servers label:has(:focus-visible) {outline:2px solid var(--ink);outline-offset:2px}
+.connect .flexrow {margin-top:20px}
+.offline {display:inline-block;width:7px;height:7px;border:1.5px solid currentColor;border-radius:50%}
+.notice code {color:var(--ink);font-size:12px;overflow-wrap:anywhere}
 @media(max-width:1160px){
  .docs:has(.toc) {grid-template-columns:210px minmax(0,1fr)}
  .toc {display:none}
@@ -112,6 +127,7 @@
  .notice span {min-width:100%}
  .search {width:100%}
 }
+@media(max-width:480px){.servers {grid-template-columns:1fr}.connect {padding:24px}}
 .chat [data-slot="oc-composer"] textarea {color:inherit;flex:1;min-width:0;padding:9px 12px;resize:none}
 .preview,.samples>* {min-width:0}
 

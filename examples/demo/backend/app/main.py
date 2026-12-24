@@ -6,27 +6,22 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.routes.chat import connections, expire, router
+from app.routes.chat import router
 from app.services.example_indexer import init_index
-
-
-async def cleanup():
-    while True:
-        await asyncio.sleep(60)
-        expire()
+from app.utils.llm_factory import Provider
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    tasks = [asyncio.create_task(init_index()), asyncio.create_task(cleanup())]
+    # Stop here if .env holds an unusable address. Every request would fail on it later.
+    Provider.default()
+    index = asyncio.create_task(init_index())
     try:
         yield
     finally:
-        for task in tasks:
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
-        connections.clear()
+        index.cancel()
+        with suppress(asyncio.CancelledError):
+            await index
 
 
 app = FastAPI(title="OmniChatKit demo", lifespan=lifespan)
