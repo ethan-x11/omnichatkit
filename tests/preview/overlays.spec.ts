@@ -67,6 +67,8 @@ test("popover and tooltip dismiss without trapping keyboard or stealing outside 
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await trigger.click();
+  // Tab scrolls the page. A pointer left here would then hover the tooltip and reopen it after Escape.
+  await page.mouse.move(0, 0);
   await page.keyboard.press("Tab");
   await expect(popup).toHaveCount(0);
   await expect(help).toBeFocused();
