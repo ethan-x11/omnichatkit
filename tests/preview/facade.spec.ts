@@ -10,7 +10,10 @@ test("host activity shows tool details and toggles independently from the though
   const reply = page.getByRole("article", { name: "Assistant" });
   await expect(reply).toContainText("Preparing an answer");
   await expect(reply).toContainText("carriage 4");
-  const summary = reply.getByRole("button", { name: /3 tool calls · 1 model request/ });
+  const summary = reply.getByRole("button", { name: /1 tool call · 1 model request/ });
+  const first = reply.getByRole("button", { name: "2 tool calls", exact: true });
+  await expect(first).toBeVisible();
+  await expect(reply).toContainText(/Thought for.*List departures.*Compare journey times.*I found three departures.*Check platform.*carriage 4/s);
   const thought = reply.getByRole("button", { name: /Thought for/ });
   await expect(thought).toHaveAttribute("aria-expanded", "false");
   await expect(summary).toHaveAttribute("aria-expanded", "true");
@@ -20,6 +23,7 @@ test("host activity shows tool details and toggles independently from the though
   await expect(reply.getByText("Carriage", { exact: true })).toBeVisible();
   await summary.click();
   await expect(platform).toHaveCount(0);
+  await expect(first).toHaveAttribute("aria-expanded", "true");
   await thought.click();
   await button("Tool calls").click();
   await expect(summary).toHaveCount(0);
@@ -30,6 +34,7 @@ test("host activity shows tool details and toggles independently from the though
   await button("Host style").click();
   await expect(summary).toHaveCount(0);
   await expect(platform).toBeVisible();
+  await expect(reply).toContainText(/List departures.*I found three departures.*Check platform.*carriage 4/s);
   await expect(thought).toHaveAttribute("aria-expanded", "true");
   expect((await new AxeBuilder({ page }).analyze()).violations.map(issue => issue.id)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
@@ -47,6 +52,7 @@ test("standalone chat keeps sessions and replies across theme and session change
   };
   const input = page.getByLabel("Message", { exact: true });
   await expect(button("Travel guide Medium")).toBeVisible();
+  await button("Streaming").click();
   await input.fill("First trip");
   await button("Send").click();
   const reply = page.getByRole("article", { name: "Assistant" });
@@ -69,6 +75,7 @@ test("standalone chat keeps sessions and replies across theme and session change
   await button("First trip").click();
   await expect(reply).toContainText("carriage 4");
   await expect(input).toBeEditable();
+  await expect(reply).toContainText(/Thought.*List departures.*I found three departures.*Check platform.*carriage 4/s);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   expect((await new AxeBuilder({ page }).analyze()).violations.map(issue => issue.id)).toEqual([]);
   expect(errors).toEqual([]);

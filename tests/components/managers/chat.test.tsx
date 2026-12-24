@@ -86,6 +86,47 @@ test("only user messages offer editing even when the Edit label is enabled", asy
   expect(button("Edit").textContent).toBe("Edit");
 });
 
+test.each([true, false])("tools stay between the text they separate with streaming %s", async streaming => {
+  const { customize, thread } = setup(async function* () {
+    yield { type: "reasoning-delta", delta: "Comparing trains" };
+    for (const name of ["Routes", "Fares", "Platform"]) {
+      yield { type: "tool-call", payload: { type: "input-available", toolCallId: name, toolName: name, input: {} } };
+      yield { type: "tool-call", payload: { type: "output-available", toolCallId: name, output: "OK" } };
+      if (name === "Routes") continue;
+      yield { type: "text-delta", partId: "reply", delta: name === "Fares" ? "Take the" : "Use the" };
+      yield { type: "text-delta", partId: "reply", delta: name === "Fares" ? " express." : " west stairs." };
+    }
+    yield await Promise.resolve({ type: "run-finished" as const });
+  });
+  customize({ streaming, components: {
+    ToolActivity: ({ calls }) => <div data-section>{calls.map(call => call.toolName).join(", ")}</div>,
+    ReasoningBlock: () => <div data-section>Thought</div>,
+    MessageText: ({ part }) => <div data-section>{part.text}</div>,
+  } });
+  submit("Train?");
+  await waitFor(() => { expect((button("Regenerate") as HTMLButtonElement).disabled).toBe(false); });
+  const reply = screen.getByRole("article", { name: "Assistant" });
+  expect(Array.from(reply.querySelectorAll("[data-section]"), el => el.textContent)).toEqual([
+    "Thought", "Routes, Fares", "Take the express.", "Platform", "Use the west stairs.",
+  ]);
+  expect(thread().at(-1)?.parts.map(part => part.type)).toEqual([
+    "reasoning", "tool-call", "tool-call", "text", "tool-call", "text",
+  ]);
+  customize({ showToolCalls: false });
+  expect(reply.textContent).toContain("Take the express.");
+  expect(reply.textContent).toContain("Use the west stairs.");
+  expect(reply.textContent).not.toContain("Platform");
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  try {
+    fireEvent.click(within(reply).getByRole("button", { name: "Copy" }));
+    await within(reply).findByLabelText("Copied");
+    expect(writeText).toHaveBeenCalledWith("Take the express.\nUse the west stairs.");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 test("hosts can hide and restyle tool activity independently of thoughts and replies", async () => {
   const { customize, store } = setup(async function* () {
     yield { type: "reasoning-delta", delta: "Checking options" };

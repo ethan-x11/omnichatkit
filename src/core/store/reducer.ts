@@ -80,6 +80,19 @@ function withParts(state: OmniChatState, message: CanonicalMessage, parts: Messa
   };
 }
 
+/** Buffered replies insert new parts at their original positions among live tools. */
+export function upsertMessagePart(state: OmniChatState, messageId: string, part: MessagePart, position?: number) {
+  const message = lookup(state.messagesById, messageId, "message");
+  requireHydrated(state, message.sessionId);
+  if (!part.id.trim()) throw new Error("Expected a non-empty part ID");
+  const parts = message.parts.slice();
+  const index = parts.findIndex(item => item.id === part.id);
+  if (index >= 0 && parts[index]?.type !== part.type) throw new Error("Part type cannot change");
+  if (index < 0) parts.splice(position ?? parts.length, 0, { ...part });
+  else parts[index] = { ...part };
+  return withParts(state, message, parts);
+}
+
 function updateModel(state: OmniChatState, modelId: string | null, parameters: ModelParameters): OmniChatState {
   requireInactiveStream(state);
   if (state.activeSessionId === null) throw new Error("Model changes require an active session");
@@ -135,16 +148,8 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
       return regenerateFrom(state, action.messageId, action.draft);
     case "branch/switch":
       return switchBranch(state, action.messageId);
-    case "part/upsert": {
-      const message = lookup(state.messagesById, action.messageId, "message");
-      requireHydrated(state, message.sessionId);
-      if (!action.part.id.trim()) throw new Error("Expected a non-empty part ID");
-      const parts = message.parts.slice();
-      const index = parts.findIndex(part => part.id === action.part.id);
-      if (index >= 0 && parts[index]?.type !== action.part.type) throw new Error("Part type cannot change");
-      parts[index < 0 ? parts.length : index] = { ...action.part };
-      return withParts(state, message, parts);
-    }
+    case "part/upsert":
+      return upsertMessagePart(state, action.messageId, action.part);
     case "stream/start": {
       if (models.negotiating) throw new Error("Model negotiation pending");
       requireInactiveStream(state);

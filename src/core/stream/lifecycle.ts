@@ -1,5 +1,5 @@
 import type { MessagePart, OmniChatError, OmniChatState } from "../state/types";
-import { reduceOmniChatState, type OmniChatAction } from "../store/reducer";
+import { upsertMessagePart, type OmniChatAction } from "../store/reducer";
 import type { TelemetrySink } from "../telemetry/sink";
 import { ReasoningExtractor, type ReasoningStreamEvent } from "../reasoning/extractor";
 import type { NormalizedStreamEvent } from "./frames";
@@ -62,21 +62,38 @@ export function createStreamRun(store: StreamHost, options: StreamOptions, abort
   let settle: (outcome: Outcome) => void;
   const done = new Promise<Outcome>(resolve => { settle = resolve; });
 
-  const pending = options.streaming === false ? new Map<string, MessagePart>() : undefined;
+  const pending = options.streaming === false ? new Map<string, { part: MessagePart; offset: number }>() : undefined;
+  const parts = () => store.getState().messagesById[messageId]?.parts ?? [];
+  const segments = new Map<string, string>();
+  let sequence = 0;
   function upsert(part: MessagePart) {
     if (!pending) {
       store.dispatch({ type: "part/upsert", messageId, part });
       return;
     }
     const prior = pending.get(part.id);
-    if (prior && prior.type !== part.type) throw new Error("Part type cannot change");
-    pending.set(part.id, part);
+    if (prior && prior.part.type !== part.type) throw new Error("Part type cannot change");
+    pending.set(part.id, { part, offset: prior?.offset ?? parts().length });
   }
 
   const parser = new ReasoningExtractor({ onEvent(event) {
     if (event.type === "text-delta") {
-      const { partId, delta } = event;
-      const part = pending?.get(partId) ?? store.getState().messagesById[messageId]?.parts.find(item => item.id === partId);
+      const { delta } = event;
+      let partId = segments.get(event.partId) ?? event.partId;
+      const visible = parts();
+      const held = pending?.get(partId);
+      const index = visible.findIndex(item => item.id === partId);
+      const part = held?.part ?? visible[index];
+      // Providers may reuse one text ID for an entire turn, across multiple calls.
+      const after = held?.offset ?? index + 1;
+      if (part?.type === "text" && visible.some((item, i) => i >= after && item.type === "tool-call")) {
+        do {
+          partId = abortControllerId + "-text-" + String(++sequence);
+        } while (pending?.has(partId) || visible.some(item => item.id === partId));
+        segments.set(event.partId, partId);
+        upsert({ type: "text", id: partId, text: delta, isStreaming: !pending });
+        return;
+      }
       if (!pending && part?.type === "text" && part.isStreaming) {
         store.dispatch({ type: "stream/text", abortControllerId, partId, delta });
       } else {
@@ -116,7 +133,11 @@ export function createStreamRun(store: StreamHost, options: StreamOptions, abort
       if (pending && !deliveryFailed && outcome === "complete") {
         // Apply every held part to a private snapshot. Subscribers get one complete reply.
         let next = store.getState();
-        for (const part of pending.values()) next = reduceOmniChatState(next, { type: "part/upsert", messageId, part });
+        let inserted = 0;
+        for (const { part, offset } of pending.values()) {
+          next = upsertMessagePart(next, messageId, part, offset + inserted);
+          if (!parts().some(item => item.id === part.id)) inserted++;
+        }
         completed = next;
       }
     } catch {

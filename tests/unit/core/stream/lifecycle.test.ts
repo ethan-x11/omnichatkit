@@ -81,6 +81,35 @@ test.each(["complete", "error", "stopped"])("non-streaming delivery on %s", asyn
   } else expect(parts()).toEqual([]);
 });
 
+test.each([true, false])("repeated text IDs split only at live tool boundaries with streaming %s", async streaming => {
+  const store = setup();
+  const parts = () => store.getState().messagesById.reply?.parts ?? [];
+  const run = store.startStream({
+    messageId: "reply", streaming,
+    onEvent(event) {
+      if (event.type === "tool-call" && typeof event.payload === "string") {
+        store.dispatch({ type: "tool/start", messageId: "reply", toolCallId: event.payload, toolName: "lookup" });
+      }
+    },
+    async *open() {
+      yield text("Start");
+      yield { type: "tool-call", payload: "one" };
+      yield text("Mid");
+      yield text("dle");
+      yield { type: "tool-call", payload: "two" };
+      yield text("End");
+      yield await Promise.resolve({ type: "run-finished" as const });
+    },
+  });
+  expect(await run.done).toBe("complete");
+  expect(parts()).toMatchObject([
+    { type: "text", text: "Start" }, { type: "tool-call", toolCallId: "one" },
+    { type: "text", text: "Middle" }, { type: "tool-call", toolCallId: "two" },
+    { type: "text", text: "End" },
+  ]);
+  expect(new Set(parts().map(part => part.id)).size).toBe(5);
+});
+
 test.each([true, false])("non-streaming rejects conflicting IDs with explicit finish %s", async explicit => {
   const store = setup();
   const run = store.startStream({ messageId: "reply", streaming: false, async *open() {

@@ -10,7 +10,10 @@ import styles from "./activity.module.css";
 const steps = [
   { name: "List departures", icon: Search, output: { Services: 3, Origin: "Central" } },
   { name: "Compare journey times", icon: Clock, output: { Fastest: "Coastal Express", Departure: "09:15" } },
-  { name: "Check platform", icon: TrainFront, output: { Platform: 6, Carriage: 4 } },
+  {
+    before: "I found three departures. The **Coastal Express** is the fastest.",
+    name: "Check platform", icon: TrainFront, output: { Platform: 6, Carriage: 4 },
+  },
 ] as const;
 
 function duration(ms: number) {
@@ -49,18 +52,19 @@ function Activity({ calls, children, className, streaming, timing }: ToolActivit
   const [open, setOpen] = useState(true);
   const [now, setNow] = useState(timing.start);
   const id = useId();
+  const { start, modelStart, end } = timing;
+  const running = streaming && !end;
   useEffect(() => {
-    if (!streaming) return;
+    if (!running) return;
     const timer = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(timer);
-  }, [streaming]);
-  const { start, modelStart, end } = timing;
+  }, [running]);
   const stopped = !streaming && !end;
   return <div className={className}>
     <div className={styles.title}>
       <Sparkles size={18} aria-hidden />
-      {streaming && <Spinner />}
-      {streaming ? "Preparing an answer" : stopped ? "Activity stopped" : "Activity"}
+      {running && <Spinner />}
+      {running ? "Preparing an answer" : stopped ? "Activity stopped" : "Activity"}
       {!stopped && <span>· {duration((end ?? now) - start)}</span>}
     </div>
     <Button asChild variant="borderless">
@@ -92,10 +96,22 @@ export function createRailDemo(base: TransportAdapter) {
         yield* base.send(request);
         return;
       }
-      const timing: Timing = { start: Date.now() };
+      yield { type: "reasoning-delta", delta: "Comparing departure times and checking the platform." };
+      await new Promise(resolve => setTimeout(resolve, 600));
+      if (request.signal?.aborted) return;
+      let timing: Timing = { start: Date.now() };
       timings.set(request.runId, timing);
       for (const [index, step] of steps.entries()) {
         const toolCallId = index ? request.runId + "-" + index : request.runId;
+        if ("before" in step) {
+          timing.end = Date.now();
+          // Reuse the same text ID as the final answer to exercise interleaved providers.
+          yield { type: "text-delta", partId: "reply", delta: step.before };
+          await new Promise(resolve => setTimeout(resolve, 600));
+          if (request.signal?.aborted) return;
+          timing = { start: Date.now() };
+          timings.set(toolCallId, timing);
+        }
         yield { type: "tool-call", payload: { type: "input-available", toolCallId, toolName: step.name, input: {} } };
         await new Promise(resolve => setTimeout(resolve, 240));
         if (request.signal?.aborted) return;
@@ -103,6 +119,7 @@ export function createRailDemo(base: TransportAdapter) {
       }
       timing.modelStart = Date.now();
       for await (const event of base.send(request)) {
+        if (event.type === "reasoning-delta") continue;
         if (event.type === "run-finished") timing.end = Date.now();
         yield event;
       }

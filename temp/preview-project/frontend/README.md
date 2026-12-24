@@ -18,6 +18,10 @@ Open the [import smoke test](http://127.0.0.1:5173/v2-smoke) to check server imp
 
 After changing the library, run `pnpm link:preview` again from the library root. It builds the package, checks the npm pack list, publishes to the local yalc store and refreshes the pinned copy with `yalc add --pure`. It installs preview dependencies if the link is missing, then verifies the linked files and React Server Component boundaries. Rebuild the preview if serving a production build.
 
+## Simulate tool calls
+
+Open the [chat preview](http://127.0.0.1:5173/v2-preview/chat), select **Standalone**, keep **Travel guide** selected and send “Next train to the coast?” with **Tool calls** enabled. The sample shows a thought, two departure checks, a short answer, a platform check and the final directions. Expand either activity independently. The host’s `ToolActivity` slot receives one group per consecutive set of calls. This simulation runs without LM Studio.
+
 ## LM Studio chat
 
 Start LM Studio's local server. Set `LM_STUDIO_API_KEY` in this directory's ignored `.env.local` and restart Next.js. Set `LM_STUDIO_BASE_URL` if the server uses a different address from `http://127.0.0.1:1234`. Both settings stay on the server.

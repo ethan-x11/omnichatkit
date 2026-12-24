@@ -60,8 +60,8 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
   const siblings = useChatStore(state => state.messagesById[messageId] && getSiblingInfo(state, messageId));
   const busy = useChatStore(state => !!state.stream.activeMessageId || state.models.negotiating) || options.saving || !!options.retry;
   const pending = useChatStore(state => state.stream.activeMessageId === messageId);
-  const calls = useChatStore(state => !showToolCalls ? [] : message?.parts.flatMap(part =>
-    part.type === "tool-call" ? state.toolCallsById[part.toolCallId] ?? [] : []) ?? []);
+  const callsByIndex = useChatStore(state => !showToolCalls ? [] : message?.parts.map(part =>
+    part.type === "tool-call" ? state.toolCallsById[part.toolCallId] : undefined) ?? []);
   const [edit, setEdit] = useState<string>();
   const [copied, setCopied] = useState<boolean>();
   useEffect(() => {
@@ -83,7 +83,6 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
     }
   }
   const label = user ? "You" : role === "assistant" ? "Assistant" : role;
-  const group = parts.find(part => part.type === "tool-call");
   function branch(id: string | null) {
     if (id) runtime.store.dispatch({ type: "branch/switch", messageId: id });
   }
@@ -105,7 +104,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
       <Button type="submit" disabled={busy || !edit.trim()}>Save and send</Button>
       <Button variant="borderless" onClick={() => { setEdit(undefined); }}>Cancel</Button>
     </form> : <>
-      {parts.map(part => {
+      {parts.map((part, index) => {
         switch (part.type) {
           case "reasoning": return (pending || showReasoningAfterGeneration) &&
             <Reasoning className={names.reasoningBlock} key={part.id} part={part} />;
@@ -118,7 +117,14 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
           }
           case "attachment": return <Attachment className={names.attachment} key={part.id} file={part} />;
           case "tool-call": {
-            if (part !== group || !calls.length) return null;
+            const first = callsByIndex[index];
+            if (!first || callsByIndex[index - 1]) return null;
+            const calls = [first];
+            for (let next = index + 1; next < callsByIndex.length; next++) {
+              const call = callsByIndex[next];
+              if (!call) break;
+              calls.push(call);
+            }
             const panels = <ToolCallGroup calls={calls} config={{
               ...(options.toolRenderers && { renderers: options.toolRenderers }), ...toolCallConfig,
             }} />;

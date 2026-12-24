@@ -7,7 +7,16 @@ import type { ChatOptions } from "./options";
 
 export type Attachment = Extract<MessagePart, { type: "attachment" }>;
 export function textOf(message: CanonicalMessage) {
-  return message.parts.flatMap(part => part.type === "text" ? [part.text] : []).join("");
+  let text = "";
+  let separated = false;
+  for (const part of message.parts) {
+    if (part.type === "tool-call") separated = true;
+    if (part.type !== "text" || !part.text) continue;
+    if (separated && text && !text.endsWith("\n") && !part.text.startsWith("\n")) text += "\n";
+    text += part.text;
+    separated = false;
+  }
+  return text;
 }
 
 export function inputModalities(models: OmniChatState["models"], protocol: TransportAdapter["protocol"]) {

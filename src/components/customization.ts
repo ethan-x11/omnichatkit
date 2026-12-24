@@ -73,7 +73,7 @@ type Styled = { className?: string | undefined };
 type Container = ComponentPropsWithRef<"div">;
 type Action = ComponentType<ComponentPropsWithRef<"button">>;
 type MessageSlot = Styled & { message: CanonicalMessage };
-/** Wrap or replace this message's tool calls. Children contain the configured tool panels. */
+/** Wrap one consecutive group of tool calls. Intervening text or reasoning starts a new group. */
 export interface ToolActivityProps extends MessageSlot, ToolGroupSlotProps {
   streaming: boolean;
 }
