@@ -9,6 +9,7 @@ import { Button, VoiceInput } from "omnichatkit/ui";
 import { createOmniChatStore, type ModelDefinition, type TransportAdapter } from "omnichatkit/core";
 import "omnichatkit/styles.css";
 import { createRailDemo, railTools } from "./activity";
+import { studioEvents } from "./studio-events";
 import activity from "./activity.module.css";
 import styles from "./chat.module.css";
 
@@ -31,9 +32,8 @@ const transport: TransportAdapter = {
           temperature: forwardedProps?.temperature, top_p: forwardedProps?.topP, max_tokens: forwardedProps?.maxOutputTokens,
           reasoning_effort: forwardedProps?.reasoningEffort }),
       });
-      if (!response.ok) throw new Error("LM Studio could not complete this reply.");
-      yield { type: "text-delta", partId: "reply", delta: await response.text() };
-      yield { type: "run-finished" };
+      if (!response.ok || !response.body) throw new Error("LM Studio could not complete this reply.");
+      yield* studioEvents(response.body);
       return;
     }
     const attached = Array.isArray(messages.at(-1)?.content);
@@ -83,9 +83,12 @@ const Action: OmniChatSlotComponents["SendButton"] = props =>
 
 const selector: ModelSelectorProps = {
   extraProperties: model => [
-    ...(model.id === "text" ? [] : [{
-      key: "reasoningEffort", label: "Thinking level", showInTrigger: true,
-      options: [{ label: "Low", value: "low" }, { label: "Medium", value: "medium" }, { label: "High", value: "high" }],
+    ...(!model.capabilities.reasoning ? [] : [{
+      key: "reasoningEffort", label: model.capabilities.reasoningOptions?.includes("on") ? "Thinking" : "Thinking level",
+      showInTrigger: true,
+      options: (model.capabilities.reasoningOptions ?? ["low", "medium", "high"]).map(value => ({
+        label: value.charAt(0).toUpperCase() + value.slice(1), value,
+      })),
     }]),
     { key: "maxOutputTokens", label: "Response length", options: [
       { label: "Short", value: 256 }, { label: "Standard", value: 1024 }, { label: "Long", value: 2048 },

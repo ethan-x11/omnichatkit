@@ -11,7 +11,7 @@ import { Command } from "../../ui/navigation";
 import { Popover } from "../../ui/overlays";
 import { inputModalities } from "../chat-manager/turn";
 import type { ModelControls, ModelProperty, ModelSelectorProps } from "../customization";
-import { useDiscovery } from "./discovery";
+import { levels, useDiscovery } from "./discovery";
 
 export type { ModelSelectorProps } from "../customization";
 
@@ -19,6 +19,7 @@ function Parameters({ model, parameters, setParameters, disabled, className, hid
   className?: string | undefined;
   hidden: string[];
 }) {
+  const { reasoning, reasoningOptions: options = levels } = model.capabilities;
   function number(key: "temperature" | "maxOutputTokens" | "topP", label: string, max: number) {
     if (hidden.includes(key)) return null;
     const tokens = key === "maxOutputTokens";
@@ -38,23 +39,23 @@ function Parameters({ model, parameters, setParameters, disabled, className, hid
     {number("topP", "Top P", 1)}
     {number("maxOutputTokens", "Max output tokens", model.contextWindowTokens)}
     {!hidden.includes("reasoningEffort") && <label>Reasoning effort
-      <Select disabled={!model.capabilities.reasoning} value={parameters.reasoningEffort ?? ""}
+      <Select disabled={!reasoning} value={parameters.reasoningEffort ?? ""}
         onChange={event => {
-          const value = event.currentTarget.value;
-          if (value === "low" || value === "medium" || value === "high") setParameters({ reasoningEffort: value });
+          const reasoningEffort = options[event.currentTarget.selectedIndex - 1];
+          if (reasoningEffort) setParameters({ reasoningEffort });
         }}>
-        <option disabled value="">{model.capabilities.reasoning ? "Default" : "Unavailable"}</option>
-        <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+        <option disabled value="">{reasoning ? "Default" : "Unavailable"}</option>
+        {options.map(value => <option key={value} value={value}>{value.charAt(0).toUpperCase() + value.slice(1)}</option>)}
       </Select>
     </label>}
   </fieldset>;
 }
 
-function choices(property: ModelProperty, limit: number) {
+function choices(property: ModelProperty, { contextWindowTokens: limit, capabilities }: ModelControls["model"]) {
   const { key } = property;
   if (!key.trim() || key in Object.prototype || key === "modelId" || key === "prototype") return [];
   return property.options.filter(({ value }) => {
-    if (key === "reasoningEffort") return value === "low" || value === "medium" || value === "high";
+    if (key === "reasoningEffort") return capabilities.reasoning && (capabilities.reasoningOptions ?? levels).some(mode => mode === value);
     if (key === "maxOutputTokens") return typeof value === "number" && Number.isInteger(value) && value > 0 && (!limit || value <= limit);
     if (key === "temperature" || key === "topP") return typeof value === "number" && value >= 0 && value <= (key === "topP" ? 1 : 2);
     return typeof value === "string" || typeof value === "boolean" || Number.isFinite(value);
@@ -66,15 +67,16 @@ function Picker(props: ModelSelectorProps) {
   const { store, transport } = useOmniChat();
   const selection = useModelSelection(props);
   const { activeModel: model, negotiating, effective, parameters, setParameters } = selection;
-  const compact = !!props.modelsEndpoint;
+  const { modelsEndpoint, extraProperties: config } = props;
+  const compact = !!modelsEndpoint;
   const stream = useChatStore(state => state.stream.abortControllerId);
   const motion = useLayoutTokens();
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<{ id: string; stream: string }>();
   const [failed, setFailed] = useState(false);
-  const remote = useDiscovery(open ? props.modelsEndpoint : undefined);
-  const models = props.modelsEndpoint ? remote.result?.models.map(item =>
+  const remote = useDiscovery(open ? modelsEndpoint : undefined);
+  const models = compact ? remote.result?.models.map(item =>
     Object.hasOwn(selection.registry, item.id) ? selection.registry[item.id] ?? item : item) : selection.models;
 
   useLayoutEffect(() => {
@@ -92,7 +94,7 @@ function Picker(props: ModelSelectorProps) {
     setFailed(false);
     setConfirm(undefined);
     try {
-      const discovered = props.modelsEndpoint && models?.find(item => item.id === id);
+      const discovered = compact && models?.find(item => item.id === id);
       const result = await selection.switchModel(id, { confirmAbort, ...(discovered && { discovered }) });
       if (result === "confirmation-required" && stream) setConfirm({ id, stream });
       else if (result !== "superseded") toggle(false);
@@ -110,13 +112,11 @@ function Picker(props: ModelSelectorProps) {
     !model?.capabilities.structuredOutputs && "structured output",
   ].filter(Boolean);
   const controls = model && { model, parameters, setParameters, disabled: negotiating || stream !== null };
-  const config = props.extraProperties;
-  const properties = model && config ? (typeof config === "function" ? config(model) : config) : [];
-  const fields = properties.flatMap(property => {
-    const options = choices(property, model?.contextWindowTokens ?? 0);
+  const fields = model && config ? (typeof config === "function" ? config(model) : config).flatMap(property => {
+    const options = choices(property, model);
     const selected = options.findIndex(option => option.value === parameters[property.key]);
     return options.length ? [{ ...property, options, selected }] : [];
-  });
+  }) : [];
 
   return <Popover ref={panel} title={compact ? "Model for this chat" : "Choose a model"}
     align={compact ? "end" : "center"} open={open} onOpenChange={toggle}

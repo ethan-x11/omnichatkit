@@ -9,5 +9,5 @@ export async function studio(path: "/api/v1/models" | "/v1/chat/completions", si
     ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
   });
   if (!response.ok) throw new Error("LM Studio returned " + response.status);
-  return response.json();
+  return response;
 }

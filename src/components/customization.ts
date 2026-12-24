@@ -56,7 +56,8 @@ export interface ModelProperty {
 export interface ModelSelectorProps extends ManagerCustomization, Pick<ModelControllerOptions, "switchPolicy"> {
   /** Selectable parameters. Use a function to offer different choices per model. */
   extraProperties?: readonly ModelProperty[] | ((model: ModelDefinition) => readonly ModelProperty[]);
-  /** OpenAI-compatible model list. Registered definitions retain their capabilities. */
+  /** OpenAI-compatible list with optional reasoning.allowed_options and reasoning.default on each entry.
+   * Registered definitions retain their capabilities. */
   modelsEndpoint?: string;
   /** Content callbacks take precedence over the corresponding component slots. */
   renderTrigger?: (model: ModelDefinition | null, open: boolean) => ReactNode;

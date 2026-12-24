@@ -54,6 +54,30 @@ test("choosing an endpoint model before the first send preserves the draft and f
   expect(store.getState().modelSwitches).toHaveLength(0);
 });
 
+test("reasoning follows advertised options and resets when switching to a plain model", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(Response.json({ data: [
+    { id: "binary", reasoning: { allowed_options: ["on", "off", "on", "unknown"], default: "on" } },
+    { id: "plain", reasoning: { allowed_options: "on", default: "on" } },
+  ] }))));
+  const { store } = setup({ modelSelector: { extraProperties: [{
+    key: "reasoningEffort", label: "Thinking", showInTrigger: true,
+    options: [{ label: "On", value: "on" }, { label: "Off", value: "off" }, { label: "High", value: "high" }],
+  }] } });
+  click("Select model");
+  fireEvent.click(await screen.findByRole("option", { name: /binary/ }));
+  await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
+  fireEvent.click(screen.getByRole("button", { name: /binary\s*On/ }));
+  expect(screen.queryByRole("option", { name: "High" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Thinking"), { target: { value: "1" } });
+  expect(store.getState().models.parameters.reasoningEffort).toBe("off");
+  fireEvent.click(await screen.findByRole("option", { name: /plain/ }));
+  await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
+  click("plain");
+  await screen.findByRole("option", { name: /binary/ });
+  expect(screen.queryByLabelText("Thinking")).toBeNull();
+  expect(store.getState().models.parameters.reasoningEffort).toBeUndefined();
+});
+
 test("failed discovery retries the configured URL and distinguishes an empty list", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(new Response("private", { status: 401 }))
     .mockResolvedValueOnce(Response.json({ data: [] }));

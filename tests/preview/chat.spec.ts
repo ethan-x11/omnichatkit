@@ -3,13 +3,18 @@ import { expect, test } from "@playwright/test";
 
 const route = "/v2-preview/chat";
 
+function completion(content: string) {
+  return { contentType: "text/event-stream", body: "data: " + JSON.stringify({ choices: [{ delta: { content } }] }) +
+    "\n\ndata: [DONE]\n\n" };
+}
+
 test("typing dots animate only while waiting and respect reduced motion", async ({ page }) => {
   let release!: () => void;
   const waiting = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/api/models", request => request.fulfill({ json: { data: [{ id: "local/test" }] } }));
   await page.route("**/api/chat", async request => {
     await waiting;
-    await request.fulfill({ body: "The train is on time." });
+    await request.fulfill(completion("The train is on time."));
   });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(route);
@@ -303,16 +308,98 @@ test("the composer adds dictated text only on request and shows Send for a draft
   await expect(send).toHaveCount(0);
 });
 
+test("binary thinking streams into a separate disclosure before the answer and stays out of history", async ({ page }) => {
+  await page.route("**/api/models", request => request.fulfill({ json: { data: [
+    { id: "local/binary", reasoning: { allowed_options: ["off", "on"], default: "on" } },
+  ] } }));
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (url, init) => {
+      if (url !== "/api/chat") return original(url, init);
+      if (typeof init?.body !== "string") throw new Error("Expected JSON chat request");
+      document.body.dataset.request = init.body;
+      if (init.body.includes('"reasoning_effort":"off"')) {
+        return Promise.resolve(new Response('data: {"choices":[{"delta":{"content":"At noon."}}]}\n\ndata: [DONE]\n\n'));
+      }
+      return Promise.resolve(new Response(new ReadableStream({
+        start(controller) {
+          const emit = (text: string) => { controller.enqueue(new TextEncoder().encode(text)); };
+          emit('data: {"choices":[{"delta":{"reasoning_');
+          emit('content":"Checking"}}]}\r\n\r\n');
+          window.addEventListener("answer", () => {
+            emit('data: {"choices":[{"delta":{"reasoning_content":" schedules."}}]}\n\n');
+            emit('data: {"choices":[{"delta":{"content":"Take the express."}}]}\n\ndata: [DONE]\n\n');
+            controller.close();
+          }, { once: true });
+        },
+      }), { headers: { "Content-Type": "text/event-stream" } }));
+    };
+  });
+  await page.goto(route);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Standalone").click();
+  await button("Travel guide Medium").click();
+  await page.getByRole("option", { name: /local\/binary/ }).click();
+  await expect(button("binary On")).toBeVisible();
+  const input = page.getByLabel("Message", { exact: true });
+  await input.fill("Which train?");
+  await button("Send").click();
+  const thinking = button("Thinking…");
+  await expect(thinking).toHaveAttribute("aria-expanded", "false");
+  await thinking.click();
+  await expect(page.getByText("Checking", { exact: true })).toBeVisible();
+  await expect(page.getByText("Take the express.")).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("answer")));
+  await expect(page.getByText("Checking schedules.")).toBeVisible();
+  const thought = page.getByRole("button", { name: /Thought for/ }).last();
+  await thought.click();
+  await expect(thought).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator('[data-slot="oc-reasoning"] [data-slot="oc-motion-accordion"]').last()).toHaveCSS("height", "0px");
+  await expect(page.getByText("Take the express.")).toBeVisible();
+  await button("binary On").click();
+  await page.getByRole("combobox", { name: "Thinking", exact: true }).selectOption({ label: "Off" });
+  await page.keyboard.press("Escape");
+  await input.fill("When?");
+  await button("Send").click();
+  const request = page.locator("body");
+  await expect(request).toHaveAttribute("data-request", /"reasoning_effort":"off"/);
+  await expect(request).toHaveAttribute("data-request", /Take the express/);
+  await expect(request).not.toHaveAttribute("data-request", /Checking schedules/);
+  await expect(page.getByText("At noon.")).toBeVisible();
+  await expect(page.locator('[data-slot="oc-reasoning"]')).toHaveCount(1);
+});
+
+test("an interrupted reasoning stream ends the indicator and offers recovery", async ({ page }) => {
+  await page.route("**/api/models", request => request.fulfill({ json: { data: [
+    { id: "local/interrupted", reasoning: { allowed_options: ["on"], default: "on" } },
+  ] } }));
+  await page.route("**/api/chat", request => request.fulfill({
+    contentType: "text/event-stream", body: 'data: {"choices":[{"delta":{"reasoning_content":"Checking."}}]}\n\n',
+  }));
+  await page.goto(route);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Standalone").click();
+  await button("Travel guide Medium").click();
+  await page.getByRole("option", { name: /local\/interrupted/ }).click();
+  await page.getByLabel("Message", { exact: true }).fill("Which train?");
+  await button("Send").click();
+  await expect(page.getByRole("alert").filter({ hasText: "The response was interrupted." })).toBeVisible();
+  await expect(button("Thinking…")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Thought for/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Regenerate/ })).toBeEnabled();
+});
+
 test("inline picker refreshes endpoint models without sending the draft and routes the next turn", async ({ page }) => {
   let loads = 0;
   const id = "local/research-model-with-a-long-name-9b";
   await page.route("**/api/models", async route => {
     loads++;
-    await route.fulfill({ json: { defaultModel: "guide", data: [{ id: "guide" }, { id: loads > 1 ? id : "old" }] } });
+    await route.fulfill({ json: { defaultModel: "guide", data: [{ id: "guide" },
+      { id: loads > 1 ? id : "old", reasoning: { allowed_options: ["low", "medium", "high"] } }] } });
   });
   await page.route("**/api/chat", async route => {
     const body: unknown = route.request().postDataJSON();
-    await route.fulfill({ body: "Using " + String(body && typeof body === "object" && "model" in body && body.model) });
+    await route.fulfill(completion("Using " + String(body && typeof body === "object" && "model" in body && body.model)));
   });
   await page.goto(route);
   const button = (name: string) => page.getByRole("button", { name, exact: true });

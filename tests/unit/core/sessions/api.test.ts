@@ -212,6 +212,13 @@ test("session model properties accept scalar values and reject nested objects", 
   await expect(adapter.get("s")).rejects.toThrow(/invalid/i);
 });
 
+test.each(["off", "on"])("session responses preserve %s reasoning", async reasoningEffort => {
+  const { adapter, fetch } = setup();
+  const session = { ...row, modelParameters: { reasoningEffort } };
+  fetch.mockResolvedValueOnce(reply({ session, messages: [] }));
+  expect(await adapter.get("s")).toEqual({ session, messages: [] });
+});
+
 test("optional model metadata, parent references and unversioned appends round trip", async () => {
   const { adapter, fetch } = setup();
   const session = { ...row, modelId: "demo", modelParameters: { temperature: 0.4, reasoningEffort: "low" } };

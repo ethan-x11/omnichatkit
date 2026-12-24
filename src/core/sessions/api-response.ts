@@ -27,7 +27,7 @@ export function readSession(value: unknown, etag?: string, expectedId?: string):
   check(["temperature", "maxOutputTokens", "topP"].every(key =>
     params[key] === undefined || Number.isFinite(params[key])) &&
     (params.reasoningEffort === undefined || (text(params.reasoningEffort) &&
-      ["low", "medium", "high"].includes(params.reasoningEffort))));
+      ["off", "on", "low", "medium", "high"].includes(params.reasoningEffort))));
   const session = value as unknown as SessionRecord;
   return etag ? { ...session, etag } : session;
 }

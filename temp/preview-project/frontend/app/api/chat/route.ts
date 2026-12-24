@@ -12,14 +12,20 @@ export async function POST(request: Request) {
   }
   try {
     const { model, messages, temperature, top_p, max_tokens, reasoning_effort } = body;
-    if (reasoning_effort !== undefined && !["low", "medium", "high"].includes(reasoning_effort)) {
+    if (reasoning_effort !== undefined && !["off", "on", "low", "medium", "high"].includes(reasoning_effort)) {
       return new Response(null, { status: 400 });
     }
+    // Native discovery uses off/on. Chat Completions accepts none or a positive effort.
+    const effort = reasoning_effort === "off" ? "none" : reasoning_effort === "on" ? "high" : reasoning_effort;
     const response = await studio("/v1/chat/completions", request.signal,
-      { model, messages, temperature, top_p, max_tokens, reasoning_effort, stream: false });
-    const text = response.choices?.[0]?.message?.content;
-    if (typeof text === "string") return new Response(text, { headers: { "Content-Type": "text/plain" } });
-    return new Response(null, { status: 502 });
+      { model, messages, temperature, top_p, max_tokens, reasoning_effort: effort, stream: true });
+    if (!response.body || !response.headers.get("content-type")?.startsWith("text/event-stream")) {
+      await response.body?.cancel();
+      return new Response(null, { status: 502 });
+    }
+    return new Response(response.body, { headers: {
+      "Content-Type": "text/event-stream", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no",
+    } });
   } catch {
     return new Response(null, { status: 502 });
   }

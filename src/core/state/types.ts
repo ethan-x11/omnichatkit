@@ -103,7 +103,7 @@ export interface ModelParameters {
   [key: string]: string | number | boolean | undefined;
   temperature?: number;
   maxOutputTokens?: number;
-  reasoningEffort?: "low" | "medium" | "high";
+  reasoningEffort?: "off" | "on" | "low" | "medium" | "high";
   topP?: number;
 }
 
@@ -115,6 +115,8 @@ export interface ModelDefinition {
   modalities: Array<"text" | "image" | "audio" | "video" | "file">;
   capabilities: {
     reasoning: boolean;
+    /** Advertised modes. Reasoning models without an explicit list use low, medium and high. */
+    reasoningOptions?: readonly NonNullable<ModelParameters["reasoningEffort"]>[];
     toolCalling: boolean;
     a2uiCatalogIds: string[];
     structuredOutputs: boolean;
