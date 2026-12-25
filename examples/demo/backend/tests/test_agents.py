@@ -10,6 +10,7 @@ from app.agents import actions, agui, tools
 from app.agents.a2ui.catalog import BASIC, CUSTOM, DASHBOARD, EXAMPLES, replay
 from app.agents.a2ui.reference import COMPONENTS, WIDGETS
 from app.agents.a2ui.repair import repair
+from app.agents.a2ui.surfaces import shareable
 from app.agents.context import MAX_TURNS
 from app.agents.fallback import place, route
 from app.agents.genui_agent import SYSTEM_PROMPT, as_messages, explain
@@ -419,14 +420,14 @@ def press(model, run, api):
     model.play(tool("agent_router", route=["genui-agent"]), tool("render_dynamic_ui", payload=FORM), "Done", "Here.")
     surface = ui(run("Make a form", thread=chat))[0]["createSurface"]["surfaceId"]
 
-    def send(*replies, id=surface):
+    def send(*replies, id=surface, thread=chat):
         model.play(*replies)
         action = {"name": "send", "surfaceId": id, "sourceComponentId": "send", "context": {"email": "ada@example.org"},
                   "timestamp": "2026-01-01T12:00:00Z"}
-        response = api.post("/api/a2ui/action", json={"envelope": {"version": "1.0", "action": action}})
+        response = api.post("/api/a2ui/action", json={"envelope": {"version": "1.0", "action": action}, "metadata": {"threadId": thread}})
         assert response.status_code == 200
         return response.json()
-    send.surface = surface
+    send.chat, send.surface = chat, surface
     send.stored = lambda: api.get("/api/sessions/"+chat).json()["surfaces"][0]
     return send
 
@@ -470,9 +471,51 @@ def test_samples_stay_simulated(model, run, api, press):
     asked = len(model.seen)
     sample = ui(run("Example: contact-card", thread="temporary"))[0]["createSurface"]["surfaceId"]
     assert sample.startswith("sample-")
-    for id in (sample, "ui-unknown"):
-        assert "Demo action completed" in press(id=id)[0]["updateComponents"]["components"][0]["text"]
+    for where in ({"id": sample}, {"id": "ui-unknown"}, {"thread": ""}, {"thread": "another chat"}):
+        assert "Demo action completed" in press(**where)[0]["updateComponents"]["components"][0]["text"]
     assert len(model.seen) == asked
+
+
+def test_a_button_changes_its_own_chat_only(model, press, api):
+    """A copied chat has the same surfaces, each with its own content."""
+    before = press.stored()
+    copy = api.post("/api/sessions", headers={"Idempotency-Key": "copy"}, json={"title": "Copy", "createdAtMs": 1, "updatedAtMs": 1}).json()["id"]
+    renamed = {**before, "componentsById": {**before["componentsById"], "email": {**before["componentsById"]["email"], "label": "Work email"}}}
+    assert api.patch(f"/api/sessions/{copy}/surfaces", json={"surfaces": [renamed], "removedIds": []}).status_code == 204
+    done = [{"id": "send", "component": "Text", "text": "Done"}]
+    press(tool("render_dynamic_ui", payload=[{"updateComponents": {"surfaceId": "current_interface", "components": done}}]), "Done", thread=copy)
+    assert "Work email" in model.seen[-2]["messages"][1]["content"]
+    changed, = api.get("/api/sessions/"+copy).json()["surfaces"]
+    assert changed["componentsById"] == {**renamed["componentsById"], "send": done[0]} and press.stored() == before
+    press("Noted.", *["Nothing to change."]*4, thread=copy)
+    assert press.stored() == before
+
+
+def test_typed_text_reaches_the_model_with_a_button_only(model, run, api, press):
+    typed = {**press.stored(), "dataModel": {"email": "typed@example.org", "plan": "Pro"}}
+    assert api.patch(f"/api/sessions/{press.chat}/surfaces", json={"surfaces": [typed], "removedIds": []}).status_code == 204
+    label = [{"id": "send", "component": "Text", "text": "Closed"}]
+    model.play(tool("agent_router", route=["genui-agent"]), tool("get_a2ui_history"),
+               tool("render_dynamic_ui", payload=[{"updateComponents": {"surfaceId": "interface_1", "components": label}}]), "Done", "Closed.")
+    run("Close the form", thread=press.chat)
+    assert '"plan": "Pro"' in last(model.seen[-3])
+    press("Noted.", *["Nothing to change."]*4)
+    assert "ada@example.org" in json.dumps(model.seen) and "typed@example.org" not in json.dumps(model.seen)
+    # The agent changes a part of the form. What people typed stays.
+    assert press.stored()["dataModel"] == typed["dataModel"]
+
+
+def test_hides_what_people_entered_in_lists():
+    surface = {"componentsById": {
+        "root": {"id": "root", "component": "Column", "children": {"componentId": "row", "path": "/guests"}},
+        "row": {"id": "row", "component": "TextField", "label": "Name", "value": {"@path": "name"}},
+        "score": {"id": "score", "component": "Slider", "label": "Score", "max": 5, "value": {"@path": "/form/a~1b"}},
+        "fixed": {"id": "fixed", "component": "CheckBox", "label": "Yes", "value": True}},
+        "dataModel": {"guests": [{"name": "Ada", "seat": 1}], "form": {"a/b": 3, "title": "Dinner"}}}
+    assert shareable(surface) == {"guests": [{"seat": 1}], "form": {"title": "Dinner"}}
+    # Here the text is the list item itself, and nothing says which list.
+    surface["componentsById"]["row"]["value"] = {"@path": ""}
+    assert shareable(surface) == {}
 
 
 @pytest.mark.parametrize("query,example", [

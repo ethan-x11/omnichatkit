@@ -56,7 +56,7 @@ export function RailAssistant() {
 | `assistantAvatar`, `userAvatar` | Decorative images beside the names |
 | `a2uiSurfaceTitle` | [Names A2UI surfaces](05-a2ui-surfaces.md#render-a2ui-surfaces) in tabs and dialogs |
 
-In a layout you build yourself, pass the same props to the part that shows them. [`ChatManager`](10-chat-components.md#chatmanager) takes the welcome text, prompts, placeholder, disclaimer, names and avatars. [`LayoutShell`](10-chat-components.md#layoutshell) takes the header props for its panels.
+In a layout you build yourself, pass the same props to the part that shows them. [`ChatManager`](10-chat-components.md#chatmanager) takes the welcome text, prompts, placeholder, disclaimer, names and avatars. [`LayoutShell`](10-chat-components.md#layoutshell) takes the header props for its panels. [`SessionControls`](10-chat-components.md#sessioncontrols) adds the New chat and Sessions icons to a header of your own.
 
 If a prop does not go far enough, [replace the part](#replace-parts-of-the-chat). `EmptyState`, `MessageAvatar`, `MessageHeader` and `ComposerInput` take precedence over the matching props.
 
@@ -165,6 +165,7 @@ export function CustomChat() {
 
 | Area | `components` keys |
 | --- | --- |
+| Header | `NewChatButton`, `SessionsButton`, `FullscreenButton` |
 | Chat | `ChatHeader`, `EmptyState`, `MessageList`, `MessageItem` |
 | Message | `MessageAvatar`, `MessageHeader`, `MessageText`, `ReasoningBlock`, `ToolActivity`, `Attachment`, `MessageActions`, `EditButton`, `CopyButton` |
 | Composer | `Composer`, `Suggestion`, `ComposerInput`, `ComposerToolbar`, `AttachButton`, `VoiceInput`, `SendButton`, `StopButton` |
@@ -175,7 +176,7 @@ export function CustomChat() {
 
 Use `a2uiClassNames` for the cards and forms that agents send. Its keys are Basic Catalog components, such as `{ Card: "trip-card", TextField: { input: "trip-input" } }`. See [Style Basic components](14-a2ui-basic-catalog.md#style-basic-components).
 
-Forward `className` and any interactive props your control receives (`onClick`, `disabled`, etc.), and keep either visible text or an `aria-label` on buttons.
+Forward `className` and any interactive props your control receives (`onClick`, `disabled`, etc.), and keep either visible text or an `aria-label` on buttons. `SessionsButton` and `FullscreenButton` must also forward their `ref`, because the dropdown and keyboard focus return to that button.
 
 ## Observe and change requests
 
@@ -185,10 +186,11 @@ Lifecycle middleware runs sequentially. Return a value to transform the input, r
 | --- | --- |
 | `onBeforeSend(request)` | Before each request |
 | `onBeforePersist(input)` | Before `{ session }` or `{ messages }` is written to session storage |
+| `onBeforePersistSurfaces(surfaces)` | Before changed [A2UI surfaces](03-sessions-and-models.md#save-surfaces-and-tool-results) are written to session storage |
 | `onStreamChunk(event)` | For each event from the adapter |
 | `onToolInvoke(call)` | Once for each tool call |
 | `onA2UIAction(action)` | Before an A2UI action is sent |
-| `onError(error)` | When a request, event or hook fails. A failed save calls it only if `onBeforePersist` failed |
+| `onError(error)` | When a request, event or hook fails. A failed save calls it only if one of the two persist hooks failed |
 
 A `TelemetrySink` receives OpenTelemetry-compatible spans, metrics and immutable audit records. Audit records cover HITL approvals, rejections, edited arguments, client tool runs, A2UI actions, and links opened by surfaces via `openUrl`. Each audit record contains a SHA-256 `payloadHash` rather than raw user payloads. A tool execution or A2UI action is aborted if its audit record fails.
 
@@ -259,9 +261,31 @@ export function MaskedChat() {
 }
 ```
 
-- Messages can also contain sensitive data in reasoning, tool, and attachment parts—mask every part type your application uses.
+- Messages can also contain sensitive data in reasoning, tool, and attachment parts—mask every part type your application uses. A `tool-call` part holds the tool's arguments and result in `call`. Without `call`, the tool card is missing when the chat is opened again.
 - The active in-memory chat keeps the original text until the session reloads from storage. To redact what the agent receives over the wire, use `onBeforeSend`.
-- `SessionManager` applies `onBeforePersist` automatically on its own writes. If you persist turns manually in a custom layout, wrap your adapter with `useOmniChat().wrapStorage(storage)` and write through the wrapped adapter.
+- With `sessionStorage` on `OmniChat` or `OmniChatProvider`, every write goes through `onBeforePersist`. `SessionManager` applies it to its own writes. If you persist turns yourself, wrap your adapter with `useOmniChat().wrapStorage(storage)` and write through the wrapped adapter.
+
+A2UI surfaces hold what users type into forms, so they have a hook of their own. Password fields of the Basic Catalog are already empty. Leave a surface out of the result to keep it out of storage.
+
+```tsx
+import { OmniChat, type OmniChatMiddleware } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const sessionStorage = { mode: "memory" } as const;
+
+const middleware: OmniChatMiddleware[] = [{
+  onBeforePersistSurfaces: surfaces => surfaces
+    .filter(({ surfaceId }) => surfaceId !== "payment")
+    .map(surface => "passport" in surface.dataModel
+      ? { ...surface, dataModel: { ...surface.dataModel, passport: "" } }
+      : surface),
+}];
+
+export function MaskedFormsChat() {
+  return <OmniChat transport={transport} sessionStorage={sessionStorage} middleware={middleware} />;
+}
+```
 
 ## Related guides
 

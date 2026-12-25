@@ -8,6 +8,7 @@ Configure how OmniChatKit sits inside your application across six responsive lay
 
 - [Choose a layout](#choose-a-layout)
 - [Set up the header](#set-up-the-header)
+- [Use the sidebar](#use-the-sidebar)
 - [Theming](#theming)
 
 ## Choose a layout
@@ -90,6 +91,27 @@ export function ChatWithHeader() {
 ```
 
 `icon` also appears on the built-in open button and the welcome screen. An `<img>` or `<svg>` scales to fit each place. If your own CSS sets its size, that size applies up to the space available. A custom `trigger` replaces the open button and its icon. Long titles and sub-headers are cut off with "…".
+
+`OmniChat` adds these icons to the right of your `headerActions`. In a wide chat with saved sessions, New chat and Sessions are in the [sidebar](#use-the-sidebar) instead.
+
+| Icon | Shown | What it does |
+| --- | --- | --- |
+| New chat | Always. Hide it with `showNewChat={false}` | Starts an empty chat. Without [saved sessions](03-sessions-and-models.md#save-sessions), the user cannot go back to the old one |
+| Sessions | With saved sessions | Opens the session list as a dropdown |
+| Full screen | Except where the chat already fills the window, such as a floating chat on a phone. Hide it with `showFullscreen={false}` | Fills the browser window. The same icon or Escape restores the size. The message being written and a running reply are kept |
+
+A small embedded chat without a header has none of these icons. Its session list then has its own Sessions icon and **New chat** button. To change how the icons look, here and in the sidebar, use the `NewChatButton`, `SessionsButton` and `FullscreenButton` [slots](06-customization-and-headless.md#replace-parts-of-the-chat).
+
+## Use the sidebar
+
+With [saved sessions](03-sessions-and-models.md#save-sessions), a chat that is at least 768 px wide shows the session list as a sidebar. This applies to `embedded`, `drawer` and `inline-drawer`, and to every layout in full screen. Floating chats, side panels and phones are narrower, so they keep the header icons.
+
+| Sidebar | What it shows | Header above the chat |
+| --- | --- | --- |
+| Open, the default | Your `icon`, `title` and `subtitle`, a search icon, **New chat** and the saved chats | `headerActions`, Full screen and Close. Hidden when it would be empty |
+| Closed | A strip with your `icon` and buttons to open the sidebar, start a chat and search | Also `title` and `subtitle` |
+
+An embedded chat without a header has the same sidebar, titled "Sessions". To open the list in a panel instead, set `sessionVariant="drawer"` or `"sheet"`. `sessionVariant="none"` hides the list. Both keep New chat in the header at any width.
 
 ## Theming
 

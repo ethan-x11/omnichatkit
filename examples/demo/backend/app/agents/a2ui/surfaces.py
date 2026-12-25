@@ -5,6 +5,7 @@ from copy import deepcopy
 from app.agents.a2ui.catalog import BASIC, validate
 
 ACTIONS = ("createSurface", "updateComponents", "updateDataModel", "deleteSurface")
+INPUTS = ("TextField", "CheckBox", "ChoicePicker", "Slider", "DateTimeInput")
 
 
 def write(node, keys, value):
@@ -79,3 +80,22 @@ def created(messages):
     for message in messages:
         surface = apply(surface, message)
     return surface
+
+
+def shareable(surface):
+    """The data for the model, without what people entered. A button sends that when they press it."""
+    names = set()
+    for part in surface["componentsById"].values():
+        value = part.get("value")
+        if part["component"] in INPUTS and isinstance(value, dict) and "@path" in value:
+            # A field in a list has a different path in each row, but always the same name.
+            keys = [key for key in value["@path"].split("/") if key and not key.isdigit()]
+            if not keys:
+                return {}
+            names.add(keys[-1].replace("~1", "/").replace("~0", "~"))
+
+    def without(node):
+        if isinstance(node, dict):
+            return {key: without(value) for key, value in node.items() if key not in names}
+        return [without(value) for value in node] if isinstance(node, list) else node
+    return without(surface["dataModel"])

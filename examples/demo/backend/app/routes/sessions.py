@@ -1,10 +1,11 @@
 """The session API that OmniChatKit's createApiSessionAdapter expects."""
+import json
 import logging
 import sqlite3
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Query, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.services.session_service import Missing, Stale, store
 
@@ -43,6 +44,27 @@ class Message(BaseModel):
 
 class Append(BaseModel):
     messages: list[Message] = Field(max_length=100)
+
+
+class Surface(BaseModel):
+    # The page checks a surface again before it draws it.
+    model_config = ConfigDict(extra="allow")
+    surfaceId: Name
+    catalogId: str = Field(max_length=2048)
+    sendDataModel: bool
+    dataModel: dict
+    componentsById: dict[str, dict]
+
+
+def small(surface: Surface):
+    if len(json.dumps(surface.model_dump())) > 1_000_000:
+        raise ValueError("Surface too large")
+    return surface
+
+
+class SurfaceChanges(BaseModel):
+    surfaces: list[Annotated[Surface, AfterValidator(small)]] = Field(max_length=200)
+    removedIds: list[Name] = Field(max_length=200)
 
 
 def attempt(action, *args):
@@ -99,3 +121,8 @@ def append_messages(id: str, body: Append, response: Response, match: Match = No
     if any(message["sessionId"] != id for message in messages):
         raise HTTPException(422, "Invalid request fields")
     return tagged(response, {"etag": attempt(store().append, id, messages, match)})
+
+
+@router.patch("/{id}/surfaces", status_code=204)
+def save_surfaces(id: str, changes: SurfaceChanges):
+    attempt(store().change_surfaces, id, [surface.model_dump() for surface in changes.surfaces], changes.removedIds)

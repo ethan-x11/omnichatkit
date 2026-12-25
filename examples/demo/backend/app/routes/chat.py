@@ -11,7 +11,6 @@ from openai import OpenAIError
 from pydantic import BaseModel, Field, ValidationError
 
 from app.agents.a2ui.catalog import OUTBOUND, action_response
-from app.agents.a2ui.surfaces import apply
 from app.agents.actions import respond
 from app.agents.orchestrator import orchestrator_agent
 from app.services.session_service import store
@@ -33,9 +32,13 @@ class Turn(BaseModel):
     messages: list[Message] = Field(min_length=1, max_length=300)
 
 
+class Origin(BaseModel):
+    threadId: str = Field(default="", max_length=256)
+
+
 class Action(BaseModel):
     envelope: dict
-    metadata: dict | None = None
+    metadata: Origin = Origin()  # The chat that shows the surface. Two chats can hold a surface with the same ID.
 
 
 class Prompt(BaseModel):
@@ -76,21 +79,13 @@ async def handle_action(request: Action):
     action = request.envelope.get("action")
     if not action:
         return []
-    id = action["surfaceId"]
+    id, session = action["surfaceId"], request.metadata.threadId
     # The agent answers for interfaces it made itself. Samples and unsaved chats get a simulated answer.
-    if id.startswith("ui-") and Provider.default().model and (session := await asyncio.to_thread(store().owner, id)):
-        return await respond(action, session, await asyncio.to_thread(store().surface, id))
-    return await asyncio.to_thread(simulate, action)
-
-
-def simulate(action):
-    replies = action_response(action)
-    # Keep a saved chat in step with what the page shows.
-    if surface := store().surface(action["surfaceId"]):
-        for reply in replies:
-            surface = apply(surface, reply)
-        store().replace_surface(surface)
-    return replies
+    if id.startswith("ui-") and Provider.default().model and \
+            (surface := (await asyncio.to_thread(store().surfaces, session)).get(id)):
+        return await respond(action, session, surface)
+    # The page saves what this changes.
+    return action_response(action)
 
 
 @router.post("/chat")

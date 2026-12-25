@@ -18,7 +18,7 @@ from pydantic import WithJsonSchema
 from app.agents.a2ui.catalog import BASIC, CUSTOM, DASHBOARD, EXAMPLES, INBOUND, MissingComponents, replay
 from app.agents.a2ui.reference import COMPONENTS, WIDGETS, generate_system_prompt
 from app.agents.a2ui.repair import repair, salvage, wrap
-from app.agents.a2ui.surfaces import ACTIONS, created, updated
+from app.agents.a2ui.surfaces import ACTIONS, created, shareable, updated
 from app.agents.context import GENUI, MAX_TURNS, Run, ask, assignment, begin, current, request, say, text_of, turn
 from app.agents.prompts.agent_prompts import (A2UI_RULES, CHANGE_PROMPT, CUSTOM_CATALOG_NOTE, INTERFACE_PROMPT,
                                                ROLE_DESCRIPTION, UI_DESCRIPTION, USE_THE_TOOL)
@@ -105,7 +105,7 @@ async def show(run: Run, messages: list[dict], target="", sample=False) -> str:
         frame = {"version": "1.0", "deleteSurface": {"surfaceId": id}}
         INBOUND.validate(frame)
         del run.surfaces[id]
-        await asyncio.to_thread(store().delete_surface, id)
+        await asyncio.to_thread(store().delete_surface, run.session, id)
         await publish(run, [frame])
         return json.dumps({"status": "deleted", "surfaceId": given})
     if known and "createSurface" in messages[0]:
@@ -189,7 +189,7 @@ def name_of(run: Run, id: str) -> str:
 
 def describe(run: Run, surface: dict) -> dict:
     return {"surfaceId": name_of(run, surface["surfaceId"]), "components": [*surface["componentsById"].values()],
-            "dataModel": surface["dataModel"]}
+            "dataModel": shareable(surface)}
 
 
 def outline(run: Run) -> str:

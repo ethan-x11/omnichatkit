@@ -95,7 +95,9 @@ Local keyword retrieval works without embeddings. To enable optional semantic se
 
 ## Saved chats
 
-With the backend running, chats are saved in `backend/data/chats.sqlite3` and listed under **Sessions** after a refresh or restart. Set `CHAT_DB` to use another file. Text, thoughts and generated interfaces are saved. Tool cards and text typed into generated forms aren't.
+With the backend running, chats are saved in `backend/data/chats.sqlite3` and listed under **Sessions** after a refresh or restart. Set `CHAT_DB` to use another file. Text, thoughts, tool cards and generated interfaces are saved, including what you typed into them. Password fields are saved empty. The model only gets what you typed when you press a button that sends it.
+
+The first start with this version updates an older chat file and keeps every chat. Earlier versions of the backend can't save interfaces in the updated file.
 
 After the first reply, the model gives the chat a short title. This is one more request to the model, without the agents. If it fails, your first message stays as the title. A title you type yourself is never replaced.
 

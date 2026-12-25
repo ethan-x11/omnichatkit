@@ -47,6 +47,19 @@ test("a local copy finds the Python backend by itself, runs its agents and saves
     await chat.getByLabel("Your name").fill("Ada");
     await chat.getByRole("button",{name:"Greet"}).click();
     await expect(chat).toContainText("Hello Ada");
+    // Text typed right before a switch moves along, even when saving it takes a while.
+    const change=async(version:string)=>{
+      await page.getByRole("radio",{name:version,exact:true}).check();
+      await expect(page.locator(".parts")).toHaveCount(version==="OmniChat"?0:1);
+    };
+    await page.route("**/surfaces",async route=>{await new Promise(resolve=>setTimeout(resolve,400));await route.continue()});
+    for(const [version,name] of [["Separate parts","Grace"],["OmniChat","Alan"]]){
+      await chat.getByLabel("Your name").fill(name);
+      await change(version);
+      await expect(chat.getByLabel("Your name")).toHaveValue(name);
+      await expect(chat.getByText("Hello Ada")).toHaveCount(1);
+    }
+    await page.unroute("**/surfaces");
     await page.getByRole("button",{name:"Weather",exact:true}).click();
     await expect(chat.getByText("The agents are done.")).toHaveCount(2);
     // The lookup stays closed until someone wants to see it.
@@ -77,19 +90,30 @@ test("a local copy finds the Python backend by itself, runs its agents and saves
     expect(effort()).toBe("high");
     expect((await kept).ok()).toBe(true);
 
-    // The chat outlives the page and the backend, with its interface.
+    // The chat outlives the page and the backend, with its interface and tool cards.
     stops.pop()!();
     stops.push(await start());
-    await page.reload();
-    await expect(status).toContainText("Backend online",{timeout:15000});
-    await expect(chat).not.toContainText("Card from the test model");
-    const saved=page.getByRole("group",{name:"Session list"}).getByRole("button",{name:"Named by the test model",exact:true});
-    if(!await saved.isVisible())await page.getByRole("button",{name:"Sessions",exact:true}).click();
-    await saved.click();
-    await expect(chat).toContainText("Card from the test model");
-    await expect(chat).toContainText("Hello Ada");
-    await expect(chat).toContainText("Two seats are reserved in this simulation.");
-    await expect(thoughts).toHaveCount(1);
+    for(const [version,typed,greeted,next] of [["OmniChat","Alan","Ada","Marie"],["Separate parts","Marie","Marie","Rosa"]]){
+      await page.reload();
+      await expect(status).toContainText("Backend online",{timeout:15000});
+      await change(version);
+      await expect(chat).not.toContainText("Card from the test model");
+      const saved=page.getByRole("group",{name:"Session list"}).getByRole("button",{name:"Named by the test model",exact:true});
+      await saved.click();
+      await expect(chat.getByText("Card from the test model")).toHaveCount(1);
+      await expect(chat.getByLabel("Your name")).toHaveValue(typed);
+      await expect(chat.getByText("Hello "+greeted,{exact:true})).toHaveCount(1);
+      await expect(chat).toContainText("Two seats are reserved in this simulation.");
+      await expect(chat.getByRole("button",{name:"reserveSeats"})).toHaveCount(1);
+      await chat.getByRole("button",{name:"get_weather_data"}).click();
+      await expect(chat.getByText("Partly cloudy")).toBeVisible();
+      await expect(thoughts).toHaveCount(1);
+      // Its button still reaches the agent.
+      await chat.getByLabel("Your name").fill(next);
+      await chat.getByRole("button",{name:"Greet"}).click();
+      await expect(chat.getByText("Hello "+next,{exact:true})).toHaveCount(1);
+    }
+    await change("OmniChat");
     await page.getByRole("button",{name:"Streaming",exact:true}).click();
     await expect(chat.getByText("Streaming from the test model")).toHaveCount(2);
     await expect(chat.getByRole("alert")).toHaveCount(0);

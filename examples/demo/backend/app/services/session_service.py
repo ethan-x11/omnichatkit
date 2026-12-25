@@ -3,7 +3,7 @@ import json
 import re
 import sqlite3
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
@@ -18,9 +18,12 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS messages (
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, id TEXT NOT NULL,
     body TEXT NOT NULL, PRIMARY KEY (session_id, id));
+"""
+# A copied chat has the same surfaces as the first one, so their IDs are only unique within a chat.
+SURFACES = """
 CREATE TABLE IF NOT EXISTS surfaces (
-    id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, body TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS surfaces_by_session ON surfaces (session_id);
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, id TEXT NOT NULL,
+    body TEXT NOT NULL, PRIMARY KEY (session_id, id));
 """
 # API field -> column. Only these names reach the SQL text.
 COLUMNS = {"title": "title", "pinned": "pinned", "archived": "archived", "tags": "tags",
@@ -60,6 +63,16 @@ class SessionStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.open() as db:
             db.executescript(SCHEMA)
+        with self.open(write=True) as db:
+            # Files from before surfaces were unique per chat. All of it happens in one transaction, or none of it.
+            old = [row["name"] for row in db.execute("PRAGMA table_info(surfaces)") if row["pk"]] == ["id"]
+            if old:
+                db.execute("ALTER TABLE surfaces RENAME TO old_surfaces")
+            db.execute(SURFACES)
+            if old:
+                # The agents number the surfaces of a chat in this order.
+                db.execute("INSERT INTO surfaces SELECT session_id, id, body FROM old_surfaces ORDER BY rowid")
+                db.execute("DROP TABLE old_surfaces")
 
     @contextmanager
     def open(self, write=False):
@@ -159,31 +172,22 @@ class SessionStore:
             rows = db.execute("SELECT id, body FROM surfaces WHERE session_id = ? ORDER BY rowid", (id,))
             return {row["id"]: json.loads(row["body"]) for row in rows}
 
-    def surface(self, id):
-        with self.open() as db:
-            row = db.execute("SELECT body FROM surfaces WHERE id = ?", (id,)).fetchone()
-            return row and json.loads(row["body"])
-
-    def owner(self, id):
-        """The chat that a surface belongs to."""
-        with self.open() as db:
-            row = db.execute("SELECT session_id FROM surfaces WHERE id = ?", (id,)).fetchone()
-            return row and row["session_id"]
-
-    def delete_surface(self, id):
+    def change_surfaces(self, id, surfaces, removed=()):
+        """The version of the chat stays the same. Otherwise the page's next message would count as outdated."""
         with self.open(write=True) as db:
-            db.execute("DELETE FROM surfaces WHERE id = ?", (id,))
+            self.find(db, id)
+            db.executemany("INSERT INTO surfaces VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET body = excluded.body",
+                           [(id, surface["surfaceId"], json.dumps(surface)) for surface in surfaces])
+            db.executemany("DELETE FROM surfaces WHERE session_id = ? AND id = ?", [(id, key) for key in removed])
 
+    # The agents also draw in temporary chats. Those are not in this file, so nothing is saved for them.
     def save_surface(self, session_id, surface):
-        """Temporary chats have no row here, so nothing is saved for them."""
-        with self.open(write=True) as db:
-            db.execute("INSERT INTO surfaces SELECT ?, id, ? FROM sessions WHERE id = ? "
-                       "ON CONFLICT (id) DO UPDATE SET body = excluded.body",
-                       (surface["surfaceId"], json.dumps(surface), session_id))
+        with suppress(Missing):
+            self.change_surfaces(session_id, [surface])
 
-    def replace_surface(self, surface):
-        with self.open(write=True) as db:
-            db.execute("UPDATE surfaces SET body = ? WHERE id = ?", (json.dumps(surface), surface["surfaceId"]))
+    def delete_surface(self, session_id, id):
+        with suppress(Missing):
+            self.change_surfaces(session_id, [], [id])
 
 
 @lru_cache

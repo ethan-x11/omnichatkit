@@ -78,6 +78,32 @@ export function DockedSurfaceChat() {
 }
 ```
 
+In a layout you build yourself, `useA2UISurfaces()` returns the surfaces of the open chat for your own [`A2UICanvas`](10-chat-components.md#a2uicanvas). Set `showSurfaces={false}` on `ChatManager`, or each surface also appears in the conversation:
+
+```tsx
+import { A2UICanvas, ChatManager, OmniChatProvider, useA2UISurfaces, useOmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+
+function TripCanvas() {
+  const { processor } = useOmniChat();
+  const surfaces = useA2UISurfaces();
+  return <A2UICanvas mode="tabs" processor={processor} surfaces={surfaces} />;
+}
+
+export function ChatWithOwnCanvas() {
+  return (
+    <OmniChatProvider config={{ transport }}>
+      <ChatManager showSurfaces={false} />
+      <TripCanvas />
+    </OmniChatProvider>
+  );
+}
+```
+
+With `sessionStorage`, surfaces can also [return with their saved chat](03-sessions-and-models.md#save-surfaces-and-tool-results), including what the user typed.
+
 Each [transport adapter](07-adapters.md#adapters) carries the same A2UI v1.0 message objects inside its protocol envelope:
 
 | Transport | Inbound agent-to-renderer messages | Outbound renderer-to-agent envelopes |

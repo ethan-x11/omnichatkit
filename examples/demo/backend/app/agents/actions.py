@@ -59,5 +59,5 @@ async def respond(action: dict, session: str, surface: dict) -> list[dict]:
         logger.warning("Action failed (%s)", type(exc).__name__)
     # Every press needs a visible answer. Without a change, show what the agent said.
     frames = annotated(surface, answer[:400] or UNCHANGED)
-    await asyncio.to_thread(store().replace_surface, updated(surface, frames))
+    await asyncio.to_thread(store().save_surface, session, updated(surface, frames))
     return frames

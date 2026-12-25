@@ -1,6 +1,6 @@
 import type {NextRequest} from "next/server";
 
-const routes=/^(GET health|POST agent\/orchestrator|POST a2ui\/action|(GET|POST) sessions|(GET|PATCH|DELETE) sessions\/\w{1,64}|POST sessions\/\w{1,64}\/messages)$/;
+const routes=/^(GET health|POST agent\/orchestrator|POST a2ui\/action|(GET|POST) sessions|(GET|PATCH|DELETE) sessions\/\w{1,64}|POST sessions\/\w{1,64}\/messages|PATCH sessions\/\w{1,64}\/surfaces)$/;
 // Saved chats use these to refuse outdated changes and to ignore repeated ones.
 const forwarded=["Content-Type","If-Match","Idempotency-Key"];
 

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, useContext, useMemo, useEffect, useRef, useCallback, createContext, type ComponentProps } from "react";
+import { useState, useContext, useMemo, useEffect, useLayoutEffect, useRef, useCallback, createContext, type ComponentProps } from "react";
 import { OmniChat, useToolAction, useOmniChat, useChatStore } from "omnichatkit";
 import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
 import { ArrowUpRight, Brain, SlidersHorizontal, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
@@ -9,11 +9,12 @@ import { gallery, isTitle, mediaPolicy, promptFor, prompts, simulate, starters }
 import { signal } from "@/lib/companion";
 import { analytics } from "./analytics";
 import { ProtocolLink } from "./protocol-link";
+import { SeparateParts } from "./separate-parts";
 import { BrandMark, repo, useAccent, useTheme } from "./shell";
 import { accentSeed } from "@/lib/palette";
 import { useBackend } from "@/lib/backend";
 import { respond, patience } from "@/lib/direct-agent";
-import { createStorage, type Runtime } from "@/lib/sessions";
+import { createStorage } from "@/lib/sessions";
 import { label, type Provider } from "@/lib/inference";
 import { Connect } from "./connect";
 import { Button } from "./ui/button";
@@ -43,12 +44,17 @@ function PromptInput(props: ComponentProps<"textarea">) {
       title={thinking.on ? "Thinking is on. Replies take longer." : "Let the model think before it answers"}><Brain size={16} aria-hidden /><span>Think</span></button></>;
 }
 const Inspect = createContext<(value: string) => void>(() => undefined);
-const Attach = createContext<(runtime: Runtime) => void>(() => undefined);
+const Attach = createContext<ReturnType<typeof createStorage>["attach"]>(() => () => undefined);
+const Answering = createContext<(on: boolean) => void>(() => undefined);
 function Booking() {
   const inspect = useContext(Inspect);
   const attach = useContext(Attach);
   const { processor, store } = useOmniChat();
-  useEffect(() => attach({ processor, store }), [attach, processor, store]);
+  // A layout effect, so that the next version of the chat knows which one was open when it starts.
+  useLayoutEffect(() => attach(store), [attach, store]);
+  const report = useContext(Answering);
+  const answering = useChatStore(state => !!state.stream.activeMessageId);
+  useEffect(() => { report(answering); return () => report(false) }, [report, answering]);
   const surfaceId = useChatStore(state => {
     const ids = state.threadIndex[state.activeSessionId ?? ""] ?? [];
     for (let i = ids.length - 1; i >= 0; i--) {
@@ -75,6 +81,7 @@ function Booking() {
 const slots = { ChatHeader: Booking, ComposerInput: PromptInput };
 const welcome = { title: "What would you like to try?", description: "Pick a prompt or write your own message." };
 const catalogs = [analytics];
+const versions = ["OmniChat", "Separate parts"];
 type Props = ComponentProps<typeof OmniChat>;
 // The agents use several tools per reply. Closed cards keep their answer in view.
 const closedTools: Props["toolCallConfig"] = { defaults: { defaultExpanded: false } };
@@ -93,6 +100,9 @@ export function Playground() {
   const [lab, toggle] = useState(false);
   const [generation, reset] = useState(0);
   const [prompt, send] = useState<{ text: string } | null>(() => initial === "analytics" ? { text: prompts[3][1] } : initial && gallery.some(e => e.slug === initial) ? { text: promptFor(initial) } : null);
+  const [version, build] = useState(versions[0]);
+  const separate = version !== versions[0];
+  const [answering, answer] = useState(false);
   const [display, layout] = useState("embedded");
   const [canvas, view] = useState("inline");
   const [theme, setTheme] = useState("site");
@@ -126,8 +136,10 @@ export function Playground() {
         if (action) {
           // The backend's agent answers for interfaces it made, so it needs what the action carries.
           // Everything else is simulated, and what people entered stays in the page.
-          if (!live || !action.surfaceId.startsWith("ui-")) { action.context = {}; delete action.userMessage }
-          delete data.metadata;
+          const known = live && action.surfaceId.startsWith("ui-");
+          if (!known) { action.context = {}; delete action.userMessage }
+          // It also needs to know the chat, because a copied chat has interfaces with the same IDs.
+          data.metadata = known ? { threadId: data.metadata?.threadId } : {};
         }
         const response = direct ? respond(init.body, direct, signal) : live ? await fetch(url, { ...init, signal, body: JSON.stringify(data) }) : simulate(init.body, signal);
         if (!response.ok && url.includes("orchestrator")) throw new Error("Model unavailable");
@@ -172,6 +184,14 @@ export function Playground() {
       }
     };
   }, [direct, live]);
+  const config = {
+    transport, sessionStorage: storage, generateTitle: true, a2uiCatalogs: catalogs, urlPolicy: mediaPolicy, motionPreset: motion as Props["motionPreset"],
+  };
+  const look = { mode: (theme === "site" ? mode : theme) as "dark" | "light" | "high-contrast", seed: accentSeed(accent) };
+  const content = {
+    components: slots, toolCallConfig: live ? closedTools : undefined, welcome, suggestions: starters, assistantName: "Omni",
+    disclaimer: "AI can make mistakes. Bookings here are simulated.",
+  };
   return <div className="work playground">
     <div className="workhead"><div><span className="eyebrow">Interactive demo</span><h1>Playground</h1></div>
       <div className="flexrow">{backend.checked && !backend.online && <Connect provider={chosen} change={change} />}
@@ -190,23 +210,28 @@ export function Playground() {
       {!backend.local && !direct && <a href={repo + "/fork"}>Fork repository <ArrowUpRight size={13} /></a>}
       {!direct && !(live && backend.ready) && <Link href="/docs/demo-setup">Setup guide</Link>}
       {backend.local && <button onClick={recheck}><RefreshCw size={13} />Check again</button>}</>}</div>
-    <div className="scenarios">{prompts.map(([label, text]) => <button key={label} disabled={busy} onClick={() => send({ text })}>{label}</button>)}
+    <div className="scenarios">
+      {/* A reply is saved once it is complete, also after an approval. Switching earlier would lose it. */}
+      <div className="versions" role="radiogroup" aria-label="Chat version" title={answering ? "Wait for the reply, or answer the approval, to switch" : undefined}>
+        {versions.map(name => <label key={name}><input type="radio" name="version" checked={name === version} disabled={answering}
+          onChange={() => { send(null); build(name) }} />{name}</label>)}</div>
+      {prompts.map(([label, text]) => <button key={label} disabled={busy} onClick={() => send({ text })}>{label}</button>)}
       <select aria-label="Basic Catalog examples" value="" disabled={busy} onChange={e => send({ text: promptFor(e.target.value) })}>
         <option value="" disabled>All {gallery.length} examples</option>{gallery.map(e => <option value={e.slug} key={e.slug}>{e.name}</option>)}
       </select></div>
     <div className="lab">
       <section className="chat pane">
-        <Attach value={chats.attach}><Inspect value={readModel}><Thinking value={mind}><Prompt value={prompt}><OmniChat key={generation} title="OmniChatKit" subtitle="Replies with text, forms and charts" icon={<BrandMark />} transport={transport} display={display as Props["display"]}
-          sessionStorage={storage} generateTitle sessionVariant="inline-sheet" components={slots} a2uiCatalogs={catalogs} toolCallConfig={live ? closedTools : undefined}
-          welcome={welcome} suggestions={starters} assistantName="Omni" disclaimer="AI can make mistakes. Bookings here are simulated." a2uiSurfaceTitle={chats.surfaceTitle}
-          a2uiCanvasMode={canvas as Props["a2uiCanvasMode"]} motionPreset={motion as Props["motionPreset"]}
-          theme={{ mode: (theme === "site" ? mode : theme) as "dark" | "light" | "high-contrast", seed: accentSeed(accent) }}
-          defaultOpen urlPolicy={mediaPolicy} host={<div className="empty">Application workspace</div>} />
-        </Prompt></Thinking></Inspect></Attach>
+        <Attach value={chats.attach}><Inspect value={readModel}><Thinking value={mind}><Prompt value={prompt}><Answering value={answer}>
+          {separate ? <SeparateParts key={generation} config={{ ...config, theme: look.mode, seed: look.seed }} surfaceTitle={chats.surfaceTitle} {...content} />
+            : <OmniChat key={generation} {...config} {...content} title="OmniChatKit" subtitle="Replies with text, forms and charts" icon={<BrandMark />}
+              display={display as Props["display"]} sessionVariant="inline-sheet" a2uiSurfaceTitle={chats.surfaceTitle} a2uiCanvasMode={canvas as Props["a2uiCanvasMode"]}
+              theme={look} defaultOpen host={<div className="empty">Application workspace</div>} />}
+        </Answering></Prompt></Thinking></Inspect></Attach>
       </section>
       {lab && <aside className="pane inspector"><h2>Layout Settings</h2>
-        <Select title="Layout" value={display} change={v => { send(null); layout(v) }} options={["embedded", "floating", "sheet", "drawer", "inline-sheet", "inline-drawer"]} />
-        <Select title="Surface" value={canvas} change={view} options={["inline", "docked", "tabs", "modal"]} />
+        {separate ? <p>The page places separate parts itself, so Layout and Surface only apply to OmniChat.</p> : <>
+          <Select title="Layout" value={display} change={v => { send(null); layout(v) }} options={["embedded", "floating", "sheet", "drawer", "inline-sheet", "inline-drawer"]} />
+          <Select title="Surface" value={canvas} change={view} options={["inline", "docked", "tabs", "modal"]} /></>}
         <Select title="Theme" value={theme} change={setTheme} options={["site", "dark", "light", "high-contrast"]} />
         <Select title="Motion" value={motion} change={preset} options={["fluid", "snappy", "minimal", "none"]} />
         <label>Accent<input type="range" value={accent} min="0" max="359" onChange={e => setCustomHue(Number(e.target.value))} /></label>

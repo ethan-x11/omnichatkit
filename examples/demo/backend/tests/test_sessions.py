@@ -1,6 +1,9 @@
 import json
+import sqlite3
 
 import pytest
+
+from app.services import session_service
 
 URL = "/api/sessions"
 
@@ -102,23 +105,124 @@ def test_bad_requests(api):
     assert api.get(URL, headers={"Origin": "https://example.org"}).status_code == 403
 
 
-def test_actions_change_saved_surfaces(api, saved):
+def surface(id, text="Before", **data):
+    return {"surfaceId": id, "catalogId": "c", "sendDataModel": False, "dataModel": data,
+            "componentsById": {"root": {"id": "root", "component": "Text", "text": text}}}
+
+
+def draw(api, id, *surfaces, removed=()):
+    return api.patch(f"{URL}/{id}/surfaces", json={"surfaces": [*surfaces], "removedIds": [*removed]})
+
+
+def test_saves_surfaces_as_the_page_shows_them(api, saved):
+    made = create(api).json()
+    id, old = made["id"], {"If-Match": made["etag"]}
+    assert draw(api, id, surface("z"), surface("form", name="")).status_code == 204
+    assert draw(api, id, surface("a"), surface("z", "After"), removed=["unknown"]).status_code == 204
+    saved()
+    stored = lambda: api.get(f"{URL}/{id}").json()
+    # A changed surface keeps its place.
+    assert stored()["surfaces"] == [surface("z", "After"), surface("form", name=""), surface("a")]
+    changed = draw(api, id, surface("form", name="Olá 👋"), removed=["z", "a"])
+    assert changed.status_code == 204 and not changed.content and stored()["surfaces"] == [surface("form", name="Olá 👋")]
+    # The next message still fits to the version that the page knows.
+    assert stored()["session"] == made and append(api, id, message(id, "a"), **old).status_code == 200
+
+
+def test_refuses_surfaces_it_cannot_keep(api):
     id = create(api).json()["id"]
-    surface = {"surfaceId": "ui-1", "catalogId": "c", "sendDataModel": False, "dataModel": {},
-               "componentsById": {"root": {"id": "root", "component": "Text", "text": "Before"}}}
-    saved().save_surface(id, surface)
-    saved().save_surface("temporary", {**surface, "surfaceId": "ui-2"})
+    assert draw(api, "none", surface("form")).status_code == 404
+    bad = [{**surface("form"), "surfaceId": " "}, {**surface("form"), "dataModel": []}, {"surfaceId": "form"},
+           surface("form", text="x" * 1_000_000)]
+    for item in bad:
+        assert draw(api, id, surface("fine"), item).status_code == 422
+    assert draw(api, id, *[surface(str(n)) for n in range(201)]).status_code == 422
+    assert draw(api, id, removed=["x"]*201).status_code == 422
+    assert api.patch(f"{URL}/{id}/surfaces", json={"surfaces": []}).status_code == 422
+    assert not api.get(f"{URL}/{id}").json()["surfaces"]
+
+
+def test_two_chats_keep_the_same_surface_apart(api, saved):
+    first, copy = create(api).json()["id"], create(api, "copy").json()["id"]
+    stored = lambda id: api.get(f"{URL}/{id}").json()["surfaces"]
+    for id in (first, copy):
+        draw(api, id, surface("form", name=id), surface("card"))
+    draw(api, copy, surface("form", name="Ada"), removed=["card"])
+    assert stored(first) == [surface("form", name=first), surface("card")] and stored(copy) == [surface("form", name="Ada")]
+    # The agents save through the same table. Their temporary chats are not in it.
+    saved().save_surface("temporary", surface("form"))
+    saved().delete_surface("temporary", "form")
+    saved().delete_surface(first, "card")
+    api.delete(f"{URL}/{first}")
+    assert saved().surfaces(first) == {} and stored(copy) == [surface("form", name="Ada")]
+
+
+def test_button_results_are_left_to_the_page(api):
+    """An action names a surface, and two chats can have one with that name."""
+    chats = [create(api, key).json()["id"] for key in ("first", "copy")]
+    for id in chats:
+        draw(api, id, surface("ui-1"))
     action = {"name": "buy", "context": {}, "surfaceId": "ui-1", "sourceComponentId": "x", "timestamp": "2025-01-01T12:00:00Z"}
-    assert api.post("/api/a2ui/action", json={"envelope": {"version": "1.0", "action": action}}).status_code == 200
-    stored, = api.get(f"{URL}/{id}").json()["surfaces"]
-    assert "buy" in stored["componentsById"]["root"]["text"]
-    assert saved().surface("ui-2") is None
-    api.delete(f"{URL}/{id}")
-    assert saved().surface("ui-1") is None
+    for origin in ({}, {"metadata": {"threadId": chats[1]}}):
+        reply = api.post("/api/a2ui/action", json={"envelope": {"version": "1.0", "action": action}, **origin})
+        assert reply.status_code == 200 and "buy" in reply.text
+    assert all(api.get(f"{URL}/{id}").json()["surfaces"] == [surface("ui-1")] for id in chats)
+
+
+OLD_SURFACES = """
+CREATE TABLE surfaces (
+    id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, body TEXT NOT NULL);
+CREATE INDEX surfaces_by_session ON surfaces (session_id);
+"""
+
+
+@pytest.fixture
+def old_file(tmp_path):
+    """Two saved chats from before a surface ID could appear in more than one of them."""
+    path = tmp_path / "old/chats.sqlite3"
+    path.parent.mkdir()
+    db = sqlite3.connect(path)
+    db.executescript(session_service.SCHEMA + OLD_SURFACES)
+    for id in ("chat_1", "chat_2"):
+        db.execute("INSERT INTO sessions VALUES (?, ?, 'Old chat', 1, 1, 0, 0, '[]', NULL, '{}', 7)", (id, id))
+        db.execute("INSERT INTO messages VALUES (?, 'a', ?)", (id, json.dumps(message(id, "a"))))
+    for id, chat in (("ui-z", "chat_1"), ("ui-b", "chat_2"), ("ui-a", "chat_1")):
+        db.execute("INSERT INTO surfaces VALUES (?, ?, ?)", (id, chat, json.dumps(surface(id, name="Zoë"))))
+    db.commit()
+    db.close()
+    return path
+
+
+def test_older_files_keep_every_chat(old_file):
+    for _ in range(2):
+        store = session_service.SessionStore(old_file)
+        for id, names in (("chat_1", ["ui-z", "ui-a"]), ("chat_2", ["ui-b"])):
+            found = store.read(id)
+            assert found["surfaces"] == [surface(name, name="Zoë") for name in names]
+            assert found["messages"] == [message(id, "a")] and found["session"]["etag"] == '"7"'
+    store.save_surface("chat_2", surface("ui-z", "Copy"))
+    assert store.surfaces("chat_1")["ui-z"] == surface("ui-z", name="Zoë") and [*store.surfaces("chat_2")] == ["ui-b", "ui-z"]
+    store.delete("chat_1")
+    assert store.surfaces("chat_1") == {}
+
+
+def test_an_interrupted_change_leaves_the_old_file_alone(old_file, monkeypatch):
+    def content():
+        db = sqlite3.connect(old_file)
+        try:
+            return [*db.iterdump()]
+        finally:
+            db.close()
+    before = content()
+    with monkeypatch.context() as broken:
+        broken.setattr(session_service, "SURFACES", session_service.SURFACES.replace("body TEXT NOT NULL", "body TEXT CHECK (0)"))
+        with pytest.raises(sqlite3.IntegrityError):
+            session_service.SessionStore(old_file)
+    assert content() == before
+    assert len(session_service.SessionStore(old_file).surfaces("chat_1")) == 2
 
 
 def test_locked_file_asks_for_a_retry(api, monkeypatch):
-    import sqlite3
     from app.routes import sessions
     from app.services.session_service import SessionStore
     store = sessions.store()
