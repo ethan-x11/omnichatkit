@@ -54,6 +54,7 @@ A complete all-in-one chat facade with layout, sessions, model selection, tools 
 | `onOpenChange` | `(open: boolean) => void` | None | Event. The panel opened or closed |
 | `sessionStorage` | `SessionStorageAdapter \| { mode: "disabled" \| "memory" }` | Disabled | [Session storage](03-sessions-and-models.md#save-sessions) |
 | `sessionVariant` | `"inline-drawer" \| "inline-sheet" \| "drawer" \| "sheet" \| "none"` | `"inline-drawer"` with storage, else `"none"` | Style of the session list |
+| `generateTitle` | `boolean \| SessionTitleGenerator` | `false` | [Names a saved chat](03-sessions-and-models.md#name-sessions-automatically) after its first reply |
 | `models` | `readonly ModelDefinition[]` | None | Models defined in code |
 | `defaultModelId` | `string` | None | Model for a new chat. Throws if it is not in `models` |
 | `modelSelector` | `boolean \| ModelSelectorProps` | `false` | Shows the [model picker](#modelselector) in the composer |

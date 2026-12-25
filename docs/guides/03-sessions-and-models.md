@@ -7,6 +7,7 @@ Persist and sync conversations across reloads, offer model discovery and reasoni
 ## Contents
 
 - [Save sessions](#save-sessions)
+- [Name sessions automatically](#name-sessions-automatically)
 - [Choose a model](#choose-a-model)
 - [Accept attachments](#accept-attachments)
 - [Add voice input](#add-voice-input)
@@ -62,6 +63,61 @@ export function SavedChat() {
 - The adapter retries status `429` and `503` three times, after 500, 1000 and 2000 ms.
 - The store keeps the messages of the five most recent sessions in an LRU memory cache and rehydrates older sessions through the adapter when selected.
 - A failed save displays "Could not save this conversation." with a **Retry** button while keeping the reply on screen.
+
+## Name sessions automatically
+
+A new session is titled with the first 48 characters of the user's first message. Set `generateTitle` on `OmniChat` to replace that with a short title after the first reply. It needs `sessionStorage`, and is off by default because it sends one extra request for each new chat.
+
+```tsx
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const sessionStorage = { mode: "memory" } as const;
+
+export function ChatWithTitles() {
+  return <OmniChat transport={transport} sessionStorage={sessionStorage} generateTitle />;
+}
+```
+
+`true` sends this prompt to your agent, followed by up to 2,000 characters of the user's first message. The agent's reply is not included:
+
+```text
+Write a title for this conversation in 3 to 6 words, in the user's language.
+Name the topic, not the action. No quotes, no emoji, no full stop.
+Return only the title.
+```
+
+- The request uses the chat's transport, model and middleware, on its own thread. Its `threadId` starts with `title_`, so your server can send it straight to a model and skip tools and chat history. The user never sees the request.
+- With MCP, the request calls the same tool as the chat. Pass a function instead if that tool cannot write a title.
+- The first message stays as the title if the request fails, takes longer than 60 seconds, or returns nothing or more than 80 characters. A failure records the `chat.session.title_error` metric.
+- A first message with only attachments keeps the title "New chat".
+- A title changed by the user, your server or `onBeforePersist` is kept.
+
+To write titles another way, pass a function that returns one. An empty string keeps the current title.
+
+```tsx
+import { OmniChat, type SessionTitleGenerator } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const sessionStorage = { mode: "memory" } as const;
+
+const generateTitle: SessionTitleGenerator = async ({ prompt, signal }) => {
+  const response = await fetch("/api/title", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt }),
+    signal,
+  });
+  if (!response.ok) throw new Error("Title request failed: " + String(response.status));
+  return response.text();
+};
+
+export function ChatWithOwnTitles() {
+  return <OmniChat transport={transport} sessionStorage={sessionStorage} generateTitle={generateTitle} />;
+}
+```
 
 ## Choose a model
 

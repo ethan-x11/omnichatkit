@@ -74,6 +74,10 @@ function* turn(prompt, macro) {
     yield { text: "Checking the timetable" };
     yield null;
     yield { drop: true };
+  } else if (prompt.startsWith("Write a title")) {
+    if (prompt.includes("User: Osaka")) yield null;
+    yield { text: "\"Autumn by" };
+    yield { text: " train.\"" };
   } else {
     yield { text: `You said ${prompt}.` };
   }

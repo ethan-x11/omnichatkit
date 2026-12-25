@@ -1,4 +1,5 @@
 export { OmniChat, type OmniChatProps, type ThemeConfig } from "./components/omni-chat";
+export type { SessionTitleGenerator, SessionTitleRequest } from "./components/omni-chat/session-title";
 export type { ModelDefinition, ModelParameters, SessionRecord } from "./core/state/types";
 export type { SessionStorageAdapter } from "./core/sessions/types";
 export type { TelemetrySink } from "./core/telemetry/sink";

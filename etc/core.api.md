@@ -728,7 +728,7 @@ export interface SurfaceState {
 export function switchBranch(state: OmniChatState, messageId: string): OmniChatState;
 
 // @public (undocumented)
-export type TelemetryMetricName = "chat.session.cache_hit" | "chat.stream.ttft_ms" | "chat.stream.tokens_per_sec" | "chat.stream.cleanup_error" | "ui.render.error_count" | "tool.execution.duration_ms" | "tool.status.count" | "a2ui.message.validate_ms" | "a2ui.message.apply_ms" | "a2ui.frame.dropped_count" | "ui.motion.frame_drop_count";
+export type TelemetryMetricName = "chat.session.cache_hit" | "chat.stream.ttft_ms" | "chat.stream.tokens_per_sec" | "chat.stream.cleanup_error" | "chat.session.title_error" | "ui.render.error_count" | "tool.execution.duration_ms" | "tool.status.count" | "a2ui.message.validate_ms" | "a2ui.message.apply_ms" | "a2ui.frame.dropped_count" | "ui.motion.frame_drop_count";
 
 // @public (undocumented)
 export interface TelemetrySink {

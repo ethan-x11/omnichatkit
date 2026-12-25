@@ -1,5 +1,15 @@
 # omnichatkit
 
+## 1.2.0
+
+### Minor Changes
+
+- Added automatic session titles.
+  
+  - `generateTitle` on `OmniChat` replaces the trimmed first message with a short title after the first reply, and the session list updates in place. It is off by default because it sends one extra request for each new chat, and it needs `sessionStorage`.
+  - Titles are based only on the user's first message. `generateTitle={true}` sends it to the agent through the chat's transport, on a separate thread whose ID starts with `title_`. Pass a function to supply the title yourself.
+  - Titles changed by the user are kept. If a title cannot be generated, the first message stays and the new `chat.session.title_error` metric is recorded.
+
 ## 1.1.0
 
 ### Minor Changes

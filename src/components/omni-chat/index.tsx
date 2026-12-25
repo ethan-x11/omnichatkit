@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState, type Ref } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { createMemorySessionAdapter } from "../../core/sessions/local-adapters";
 import type { SessionStorageAdapter } from "../../core/sessions/types";
 import { useChatStore } from "../../hooks/use-chat-store";
@@ -13,6 +13,7 @@ import { OmniChatProvider, type OmniChatConfig } from "../provider";
 import { SessionManager, type SessionManagerProps } from "../session-manager";
 import type { ToolRendererRegistry } from "../tools/customization";
 import { DockedSurfaces } from "./docked-surfaces";
+import { useSessionTitle, type SessionTitleGenerator } from "./session-title";
 
 export interface ThemeConfig {
   mode?: Theme;
@@ -29,6 +30,8 @@ export interface OmniChatProps extends ChatManagerProps,
   /** Disabled by default. Supply an adapter to share history across mounts. */
   sessionStorage?: SessionStorageAdapter | { mode: "disabled" | "memory" };
   sessionVariant?: SessionManagerProps["variant"] | "none";
+  /** Names a saved chat after its first reply. True asks the agent in an extra request; a function supplies the title. */
+  generateTitle?: boolean | SessionTitleGenerator;
   toolRenderers?: ToolRendererRegistry;
   a2uiCanvasMode?: NonNullable<ChatOptions["canvasMode"]>;
 }
@@ -59,6 +62,10 @@ function Workspace({ source, config }: { source: SessionStorageAdapter | undefin
   const canvas = useCanvas(a2uiCanvasMode);
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState<() => void>();
+  const writes = useRef(Promise.resolve());
+  // Each write needs the session version returned by the one before it.
+  const write = (task: () => Promise<void>) => writes.current = writes.current.then(task, task);
+  const nameSession = useSessionTitle(config, storage, write);
   const draft = useChatStore(state => !state.activeSessionId && !state.models.activeModelId);
   useLayoutEffect(() => {
     if (!draft || !defaultModelId) return;
@@ -68,7 +75,13 @@ function Workspace({ source, config }: { source: SessionStorageAdapter | undefin
     store.dispatch({ type: "model/switch", modelId: model.id, discovered: model, timestamp: Date.now(), effective: model.capabilities });
   }, [defaultModelId, draft, store]);
 
-  async function save(replyId: string, replyOnly: boolean, retrying = false) {
+  function save(replyId: string, replyOnly: boolean, retrying = false) {
+    // Set before queueing, so no message is sent ahead of an unsaved reply.
+    setSaving(true);
+    void write(() => append(replyId, replyOnly, retrying)).finally(() => { setSaving(false); });
+  }
+
+  async function append(replyId: string, replyOnly: boolean, retrying: boolean) {
     if (!storage) return;
     const { messagesById, sessionsById } = store.getState();
     const reply = messagesById[replyId];
@@ -76,7 +89,6 @@ function Workspace({ source, config }: { source: SessionStorageAdapter | undefin
     const parent = reply.parentId && messagesById[reply.parentId];
     const session = sessionsById[reply.sessionId];
     if (!session) return;
-    setSaving(true);
     try {
       // Appending cannot overwrite another device's edits, so a retry adopts its version instead of failing again.
       const latest = retrying ? (await storage.get(session.id))?.session : undefined;
@@ -87,9 +99,7 @@ function Workspace({ source, config }: { source: SessionStorageAdapter | undefin
         modelId: current.modelId, modelParameters: current.modelParameters, etag: version.etag } });
       setRetry(undefined);
     } catch {
-      setRetry(() => () => { void save(replyId, replyOnly, true); });
-    } finally {
-      setSaving(false);
+      setRetry(() => () => { save(replyId, replyOnly, true); });
     }
   }
 
@@ -104,7 +114,7 @@ function Workspace({ source, config }: { source: SessionStorageAdapter | undefin
     {...(voiceInput && { voiceInput })} {...(showVoiceLabel && { showVoiceLabel })} />;
   const panes = { sessions, canvas };
   return <ChatOptionsContext value={{ title: config.title, toolRenderers, canvasMode: a2uiCanvasMode, storage, saving, retry,
-    ...(storage && { save: (id, replyOnly) => { void save(id, replyOnly); } }) }}>
+    ...(storage && { save: (id, replyOnly) => { save(id, replyOnly); void nameSession(id); } }) }}>
     {display === "embedded" ? <LayoutShell {...panes}>{chat}</LayoutShell> :
       <LayoutShell mode={display} {...config}><LayoutShell {...panes}>{chat}</LayoutShell></LayoutShell>}
   </ChatOptionsContext>;

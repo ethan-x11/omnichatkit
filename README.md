@@ -2,7 +2,7 @@
 
 Enterprise-ready, protocol-agnostic React 19 chat UI for AI agents—featuring streaming Markdown, reasoning blocks, conversation branching, Human-in-the-Loop tool approvals, a complete A2UI v1.0 runtime, OKLCH theming inside `@layer omnichat`, and an Edge-compatible server proxy.
 
-![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-blue)
+![Version 1.2.0](https://img.shields.io/badge/version-1.2.0-blue)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)
 ![Node >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen)
 ![React ^19.2.0](https://img.shields.io/badge/react-%5E19.2.0-61dafb)
@@ -312,7 +312,7 @@ Every subpath ships ESM, CommonJS, and TypeScript declarations, enforced by `pub
 
 | Import                           | Runtime boundary        | Gzipped budget | Contents                                                                                       |
 | ---------------------------------- | ------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `omnichatkit`                    | `"use client"`          | `<= 213 KB`    | `<OmniChat />`, `<OmniChatProvider />`, feature managers, tool/HITL views, and React hooks     |
+| `omnichatkit`                    | `"use client"`          | `<= 214 KB`    | `<OmniChat />`, `<OmniChatProvider />`, feature managers, tool/HITL views, and React hooks     |
 | `omnichatkit/core`               | Universal (RSC / Edge)  | `<= 18 KB`     | Scoped vanilla store, branching reducers, stream router, session adapters, models, telemetry   |
 | `omnichatkit/a2ui`               | Universal (RSC / Edge)  | `<= 40 KB`     | Precompiled v1.0 Ajv validators, `A2UIMessageProcessor`, `CatalogRegistry`, `SurfaceDataModel` |
 | `omnichatkit/a2ui/catalog-basic` | `"use client"`          | `<= 88 KB`     | `basicCatalog`, `BasicCatalogContext`, and all 18 Basic Catalog React components               |

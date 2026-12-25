@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { composer, expect, replies, send, test } from "./harness";
+import { composer, expect, protocols, replies, send, test } from "./harness";
 
 const row = (page: Page, title: string) =>
   page.getByRole("group", { name: "Session list" }).getByRole("button", { name: title, exact: true });
@@ -67,6 +67,33 @@ test("a reply saved after another device changed the session is not lost", async
   expect(thread?.session.title).toBe("Kyoto by night train");
   // Every message still hangs off the one before it.
   expect(thread?.messages.map(message => message.parentId)).toEqual([null, ...thread?.messages.slice(0, 3).map(message => message.id) ?? []]);
+});
+
+for (const protocol of protocols) {
+  test(`${protocol} names a new chat after the first reply`, async ({ page, backend }) => {
+    await backend.open({ protocol, sessions: "", titles: "" });
+    await send(page, "Kyoto");
+    await expect(row(page, "Autumn by train")).toBeVisible();
+    await expect(replies(page)).toHaveCount(1);
+    // The new title changed the session's version. The next reply must still save.
+    await send(page, "Nara");
+    await expect.poll(async () => (await backend.sessions())[0]?.messages.length).toBe(4);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect((await backend.sessions()).map(thread => thread.session.title)).toEqual(["Autumn by train"]);
+    const requests = (await backend.log(protocol)).map(entry => JSON.stringify(entry.body));
+    expect(requests.filter(body => body.includes("Write a title"))).toHaveLength(1);
+  });
+}
+
+test("a rename on another device wins over a title that arrives later", async ({ page, backend }) => {
+  await backend.open({ sessions: "", titles: "" });
+  await send(page, "Osaka");
+  await expect.poll(async () => (await backend.sessions())[0]?.messages.length).toBe(2);
+  await backend.rename("session-1", "Osaka food tour");
+  await backend.release();
+  await expect.poll(async () => (await backend.log("sessions")).filter(entry => entry.method === "PATCH").length).toBe(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect((await backend.sessions()).map(thread => thread.session.title)).toEqual(["Osaka food tour"]);
 });
 
 test("a saved chat reopens from the sessions API after a page reload", async ({ page, backend }) => {
