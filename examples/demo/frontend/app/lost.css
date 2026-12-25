@@ -1,0 +1,22 @@
+/* The 404 page. The corner companion steps aside here, as he does for the hero. */
+.lost {display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100svh - 79px);padding:36px 0 72px;text-align:center}
+.lost-scene {position:relative;display:flex;align-items:flex-end;justify-content:center;width:min(100%,780px);aspect-ratio:900/400;padding-bottom:3.4%;margin-bottom:26px}
+.lost-trail {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.lost-steps {stroke:var(--muted);stroke-width:4;stroke-dasharray:1 15;opacity:.75}
+.lost-arrow {stroke:var(--a);stroke-width:4}
+.lost-trail .blink-star {stroke:var(--a);stroke-width:4}
+.lost-trail text {fill:var(--a);font:650 44px "Caveat Variable",cursive}
+.lost-four {position:relative;width:21.5%;overflow:visible}
+.lost-four:first-of-type {transform:rotate(-5deg)}
+.lost-four:last-child {transform:rotate(6deg)}
+.lost-rim {stroke:#10110d}
+.site[data-theme=dark] .lost-rim {stroke:#fff9e7}
+.lost-bubble {position:relative;width:35%;aspect-ratio:300/280;margin:0 .5% 1%;--turn-x:-2.8;--turn-y:.4;--look-x:0;--look-y:.9;--left-hand:-58;--right-hand:-58}
+.lost-bubble[data-mood=cheer] {--look-y:0}
+.lost-bubble[data-mood=cheer] .mascot-sparks {transform:none}
+.lost-bubble[data-mood=cheer] .glove-rest {display:none}
+.lost-bubble[data-mood=cheer] .glove-open {display:inline}
+.lost h1 {font-size:clamp(46px,6vw,84px);font-weight:570;letter-spacing:-.06em;line-height:1.05;margin:12px 0 0}
+.lost h1 .hand {display:inline-block;color:var(--a);font:650 1.2em/.9 "Caveat Variable",cursive;letter-spacing:-.045em;transform:rotate(-4deg)}
+.lost p {max-width:30em;margin:18px 0 0;color:var(--muted);font-size:17px;line-height:1.65}
+.lost .ctas {flex-wrap:wrap;justify-content:center;gap:12px;margin:28px 0 0}

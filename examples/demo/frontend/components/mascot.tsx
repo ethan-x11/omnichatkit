@@ -1,3 +1,5 @@
+import {useId} from "react";
+
 // The same outline as the hero sculpture, drawn at 100 units to one of its own.
 const outline="M-69 58C-149 12-111-87-10-90C131-96 163 43 44 73Q11 82-31 76Q-57 99-96 101Q-69 82-69 58Z";
 const depth=[7,6,5,4,3,2,1];
@@ -11,6 +13,9 @@ const gloves={
   thumb:"M12-6L9-36M24-7L34-7M26 2L36 2M23 11L32 12",
 };
 const sheet="M-80 48Q-38 42 0 56 38 42 80 48V112Q38 106 0 120-38 106-80 112Z",grip="M88 71L70 70M88 83L69 83M88 95L71 96";
+const writing="M-62 63q22-2 44 4M-62 79q22-2 44 4M-62 95q15-1 28 2M18 67q22-6 44-4M18 83q22-6 44-4M18 99q14-4 27-4";
+// Two hills, and a trail to a cross. His thumbs cover the outer edges.
+const places="M-52 80l11-17 9 13 6-8 8 12M-50 98l7-1M-32 98l7 2M-14 101l3 0M13 97l7-3M29 89l5-5M31 61l13 13m1-14L30 75";
 const palm="M10 1H20",cuff="M-8-10V11";
 
 // Drawn reaching right from the middle of the body. The left hand is the same drawing, mirrored.
@@ -26,10 +31,11 @@ function Hand({side}:{side:"left"|"right"}){
 }
 
 // Poses are chosen in CSS from the data-mood attribute on the companion.
-export function Mascot(){
+export function Mascot({map=false}:{map?:boolean}){
+  const hatch=useId();
   return <svg className="mascot" aria-hidden viewBox="-150 -140 300 280" fill="none" strokeLinecap="round" strokeLinejoin="round">
     <defs>
-      <pattern id="mascot-hatch" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+      <pattern id={hatch} width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
         <path d="M0 0V13" stroke="#10110d" strokeWidth="6"/>
       </pattern>
     </defs>
@@ -38,7 +44,7 @@ export function Mascot(){
       <g className="mascot-rim"><path d={outline} style={slice(7)}/><path d={outline}/></g>
       <g fill="var(--site-accent-deep)" stroke="#10110d" strokeWidth="3">
         {depth.map(i=><path key={i} d={outline} style={slice(i)} stroke={i===7?undefined:"none"}/>)}
-        <path d={outline} style={slice(5)} fill="url(#mascot-hatch)" stroke="none"/>
+        <path d={outline} style={slice(5)} fill={`url(#${hatch})`} stroke="none"/>
       </g>
       <path d={outline} fill="var(--site-accent)" stroke="#10110d" strokeWidth="8"/>
       <path d={outline} stroke="#10110d" strokeWidth="1.6" transform="scale(.94)"/>
@@ -79,7 +85,7 @@ export function Mascot(){
       <g transform="rotate(-4 0 84)">
         <path className="mascot-edge" d={sheet}/>
         <path d={sheet} fill="#fffdf4" stroke="#10110d" strokeWidth="7"/>
-        <path stroke="var(--site-accent-deep)" strokeWidth="6" d="M-62 63q22-2 44 4M-62 79q22-2 44 4M-62 95q15-1 28 2M18 67q22-6 44-4M18 83q22-6 44-4M18 99q14-4 27-4"/>
+        <path stroke="var(--site-accent-deep)" strokeWidth="6" d={map?places:writing}/>
         <path className="mascot-leaf" fill="#fffdf4" stroke="#10110d" strokeWidth="6" d="M0 56Q38 42 76 48V110Q38 104 0 118Z"/>
         <path stroke="#10110d" strokeWidth="5" d="M0 58V116"/>
         {[1,-1].map(side=><g key={side} transform={`scale(${side} 1)`}>

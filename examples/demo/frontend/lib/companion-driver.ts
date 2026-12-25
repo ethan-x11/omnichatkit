@@ -68,13 +68,13 @@ export function drive(host:HTMLElement,figure:HTMLElement,root:HTMLElement,repor
   function measure(){
     stale=false;
     const size=host.offsetWidth;
-    const hero=situation.path==="/"?visible(".hero"):undefined;
+    const hero=visible(situation.path==="/"?".hero":".lost");
     if(hero||situation.path!=="/"){
       // Different thresholds stop him flickering in and out around one scroll position.
       const next=!!hero&&hero.getBoundingClientRect().bottom>innerHeight*(hidden?.4:.5);
       if(next!==hidden){hidden=next;host.dataset.hidden=String(next);report.hidden(next)}
     }
-    const art=hidden&&visible(".art")?.getBoundingClientRect();
+    const art=hidden&&visible(".art,.lost-bubble")?.getBoundingClientRect();
     home=art?center(art):place(size);
     if(art)home.y=Math.max(home.y,size);
     // Sidebars read this to end above him.

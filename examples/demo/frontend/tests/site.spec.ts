@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const width of [375, 768, 1440]) test("responsive site at " + width, async ({ page }) => {
   await page.setViewportSize({ width, height: 850 });
-  for (const path of ["/", "/docs", "/docs/01-getting-started", "/explorer", "/demo"]) {
+  for (const path of ["/", "/docs", "/docs/01-getting-started", "/explorer", "/demo", "/nowhere"]) {
     await page.goto(path);
     await expect(page.locator("main h1").first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -178,7 +178,27 @@ for (const [problem, fail] of [["is unreachable", "abort"], ["has no such file",
 
 test("an unknown guide is not found", async ({ page }) => {
   await page.goto("/docs/99-nothing");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lost? Me too." })).toBeVisible();
+});
+
+test("the 404 page shows a lost bubble that can be found, and the way back", async ({ page }) => {
+  const response = await page.goto("/nowhere/at/all");
+  expect(response!.status()).toBe(404);
+  await expect(page).toHaveTitle("Page not found · OmniChatKit");
+  await expect(page.getByText("404 / Page not found")).toBeVisible();
+  const bubble = page.locator(".lost-bubble");
+  await expect(bubble.locator(".mascot-book")).toBeVisible();
+  // One bubble at a time.
+  await expect(page.locator(".companion")).toHaveAttribute("data-hidden", "true");
+  await bubble.hover();
+  await expect(page.getByText("you found me!")).toBeVisible();
+  await expect(bubble.locator(".mascot-laugh")).toBeVisible();
+  await page.mouse.move(5, 5);
+  await expect(page.getByText("you are here?")).toBeVisible();
+  await expect(bubble.locator(".mascot-book")).toBeVisible();
+  await page.getByRole("link", { name: "Browse the guides" }).click();
+  await expect(page).toHaveURL("/docs");
+  await expect(page.getByRole("button", { name: "Tips and guide search" })).toBeVisible();
 });
 
 test("guide navigation and anchors", async ({ page }) => {

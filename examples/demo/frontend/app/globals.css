@@ -2,6 +2,7 @@
 @import "tailwindcss";
 @import "./workspace.css";
 @import "./companion.css";
+@import "./lost.css";
 
 @theme inline {
   --font-sans: "Geist Variable", Arial, sans-serif;
