@@ -1,6 +1,6 @@
 # Run the OmniChatKit demo
 
-The hosted playground uses simulated streams and interactive A2UI surfaces until you [connect a model](#connect-a-model). Fork [OmniChatKit](https://github.com/ethan-x11/omnichatkit/fork) to run the Python agents. Keep the repository layout so the build can read the guides and official examples. The frontend installs the published package independently of the library build.
+The hosted playground uses simulated streams and interactive A2UI surfaces until you [connect a model](#connect-a-model). Fork [OmniChatKit](https://github.com/ethan-x11/omnichatkit/fork) to run the Python agents. The frontend is a project of its own. It installs the published package and includes the examples it shows. The documentation pages load the guides from the `main` branch on GitHub in the visitor's browser.
 
 ## Start the website
 
@@ -12,7 +12,7 @@ yarn install --frozen-lockfile
 yarn dev
 ```
 
-Open [the playground](http://127.0.0.1:3000/demo). The frontend alone supports all guided examples. For a hosted build run `yarn build` then `yarn start`. Build from a checkout that includes the repository guides. A production build never looks for the Python agents unless you set `OMNI_LOCAL=1`. Leave it unset on public deployments.
+Open [the playground](http://127.0.0.1:3000/demo). The frontend alone supports all guided examples. For a hosted build run `yarn build` then `yarn start`. To host it on Vercel, import the repository and set **Root Directory** to `examples/demo/frontend`. A production build never looks for the Python agents unless you set `OMNI_LOCAL=1`. Leave it unset on public deployments.
 
 Reload a page to cycle through lime, sky, coral, lilac, gold and mint. Each tab keeps its accent as you navigate. Your light or dark preference is saved separately. The Accent slider in Layout Settings changes the chat preview only.
 
@@ -111,7 +111,7 @@ Without the backend, chats last until you refresh the page.
 - **No models listed** — Some servers omit model discovery. Type the model name.
 - **Slow responses** — Load the model first and check that the endpoint supports streaming. Small local models can need half a minute or more for a large interface.
 - **Templates instead of generated interfaces** — Raise the context length of the model in Ollama or LM Studio, or choose a larger model.
-- **Missing guide content** — Run the frontend build from the complete repository checkout.
+- **A guide could not be loaded** — Check that the browser can reach `raw.githubusercontent.com`, then choose **Try again**.
 - **Reply interrupted** — Send the message again. The demo never resubmits a pending action automatically.
 
 ## Verification

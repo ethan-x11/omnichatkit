@@ -2,31 +2,26 @@
 
 import Link from "next/link";
 import {X} from "lucide-react";
-import {useEffect,useState} from "react";
-import {findSections,sections,type Section} from "@/lib/guides";
+import {useMemo,useState} from "react";
+import {findSections,sections} from "@/lib/guides";
+import {useGuides} from "@/lib/use-guides";
 import type {Tip} from "@/lib/companion-tips";
 
 type Props={id:string;tips:Tip[];full:boolean;close():void;quiet:boolean;setQuiet(value:boolean):void;tuck():void};
 
 function Finder({close}:{close:()=>void}){
   const [query,set]=useState("");
-  const [index,fill]=useState<Section[]|"failed">();
-  useEffect(()=>{
-    let current=true;
-    // The guides are large, so load them only for people who open the note.
-    import("@/generated/guides.json").then(
-      guides=>{if(current)fill(sections(guides.default))},
-      error=>{console.warn("Guide search could not be loaded.",error);if(current)fill("failed")});
-    return ()=>{current=false};
-  },[]);
   const asked=query.trim().length>1;
-  const found=asked&&Array.isArray(index)?findSections(index,query):[];
+  const {guides}=useGuides(asked);
+  const index=useMemo(()=>guides&&sections(guides),[guides]);
+  const failed=guides?.every(guide=>!guide.body);
+  const found=asked&&index&&!failed?findSections(index,query):[];
   return <form role="search" onSubmit={event=>event.preventDefault()}>
     <label>What are you looking for?
       <input type="search" autoComplete="off" placeholder="For example, save chat history" value={query} onChange={event=>set(event.target.value)}/></label>
     {found.length>0&&<ul>{found.map(section=><li key={section.href}>
       <Link href={section.href} onClick={close}>{section.heading}<small>{section.guide}</small></Link></li>)}</ul>}
-    <p role="status">{!asked?"":index==="failed"?<>Search is unavailable. <Link href="/docs" onClick={close}>Browse the guides</Link></>
+    <p role="status">{!asked?"":failed?<>Search is unavailable. <Link href="/docs" onClick={close}>Browse the guides</Link></>
       :!index?"Looking…":found.length?<span className="sr-only">{found.length} matching sections</span>
       :<>Nothing matches that. Try fewer words, or <Link href="/docs" onClick={close}>browse the guides</Link>.</>}</p>
   </form>;

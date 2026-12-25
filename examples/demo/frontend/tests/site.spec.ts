@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import examples from "../generated/examples.json";
-import guides from "../generated/guides.json";
+import { guides, serveGuides, slugOf, source } from "./guides";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://**/*", route => route.fulfill({ status: 204 }));
+  await serveGuides(page);
   page.on("pageerror", error => { throw error });
 });
 
@@ -125,10 +126,67 @@ test("unavailable browser storage still allows theme changes", async ({ page }) 
   await expect(page.locator(".site")).toHaveAttribute("data-theme", "light");
 });
 
+test("guides are downloaded only when someone opens or searches them", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", request => { if (source.test(request.url())) asked.push(slugOf(request.url())) });
+  await page.goto("/docs");
+  await expect(page.locator(".docs-nav a")).toHaveText(guides.map(guide => guide.title));
+  await page.waitForLoadState("networkidle");
+  expect(asked).toEqual([]);
+  await page.locator(".docs-nav").getByRole("link", { name: "Troubleshooting" }).click();
+  await expect(page.locator(".prose:visible h1")).toHaveText("Troubleshooting");
+  expect(asked).toEqual(["09-troubleshooting"]);
+  await page.getByPlaceholder("Search guides").pressSequentially("theme");
+  await expect(page.locator(".docs-nav:visible h3")).toHaveText(guides.filter(guide => guide.body.toLowerCase().includes("theme")).length + " matches");
+  expect(asked.toSorted()).toEqual(guides.map(guide => guide.slug).toSorted());
+});
+
+test("a link to a section waits for GitHub, then lands there in color", async ({ page }) => {
+  let release = () => { };
+  const held = new Promise<void>(resolve => { release = resolve });
+  await page.route(source, async route => { await held; await route.fallback() });
+  await page.goto("/docs/03-sessions-and-models#save-sessions");
+  await page.waitForLoadState("load");
+  await expect(page.locator(".waiting:visible")).toContainText("Loading guide");
+  release();
+  await expect.poll(async () => Math.round((await page.locator("#save-sessions").boundingBox())?.y ?? 0)).toBe(104);
+  await expect(page.locator(".waiting")).toHaveCount(0);
+  // Highlighting comes later and must not move what is being read.
+  await expect(page.locator(".prose .codebox .shiki .line span[style]").first()).toBeAttached();
+  await expect(page.locator(".prose .codebox pre:not(.shiki)")).toHaveCount(0);
+  expect(Math.round((await page.locator("#save-sessions").boundingBox())!.y)).toBe(104);
+});
+
+for (const [problem, fail] of [["is unreachable", "abort"], ["has no such file", "missing"]] as const) test("a guide can be tried again when GitHub " + problem, async ({ page }) => {
+  await page.route(source, route => fail === "abort" ? route.abort() : route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "404: Not Found" }));
+  await page.goto("/docs/07-adapters");
+  await expect(page.locator(".prose").getByRole("alert")).toContainText("could not be loaded from GitHub");
+  await expect(page.locator(".prose h1")).toHaveText("Transport adapters");
+  await expect(page.getByRole("link", { name: "Read it on GitHub" })).toHaveAttribute("href", "https://github.com/ethan-x11/omnichatkit/blob/main/docs/guides/07-adapters.md");
+  // Titles can still be searched.
+  await page.getByPlaceholder("Search guides").fill("hooks");
+  await expect(page.locator(".docs-nav").getByRole("alert")).toContainText("only their titles were searched");
+  await expect(page.locator(".docs-nav a")).toHaveText(["React hooks reference"]);
+  await serveGuides(page);
+  await page.locator(".prose").getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".prose h2").first()).toBeVisible();
+  await expect(page.locator(".prose").getByRole("alert")).toHaveCount(0);
+  await page.locator(".docs-nav").getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".docs-nav").getByRole("alert")).toHaveCount(0);
+  await expect(page.locator(".docs-nav").getByRole("link", { name: "Getting started" })).toBeVisible();
+});
+
+test("an unknown guide is not found", async ({ page }) => {
+  await page.goto("/docs/99-nothing");
+  await expect(page.getByText("This page could not be found.")).toBeVisible();
+});
+
 test("guide navigation and anchors", async ({ page }) => {
   test.setTimeout(90000);
   for (const guide of guides) {
     await page.goto("/docs/" + guide.slug);
+    // The names in the list are kept by hand.
+    expect.soft(guide.body.split("\n")[0], guide.slug).toBe("# " + guide.title);
     await expect(page.locator(".prose h1")).toHaveText(guide.title);
     const missing = await page.locator(".prose a[href^='#']").evaluateAll(links => links
       .map(a => a.getAttribute("href")!.slice(1)).filter(id => !document.getElementById(decodeURIComponent(id))));

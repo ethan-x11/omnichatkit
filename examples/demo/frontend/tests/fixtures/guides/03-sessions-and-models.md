@@ -1,0 +1,195 @@
+# Sessions, models and input
+
+[OmniChatKit](../../README.md) · [Documentation](../README.md)
+
+Persist and sync conversations across reloads, offer model discovery and reasoning controls, enable modality-gated file attachments, and add browser voice dictation.
+
+## Contents
+
+- [Save sessions](#save-sessions)
+- [Choose a model](#choose-a-model)
+- [Accept attachments](#accept-attachments)
+- [Add voice input](#add-voice-input)
+
+## Save sessions
+
+`OmniChat` keeps no history across conversations by default. Set `sessionStorage` to display the session list and save each turn.
+
+| Value | Result |
+| --- | --- |
+| `{ mode: "disabled" }` | Default. No session list and nothing saved |
+| `{ mode: "memory" }` | Sessions last until the component unmounts |
+| `createApiSessionAdapter({ baseUrl })` | Sessions are saved through your HTTP API |
+| Your own `SessionStorageAdapter` | Sessions are saved wherever you choose |
+
+```tsx
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const sessionStorage = { mode: "memory" } as const;
+
+export function ChatWithSessions() {
+  return <OmniChat transport={transport} sessionStorage={sessionStorage} />;
+}
+```
+
+The built-in API adapter (`createApiSessionAdapter` from `omnichatkit/core`) expects the following REST routes under `baseUrl`. Every response body is JSON.
+
+| Request | Response |
+| --- | --- |
+| `GET ?limit&query&archived&tag&cursor` | `{ sessions, nextCursor }` |
+| `POST` with an `Idempotency-Key` header | The new `SessionRecord` |
+| `GET /:id` | A `SessionSnapshot`, or 404 |
+| `PATCH /:id` | The updated `SessionRecord` |
+| `DELETE /:id` | Any successful status |
+| `POST /:id/messages` with `{ messages }` | A new version, or 204 |
+
+```tsx
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import { createApiSessionAdapter } from "omnichatkit/core";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const sessions = createApiSessionAdapter({ baseUrl: "/api/sessions" });
+
+export function SavedChat() {
+  return <OmniChat transport={transport} sessionStorage={sessions} sessionVariant="inline-sheet" />;
+}
+```
+
+- Send an `ETag` header with each session and reject a stale write with status `412` when its `If-Match` header is out of date. The UI prompts the user to reload the latest session or keep their version as a forked copy.
+- The adapter retries status `429` and `503` three times, after 500, 1000 and 2000 ms.
+- The store keeps the messages of the five most recent sessions in an LRU memory cache and rehydrates older sessions through the adapter when selected.
+- A failed save displays "Could not save this conversation." with a **Retry** button while keeping the reply on screen.
+
+## Choose a model
+
+There are two ways to offer models. In both, the selected model is forwarded to your endpoint as `forwardedProps.modelId`, together with its active parameters.
+
+To load models dynamically from your server, set `modelSelector`. Passing `true` requests `GET /api/models` when the user opens the picker.
+
+```tsx
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+
+export function ChatWithModels() {
+  return <OmniChat transport={transport} modelSelector={{ modelsEndpoint: "/api/models" }} />;
+}
+```
+
+The endpoint returns the OpenAI model list format. Only `id` is required for each entry. Adding `reasoning.allowed_options` surfaces a reasoning effort control with those options.
+
+```json
+{
+  "data": [
+    { "id": "guide-large", "owned_by": "Example", "reasoning": { "allowed_options": ["low", "medium", "high"], "default": "medium" } },
+    { "id": "guide-small", "owned_by": "Example" }
+  ],
+  "defaultModel": "guide-small"
+}
+```
+
+To define the model list statically in code, pass `models`. Use this when you want to declare supported modalities, tool calling, A2UI catalog IDs, or default parameters up front.
+
+```tsx
+import { OmniChat, type ModelDefinition } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const models: ModelDefinition[] = [{
+  id: "guide-large",
+  provider: "Example",
+  displayName: "Guide Large",
+  contextWindowTokens: 128_000,
+  modalities: ["text", "image"],
+  capabilities: {
+    reasoning: true,
+    reasoningOptions: ["low", "medium", "high"],
+    toolCalling: true,
+    structuredOutputs: true,
+    a2uiCatalogIds: ["https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"],
+  },
+  defaultParameters: { reasoningEffort: "medium" },
+}];
+
+export function ReasoningChat() {
+  return (
+    <OmniChat transport={transport} models={models} defaultModelId="guide-large" modelSelector={{}}
+      mapReasoning={effort => ({ reasoning_effort: effort })} />
+  );
+}
+```
+
+Use `mapReasoning(effort, modelId)` on `OmniChat` or `ChatManager` to translate the selected effort into provider-specific request fields. It runs on send, edit and regenerate, including non-streaming turns. The session keeps the original selection. Without a mapper, the transport receives `reasoningEffort` unchanged; when no effort is selected, the mapper is skipped.
+
+For example, for a backend that expects a boolean for Gemma and effort levels for other models, pass this callback as `mapReasoning`:
+
+```ts
+import type { ChatManagerProps } from "omnichatkit";
+import type { JsonValue } from "omnichatkit/core";
+
+export const mapReasoning: ChatManagerProps["mapReasoning"] = (effort, modelId): Record<string, JsonValue> => {
+  if (modelId === "google/gemma-4-e4b") return { thinking: effort === "on" };
+  if (effort === "on" || effort === "off") return {};
+  return { reasoning_effort: effort };
+};
+```
+
+The returned JSON fields replace `reasoningEffort` in `forwardedProps`. Return `{}` to omit it. AG-UI sends these fields inside `forwardedProps`, Classic merges them into the request body, and custom transports choose what to forward. For providers that expect nested fields you can return `{ chat_template_kwargs: { enable_thinking: effort === "on" } }`. Match the fields to your backend. In the local preview, `thinking` is a flag for the server route, which adds Gemma 4's `<|think|>` system marker only for On.
+
+Reasoning text renders in a collapsible "Thought" block. It comes from the adapter's structured reasoning events, or from inline text delimited by `<think>` and `</think>`. Set `showReasoningAfterGeneration={false}` to hide the block once the reply completes.
+
+## Accept attachments
+
+Set `acceptedFileTypes` to display the file picker. The active model must also list a matching value in `modalities`. Without a model that accepts files, images, audio or video, the attachment control stays hidden.
+
+```tsx
+import { OmniChat, type ModelDefinition } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const models: ModelDefinition[] = [{
+  id: "vision", provider: "Example", displayName: "Vision", contextWindowTokens: 128_000,
+  modalities: ["text", "image", "file"],
+  capabilities: { reasoning: false, toolCalling: false, structuredOutputs: false, a2uiCatalogIds: [] },
+}];
+
+export function AttachmentChat() {
+  return (
+    <OmniChat transport={transport} models={models} defaultModelId="vision"
+      acceptedFileTypes={["image/*", ".pdf"]} />
+  );
+}
+```
+
+- AG-UI messages carry each file as a `binary` part with base64 `data` or a `url`. Classic messages carry a `file` part with a data URL.
+- The A2A and MCP adapters send text only, so the file picker does not appear when using them.
+- Files are read in the browser and sent inside the request body. The server proxy rejects bodies above 2 MiB unless you raise `maxBodyBytes`.
+
+## Add voice input
+
+Import `VoiceInput` separately from `omnichatkit/ui` and pass it via `voiceInput`. Keeping it separate keeps speech-recognition code out of your bundle when you do not use it.
+
+```tsx
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import { VoiceInput } from "omnichatkit/ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+
+export function VoiceChat() {
+  return <OmniChat transport={transport} voiceInput={VoiceInput} showVoiceLabel />;
+}
+```
+
+`VoiceInput` uses the browser's Web Speech API and appends recognized transcripts to the composer. The browser may send audio to its own speech recognition service. In browsers without support, pressing the button announces a fallback message.
+
+## Related guides
+
+- [Customization, middleware and headless usage](06-customization-and-headless.md)
+- [Transport adapters](07-adapters.md)
+- [Chat components reference](10-chat-components.md)
+- [UI primitives reference](12-ui-primitives.md)

@@ -9,5 +9,5 @@ export function GuideWaiting(){
       .find(element=>"#"+element.id===location.hash&&element.getClientRects().length);
     section?.scrollIntoView({behavior:"instant"});
   }),[]);
-  return <div className="guide"><article className="prose waiting"><p role="status" className="sr-only">Loading guide…</p></article></div>;
+  return <article className="prose waiting"><p role="status" className="sr-only">Loading guide…</p></article>;
 }

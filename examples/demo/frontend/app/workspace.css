@@ -12,6 +12,8 @@
 .directory h3 {font:12px "Geist Mono Variable",monospace;text-transform:uppercase;color:var(--muted);letter-spacing:.08em;margin:25px 8px 12px}
 .directory a {display:block;padding:8px 10px;font-size:14px;color:var(--muted);border-radius:8px;overflow-wrap:anywhere}
 .directory small {display:block;margin-top:4px;opacity:.82}
+.directory p {font-size:13px;line-height:1.6;color:var(--muted);margin:0 10px 12px}
+.directory p button {color:var(--a);text-decoration:underline;text-underline-offset:4px}
 .directory a:hover,.symbols a:hover,.scenarios button:hover {background:var(--line);color:var(--ink)}
 .directory a[aria-current] {background:color-mix(in oklch,var(--a) 10%,transparent);color:var(--a)}
 .reference,.prose {min-width:0;max-width:960px}
@@ -34,12 +36,13 @@
 .reset {order:1;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);padding:4px}
 .reset:hover {color:var(--a)}
 .docs {grid-template-columns:245px minmax(0,1fr);gap:3.5vw}
-.guide {display:grid;grid-template-columns:minmax(0,1fr) 205px;gap:3.5vw;align-items:start}
+.guide {display:grid;grid-template-columns:minmax(0,1fr) 205px;gap:3.5vw;align-items:start;animation:waiting .3s .15s backwards}
 .docs-nav .search {min-width:0;position:sticky;top:0}
 .toc a {font-size:13px}
-/* A title and a few lines. Fades in late, so quick loads do not flash. */
-.waiting {min-height:100svh;background:linear-gradient(var(--line) 0 0) 0 14px/min(62%,460px) 38px,repeating-linear-gradient(transparent 0 16px,var(--soft) 16px 30px) 0 88px/100% 210px;background-repeat:no-repeat;animation:waiting .3s .15s backwards}
-@keyframes waiting {from{opacity:0}}
+/* A title and a few lines. Fades in late, so quick loads do not flash. The guide around it keeps the time, because the placeholder is replaced once while it shows. */
+@property --waiting {syntax:"<number>";inherits:true;initial-value:1}
+.waiting {min-height:100svh;background:linear-gradient(var(--line) 0 0) 0 14px/min(62%,460px) 38px,repeating-linear-gradient(transparent 0 16px,var(--soft) 16px 30px) 0 88px/100% 210px;background-repeat:no-repeat;opacity:var(--waiting)}
+@keyframes waiting {from{--waiting:0}}
 .prose {overflow-wrap:anywhere}
 .prose h2,.prose h3,.prose h4 {letter-spacing:-.038em;font-size:30px;line-height:1.25;font-weight:550;margin:48px 0 20px}
 .prose h3 {font-size:23px;margin-top:38px}

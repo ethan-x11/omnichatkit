@@ -1,9 +1,9 @@
 import {expect,test,type Page} from "@playwright/test";
 import examples from "../generated/examples.json";
-import guides from "../generated/guides.json";
 import {besidePointer,gesture,napAfter,reach,remember,settleAfter,restingHands,step,swing,travelled,type Body,type Input,type Sample} from "../lib/companion";
 import {everyTip,tipsFor} from "../lib/companion-tips";
 import {findSections,sections} from "../lib/guides";
+import {guides,serveGuides,source} from "./guides";
 
 // Headless Chromium hides scrollbars by default. Real ones take space that he must stay out of.
 test.use({launchOptions:{ignoreDefaultArgs:["--hide-scrollbars"]}});
@@ -152,12 +152,14 @@ const opener=(page:Page)=>page.getByRole("button",{name:"Tips and guide search"}
 test.describe("on the site",()=>{
   test.beforeEach(async({page})=>{
     await page.route("https://**/*",route=>route.fulfill({status:204}));
+    await serveGuides(page);
     page.on("pageerror",error=>{throw error});
   });
 
   test("every guide section can be linked to",async({page})=>{
     for(const guide of guides){
       await page.goto("/docs/"+guide.slug);
+      await expect(page.locator(".prose h1")).toHaveText(guide.title);
       const ids=all.flatMap(({href})=>href.startsWith("/docs/"+guide.slug+"#")?[href.split("#")[1]]:[]);
       expect.soft(await page.evaluate(ids=>ids.filter(id=>!document.getElementById(id)),ids),guide.slug).toEqual([]);
     }
@@ -380,6 +382,20 @@ test.describe("on the site",()=>{
     await expect(page).toHaveURL(/04-tools-and-approvals#run-tools-and-ask-for-approval$/);
     await expect(page.locator("#run-tools-and-ask-for-approval")).toBeInViewport();
     await expect(page.locator(".companion-note")).toHaveCount(0);
+  });
+
+  test("says so when GitHub cannot be reached, and searches once it can",async({page})=>{
+    await quietly(page);
+    await page.route(source,route=>route.abort());
+    await page.goto("/docs");
+    await opener(page).click();
+    const field=page.getByLabel("What are you looking for?"),note=page.getByRole("region",{name:"Suggestions"});
+    await field.fill("approve a tool call");
+    await expect(note).toContainText("Search is unavailable");
+    await serveGuides(page);
+    await field.fill("");
+    await field.fill("approve a tool call");
+    await expect(page.getByRole("link",{name:/Run tools and ask for approval/})).toBeVisible();
   });
 
   test("offers one tip per page, and none once asked to be quiet",async({page})=>{

@@ -2,12 +2,14 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { A2UIMessageProcessor } from "omnichatkit/a2ui";
+import { basicCatalog } from "omnichatkit/a2ui/catalog-basic";
 
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 mkdirSync("generated", { recursive: true });
 const read = path => readFileSync(path, "utf8").replaceAll("\r", "");
 const save = (name, data) => writeFileSync(`generated/${name}.json`, JSON.stringify(data));
-const gallery = "../backend/app/agents/examples";
+// The site is hosted on its own, so everything it is built from lives in this project.
+const gallery = "content/examples";
 const examples = readdirSync(gallery).filter(f => f.endsWith(".json")).sort().map(file => {
   const item = JSON.parse(read(`${gallery}/${file}`));
   const processor = new A2UIMessageProcessor();
@@ -17,15 +19,8 @@ const examples = readdirSync(gallery).filter(f => f.endsWith(".json")).sort().ma
   return { slug: file.slice(0, -5), ...item };
 });
 save("examples", examples);
-for (const name of ["dashboard","analytics"]) save(name,JSON.parse(read("../backend/app/agents/a2ui/"+name+".json")));
-save("catalog",Object.keys(JSON.parse(read("../../../src/a2ui/schemas/v1_0/basic_catalog.json")).components));
-
-const dir = "../../../docs/guides";
-const guides = readdirSync(dir).filter(f => f.endsWith(".md")).sort().map(file => ({
-  slug: file.slice(0,-3), body: read(dir+"/"+file)
-}));
-guides.unshift({slug:"demo-setup",body:read("../README.md")});
-save("guides", guides.map(({slug,body}) => ({slug, title: body.split("\n")[0].slice(2),body})));
+for (const name of ["dashboard","analytics"]) save(name,JSON.parse(read("content/"+name+".json")));
+save("catalog",Object.keys(basicCatalog.components));
 
 const root = "node_modules/omnichatkit";
 const manifest = JSON.parse(read(root+"/package.json"));
@@ -51,4 +46,4 @@ const entries = files.map(({name,path}) => {
   return {name,symbols};
 });
 save("entries",entries);
-console.log(`${manifest.name}@${manifest.version} · ${entries.length} modules · ${examples.length} surfaces · ${guides.length} guides`);
+console.log(`${manifest.name}@${manifest.version} · ${entries.length} modules · ${examples.length} surfaces`);
