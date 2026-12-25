@@ -10,6 +10,40 @@ for (const display of displays) for (const theme of themes) {
   });
 }
 
+for (const [display, theme] of [...themes.map(theme => ["floating", theme] as const), ["embedded", "light"] as const]) {
+  test(`branded ${display} matches its ${theme} baselines`, async ({ page }) => {
+    await openStory(page, { display, theme }, "branded");
+    if (display !== "embedded") {
+      if (theme === "light") await expect(page).toHaveScreenshot(`branded-${display}-closed.png`);
+      await openPanel(page);
+      await page.getByRole("button", { name: "Close Rail assistant" }).blur();
+    }
+    await expect(page.getByText("How can I help you?")).toBeVisible();
+    await expect(page).toHaveScreenshot(`branded-${display}-${theme}-welcome.png`);
+    await page.getByRole("button", { name: "Trains to Bay Point" }).click();
+    await expect(page.getByRole("button", { name: "Save trip" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Departs" })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(page).toHaveScreenshot(`branded-${display}-${theme}.png`);
+  });
+}
+
+test("a long title and an oversized logo fit the header", async ({ page }) => {
+  for (const display of ["embedded", "floating"]) {
+    await openStory(page, { display }, "long-brand");
+    if (display === "floating") await page.getByRole("button", { name: /^Open Rail/ }).click();
+    const heading = page.locator('[data-slot="oc-layout-heading"]');
+    await expect(heading).toBeVisible();
+    // The logo is drawn at 640 by 640. Wait for the panel to finish opening.
+    await expect.poll(() => heading.locator("svg").first().boundingBox()).toMatchObject({ width: 32, height: 32 });
+    expect(await page.locator('[data-slot="oc-empty-chat"] svg').boundingBox()).toMatchObject({ width: 48, height: 48 });
+    expect(await heading.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+    await expect(heading.getByRole("button", { name: "Help" })).toBeInViewport({ ratio: 1 });
+    if (display === "floating") await expect(heading.getByRole("button", { name: /^Close/ })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
 test("the docked pane follows the newest surface until the reader scrolls", async ({ page }) => {
   await openStory(page, { a2uiCanvasMode: "docked" });
   const message = page.getByRole("textbox", { name: "Message", exact: true });

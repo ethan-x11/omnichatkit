@@ -1,12 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { A2UIMessageProcessor, type A2UIRendererToAgentMessage } from "../../../src/a2ui";
-import { Button, CheckBox, ChoicePicker, DateTimeInput, Modal, Slider, TextField } from "../../../src/a2ui/catalog-basic";
+import { A2UICanvas } from "../../../src";
+import { A2UIMessageProcessor, CatalogRegistry, type A2UIRendererToAgentMessage } from "../../../src/a2ui";
+import { basicCatalog, Button, CheckBox, ChoicePicker, DateTimeInput, Modal, Slider, TextField } from "../../../src/a2ui/catalog-basic";
 import { mockTopLayer } from "../ui/top-layer";
 
 mockTopLayer();
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 const path = (name: string) => ({ "@path": name });
 const required = { condition: { "@call": "required", args: { value: path("/name") } }, message: "Enter a name" };
@@ -127,6 +128,34 @@ test.each([
   expect(model.read("/date")).toBe(value);
   fireEvent.change(input, { target: { value: "" } });
   expect(model.read("/date")).toBe("");
+});
+
+test.each(["Asia/Kolkata", "America/New_York", "UTC"])("a date field and its formatted text agree in %s", async zone => {
+  vi.stubEnv("TZ", zone);
+  for (const [value, shown, edited] of [
+    ["2025-07-15T19:00:00Z", "2025-07-15T19:00", "2025-07-16T20:15Z"],
+    ["2025-07-15T19:00:00+05:30", "2025-07-15T19:00", "2025-07-16T20:15+05:30"],
+    ["2025-07-15T19:00:00-0800", "2025-07-15T19:00", "2025-07-16T20:15-0800"],
+    ["2026-03-08T02:30:00", "2026-03-08T02:30", "2025-07-16T20:15"],
+    ["2025-12-15", "2025-12-15T00:00", "2025-07-16T20:15"],
+  ] as const) {
+    const processor = new A2UIMessageProcessor({ registry: new CatalogRegistry([basicCatalog]) });
+    expect(processor.process({ version: "1.0", createSurface: { surfaceId: "trip", dataModel: { date: value }, components: [
+      { id: "root", component: "Column", children: ["field", "text"] },
+      { id: "field", component: "DateTimeInput", label: "Departure", value: path("/date"), enableDate: true, enableTime: true },
+      { id: "text", component: "Text",
+        text: { "@call": "formatDate", args: { value: path("/date"), format: "yyyy-MM-dd'T'HH:mm" } } },
+    ] } })).toBe(true);
+    render(<A2UICanvas processor={processor} surfaceId="trip" />);
+    const input = screen.getByLabelText<HTMLInputElement>("Departure");
+    expect(input.value).toBe(shown);
+    expect(await screen.findByText(shown)).toBeTruthy();
+    fireEvent.change(input, { target: { value: "2025-07-16T20:15" } });
+    expect(processor.getSurface("trip")?.model.read("/date")).toBe(edited);
+    expect(input.value).toBe("2025-07-16T20:15");
+    expect(await screen.findByText("2025-07-16T20:15")).toBeTruthy();
+    cleanup();
+  }
 });
 
 test("button checks gate event dispatch and the event uses the latest model", async () => {

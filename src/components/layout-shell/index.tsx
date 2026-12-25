@@ -6,6 +6,7 @@ import { useLayoutTokens } from "../../motion/provider";
 import { Button } from "../../ui/forms";
 import { TabPanels } from "../../ui/navigation";
 import { modalKeys, useOverlay } from "../../ui/overlays";
+import { BrandIcon, Heading } from "./heading";
 import { useLayoutWidth } from "./use-layout-width";
 
 export type ChatDisplayMode = "embedded" | "floating" | "drawer" | "sheet" | "inline-drawer" | "inline-sheet";
@@ -15,6 +16,13 @@ export interface LayoutShellProps {
   mode?: ChatDisplayMode;
   dockPosition?: DockPosition;
   title?: string;
+  /** Second line of the panel header. */
+  subtitle?: ReactNode;
+  /** Logo in the panel header and the built-in open button. Decorative, because the title names the chat. */
+  icon?: ReactNode;
+  /** Buttons or links in the panel header, before Close. */
+  headerActions?: ReactNode;
+  headerClassName?: string | undefined;
   children: ReactNode;
   /** Sibling app content. Inline panels share the available space with it. */
   host?: ReactNode;
@@ -32,7 +40,7 @@ export interface LayoutShellProps {
 
 export function LayoutShell(props: LayoutShellProps) {
   const { mode = "embedded", dockPosition: side = mode.endsWith("drawer") ? "bottom" : "right",
-    title = "Chat", children, host, sessions, canvas, trigger, className } = props;
+    title = "Chat", icon, children, host, sessions, canvas, trigger, className } = props;
   const state = useOverlay(props);
   const { id, visible: open, change, trigger: launcher } = state;
   const root = useRef<HTMLDivElement>(null);
@@ -71,7 +79,10 @@ export function LayoutShell(props: LayoutShellProps) {
     onClick: () => { change(!open); },
   };
   const button = trigger ? <Button {...launch} asChild>{trigger}</Button> :
-    <Button {...launch} aria-label={"Open " + title}><MessageCircle size={22} aria-hidden />{!fab && title}</Button>;
+    <Button {...launch} aria-label={"Open " + title}>
+      {/* An SVG logo loses its gradient when the first copy of its definition is hidden, as this button is while open. */}
+      {icon ? !(fab && open) && <BrandIcon>{icon}</BrandIcon> : <MessageCircle size={22} aria-hidden />}{!fab && title}
+    </Button>;
 
   return <div ref={root} className={className} data-slot="oc-layout" data-mode={mode} data-side={side} data-push={push}>
     <div data-slot="oc-layout-host">{!fab && button}{host}</div>
@@ -92,11 +103,11 @@ export function LayoutShell(props: LayoutShellProps) {
               transition: open ? sheet.transition : { duration: 0 },
             })}>
               <Activity mode={open ? "visible" : "hidden"}>
-                <div data-slot="oc-layout-heading"><strong>{title}</strong>
+                <Heading {...props}>
                   <Button variant="borderless" aria-label={"Close " + title} onClick={() => { change(false); }}>
                     <X size={19} aria-hidden />
                   </Button>
-                </div>
+                </Heading>
                 {children}
               </Activity>
             </m.div>

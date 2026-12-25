@@ -91,13 +91,20 @@ for (const [index, title] of ["Lakeside weekend", "Mountain trip", "Harbour visi
 
 function Chat() {
   const canvasMode = params.get("canvas");
+  const brand = params.has("brand") && {
+    subtitle: "Usually replies in seconds", icon: <img src={pixel} alt="Logo" />, headerActions: <Button variant="borderless">Help</Button>,
+    welcome: { title: "How can I help you?", description: "Ask about trains, seats or fares." },
+    suggestions: ["Plan", { label: "Book a seat", prompt: "Reserve" }], placeholder: "Ask about trains…",
+    disclaimer: <>AI can make mistakes. <a href="#terms">Terms</a></>, assistantName: "Rail assistant", userName: "Sam",
+    assistantAvatar: <Avatar><AvatarFallback>RA</AvatarFallback></Avatar>, userAvatar: <Avatar><AvatarFallback>S</AvatarFallback></Avatar>,
+  };
   return <OmniChat transport={transport} theme={theme} motionPreset={motionPreset} title="Rail assistant"
     display={(params.get("display") ?? "embedded") as ChatDisplayMode} host={<p>Journey details</p>}
     models={[model("fast", "Fast rail"), model("deep", "Deep rail")]} defaultModelId="fast"
     modelSelector={{ modelsEndpoint: "/models.json", extraProperties: [{ key: "reasoningEffort", label: "Thinking",
       options: [{ label: "Low", value: "low" }, { label: "High", value: "high" }] }] }}
     sessionStorage={storage} attachments voiceInput={VoiceInput} components={{ ChatHeader: Header }}
-    {...(canvasMode && { a2uiCanvasMode: canvasMode as "docked" | "tabs" })} />;
+    {...(canvasMode && { a2uiCanvasMode: canvasMode as "docked" | "tabs" })} {...brand} />;
 }
 
 const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";

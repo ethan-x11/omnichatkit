@@ -1,8 +1,10 @@
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import {
   evaluateBasicFunction, evaluateCheckRule, evaluateDynamic, SurfaceDataModel,
   type A2UIValue, type ExpressionContext,
 } from "../../../../src/a2ui";
+
+afterEach(() => { vi.unstubAllEnvs(); });
 
 function context(): ExpressionContext {
   return {
@@ -104,6 +106,35 @@ test("catalog TR35 tokens, escaped literals, zone rollover, midnight and noon", 
   await expect(run("formatDate", { value: "bad", format: "E" })).rejects.toThrow();
   await expect(run("formatDate", { value: false, format: "E" })).rejects.toThrow();
   expect(await run("formatDate", { value, format: "E '' E" })).toBe("Tue ' Tue");
+});
+
+test.each([
+  ["Asia/Kolkata", -330, "2025-07-16 00:30"],
+  ["America/New_York", 240, "2025-07-15 15:00"],
+  ["UTC", 0, "2025-07-15 19:00"],
+])("dates read as written on a device in %s, and only numbers are local", async (zone, offset, local) => {
+  vi.stubEnv("TZ", zone);
+  // Without this, a runtime that ignores the stub would pass every case below in its own zone.
+  expect(new Date("2025-07-15T00:00:00Z").getTimezoneOffset()).toBe(offset);
+  const device = context();
+  delete device.timeZone;
+  const read = (value: A2UIValue, ctx = device) => run("formatDate", { value, format: "yyyy-MM-dd HH:mm" }, ctx);
+  for (const suffix of ["Z", "+05:30", "+0530", "-08", "", ":00Z", ":00.123456+00:00"]) {
+    expect(await read("2025-07-15T19:00" + suffix), suffix).toBe("2025-07-15 19:00");
+  }
+  expect(await read("2025-07-15 19:00:00+00:00")).toBe("2025-07-15 19:00");
+  expect(await read("2025-12-15")).toBe("2025-12-15 00:00");
+  // New York skips this time when daylight saving starts.
+  expect(await read("2026-03-08T02:30:00")).toBe("2026-03-08 02:30");
+  expect(await read("July 15, 2025 19:00")).toBe("2025-07-15 19:00");
+  const moment = Date.UTC(2025, 6, 15, 19);
+  expect(await read(moment)).toBe(local);
+
+  const tokyo = { ...device, timeZone: "Asia/Tokyo" };
+  for (const value of ["2025-07-15T19:00:00Z", moment]) expect(await read(value, tokyo)).toBe("2025-07-16 04:00");
+  expect(await read("2025-07-15T19:00:00", tokyo)).toBe("2025-07-15 19:00");
+  expect(await read("2025-12-15", tokyo)).toBe("2025-12-15 00:00");
+  for (const value of ["", "2026-13-01", "2025-07-15T25:00:00Z"]) await expect(read(value)).rejects.toThrow();
 });
 
 test("openUrl uses a live activation check, a canonical policy URL and optional telemetry", async () => {

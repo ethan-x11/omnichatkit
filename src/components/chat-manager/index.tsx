@@ -1,10 +1,11 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useContext, useMemo, useRef } from "react";
+import { useCallback, useContext, useMemo, useRef, type ReactNode } from "react";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { AutoScroll } from "../../motion/auto-scroll";
+import { BrandIcon } from "../layout-shell/heading";
 import { MessageErrorBoundary } from "../provider/boundaries";
 import { HITLInterruptBar } from "../tools/interrupt-bar";
-import type { ComposerProps, MessageListProps } from "../customization";
+import type { ChatWelcome, ComposerProps, MessageListProps } from "../customization";
 import { ChatStatus, useFocusFallback } from "./accessibility";
 import { Composer } from "./composer";
 import { MessageItem } from "./message";
@@ -13,7 +14,17 @@ import { ChatOptionsContext, type ChatOptions } from "./options";
 export { Composer, MessageItem };
 export { ReasoningBlock } from "./message";
 
-function Thread({ ids, showJumpLabel, ...custom }: MessageListProps & { ids: string[] }) {
+function Welcome({ className, welcome }: { className?: string | undefined; welcome?: ChatWelcome | undefined }) {
+  const { icon } = useContext(ChatOptionsContext);
+  const title = welcome?.title ?? "Start a conversation";
+  return <div className={className} data-slot="oc-empty-chat">
+    {icon && <BrandIcon>{icon}</BrandIcon>}
+    {icon || welcome ? <strong>{title}</strong> : title}
+    {welcome?.description && <div>{welcome.description}</div>}
+  </div>;
+}
+
+function Thread({ ids, showJumpLabel, welcome, ...custom }: MessageListProps & { ids: string[] }) {
   const { title } = useContext(ChatOptionsContext);
   const { MessageItem: Item = MessageItem, EmptyState } = custom.components ?? {};
   const names = custom.classNames ?? {};
@@ -49,7 +60,7 @@ function Thread({ ids, showJumpLabel, ...custom }: MessageListProps & { ids: str
   return <AutoScroll className={names.messageList} aria-label={title ? title + " messages" : "Messages"}
     viewportRef={viewport} showJumpLabel={showJumpLabel}>
     {!ids.length ? (EmptyState ? <EmptyState className={names.emptyState} /> :
-      <div className={names.emptyState} data-slot="oc-empty-chat">Start a conversation</div>) : !windowed ? ids.map(row) :
+      <Welcome className={names.emptyState} welcome={welcome} />) : !windowed ? ids.map(row) :
       <div style={{ position: "relative", height: virtual.getTotalSize() }}>
         {virtual.getVirtualItems().map(item => {
           const id = ids[item.index];
@@ -69,6 +80,8 @@ export function MessageList(custom: MessageListProps = {}) {
 }
 
 export type ChatManagerProps = ComposerProps & MessageListProps & {
+  /** Small print below the message field, such as a notice that AI can make mistakes. */
+  disclaimer?: ReactNode;
   /** Render A2UI from a named tool's result, optionally at a JSON field or pointer. */
   a2ui?: ChatOptions["a2ui"];
   /** Set false to deliver text and reasoning together on completion. Applies from the next turn. */
@@ -78,7 +91,8 @@ export type ChatManagerProps = ComposerProps & MessageListProps & {
 };
 
 export function ChatManager({ components = {}, classNames = {}, showEditLabel = false,
-  showToolCalls = true, toolCallConfig, streaming, mapReasoning, a2ui, showJumpLabel, showReasoningAfterGeneration, ...composer }: ChatManagerProps = {}) {
+  showToolCalls = true, toolCallConfig, streaming, mapReasoning, a2ui, showJumpLabel, showReasoningAfterGeneration,
+  welcome, assistantName, userName, assistantAvatar, userAvatar, disclaimer, ...composer }: ChatManagerProps = {}) {
   const { ChatHeader, MessageList: List = MessageList, Composer: Input = Composer } = components;
   const options = useContext(ChatOptionsContext);
   const custom = { components, classNames };
@@ -87,10 +101,12 @@ export function ChatManager({ components = {}, classNames = {}, showEditLabel = 
     <div {...focus} data-slot="oc-chat-manager" className={classNames.chatManager}>
       <ChatStatus />
       {ChatHeader && <ChatHeader className={classNames.chatHeader} />}
-      <List {...custom} showEditLabel={showEditLabel} showToolCalls={showToolCalls}
+      <List {...custom} {...{ welcome, assistantName, userName, assistantAvatar, userAvatar }}
+        showEditLabel={showEditLabel} showToolCalls={showToolCalls}
         toolCallConfig={toolCallConfig} showJumpLabel={showJumpLabel} showReasoningAfterGeneration={showReasoningAfterGeneration} />
       <HITLInterruptBar />
       <Input {...custom} {...composer} />
+      {disclaimer && <div data-slot="oc-disclaimer" className={classNames.disclaimer}>{disclaimer}</div>}
     </div>
   </ChatOptionsContext>;
 }

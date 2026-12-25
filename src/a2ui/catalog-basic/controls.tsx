@@ -4,6 +4,7 @@ import { useId, useState, type ComponentPropsWithRef, type CSSProperties, type R
 import { useLayoutTokens } from "../../motion/provider";
 import { Button as UIButton, Checkbox, Input, Slider as Range, Textarea } from "../../ui/forms";
 import { coerceDynamicBoolean } from "../expressions/coercion";
+import { splitIso } from "../functions/date";
 import type { BasicNavigation } from "../functions/navigation";
 import type { Action } from "../validation";
 import { useControl, type ControlProps, type FieldProps } from "./binding";
@@ -212,6 +213,14 @@ export interface DateTimeInputProps extends FieldProps<string> {
   max?: string;
 }
 
+/** Native editors reject offsets and parts they don't edit, and then show nothing. */
+function editorValue(value: string, type: string, midnight = "00:00") {
+  const { date, time } = splitIso(value);
+  if (type === "date") return date;
+  if (type === "time") return time;
+  return date && `${date}T${time || midnight}`;
+}
+
 export function DateTimeInput(props: DateTimeInputProps) {
   const { enableDate, enableTime, min, max } = props;
   const control = useControl(props, "string", props.value);
@@ -221,14 +230,13 @@ export function DateTimeInput(props: DateTimeInputProps) {
   const label = props.label ?? (enableDate ? enableTime ? "Date and time" : "Date" : "Time");
   // Native editors use wall time. Preserve an existing ISO offset without shifting to the browser's zone.
   const raw = text(control.value);
-  const zone = /(?:Z|[+-]\d\d:\d\d)$/u;
-  const local = (value: string) => value.replace(zone, "");
   return (
     <Field name="DateTimeInput" control={control} label={label}>
-      <Input {...control.input} className={parts.input} type={type} min={min && local(min)} max={max && local(max)} value={local(raw)}
+      <Input {...control.input} className={parts.input} type={type} value={editorValue(raw, type)}
+        min={min && editorValue(min, type)} max={max && editorValue(max, type, "23:59")}
         onChange={event => {
           const next = event.target.value;
-          control.write(next && enableTime ? next + (zone.exec(raw)?.[0] ?? "") : next);
+          control.write(next && enableTime ? next + splitIso(raw).offset : next);
         }} />
     </Field>
   );

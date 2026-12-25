@@ -36,11 +36,15 @@ function DefaultAttachButton(props: ComponentPropsWithRef<"button">) {
   return <Button variant="borderless" {...props} />;
 }
 
+function DefaultSuggestion(props: ComponentPropsWithRef<"button">) {
+  return <Button variant="outline" {...props} />;
+}
+
 function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTypes !== undefined,
-  voiceInput, showVoiceLabel = false, ...custom }: ComposerProps) {
+  voiceInput, showVoiceLabel = false, placeholder = "Write a message…", suggestions, ...custom }: ComposerProps) {
   const { components = {}, classNames: names = {} } = custom;
   const { Attachment = AttachmentCard, ComposerInput = Textarea, ComposerToolbar = "div",
-    AttachButton = DefaultAttachButton, SendButton = Button, StopButton = Button, ModelSelector: Picker = ModelSelector } = components;
+    AttachButton = DefaultAttachButton, Suggestion = DefaultSuggestion, SendButton = Button, StopButton = Button, ModelSelector: Picker = ModelSelector } = components;
   const selector = typeof modelSelector === "object" ? modelSelector : {};
   const VoiceInput = voiceInput === true ? components.VoiceInput : voiceInput;
   const runtime = useOmniChat();
@@ -49,6 +53,7 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
   const models = useChatStore(state => state.models);
   const streaming = useChatStore(state => !!state.stream.activeMessageId);
   const error = useChatStore(state => state.stream.lastError);
+  const empty = useChatStore(state => !state.activeSessionId || !state.threadIndex[state.activeSessionId]?.length);
   const modalities = inputModalities(models, runtime.transport.protocol);
   const rules = acceptedFileTypes === undefined ? undefined :
     String(acceptedFileTypes).toLowerCase().split(",").map(rule => rule.trim()).filter(rule => {
@@ -74,7 +79,8 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const incompatible = files.some(file => !allowed(file.name, file.mimeType)) || (!textEnabled && !!text.trim());
-  const disabled = incompatible || streaming || loading || options.saving || !!options.retry || models.negotiating || (!text.trim() && !files.length);
+  const blocked = incompatible || streaming || loading || options.saving || !!options.retry || models.negotiating;
+  const disabled = blocked || (!text.trim() && !files.length);
 
   async function attach(selection: File[]) {
     if (selection.some(file => !allowed(file.name, file.type))) {
@@ -96,20 +102,20 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
     }
   }
 
-  async function submit() {
+  async function submit(value = text) {
     const { store } = runtime;
     try {
       if (options.storage && !store.getState().activeSessionId) {
         setLoading(true);
         const now = Date.now();
         createKey.current ??= "draft_" + crypto.randomUUID();
-        const session = await options.storage.create({ title: defaultSessionTitle(text), createdAtMs: now, updatedAtMs: now,
+        const session = await options.storage.create({ title: defaultSessionTitle(value), createdAtMs: now, updatedAtMs: now,
           pinned: false, archived: false, tags: [], modelId: models.activeModelId, modelParameters: models.parameters }, createKey.current);
         if (store.getState().activeSessionId || !form.current) return;
         store.dispatch({ type: "session/upsert", session });
         store.dispatch({ type: "session/select", sessionId: session.id });
       }
-      startTurn(runtime, { text: text.trim(), files }, options);
+      startTurn(runtime, { text: value.trim(), files }, options);
       setText("");
       setFiles([]);
       setNotice("");
@@ -121,7 +127,15 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
   }
 
   const form = useRef<HTMLFormElement>(null);
-  return <form ref={form} data-slot="oc-composer" className={names.composer} onSubmit={event => {
+  const starters = !!suggestions?.length && empty && textEnabled && !text &&
+    <div role="group" aria-label="Suggestions" data-slot="oc-suggestions" className={names.suggestions}>
+      {suggestions.map((item, index) => {
+        const { label, prompt } = typeof item === "string" ? { label: item, prompt: item } : item;
+        return <Suggestion key={index} type="button" className={names.suggestion} disabled={blocked}
+          onClick={() => { void submit(prompt); }}>{label}</Suggestion>;
+      })}
+    </div>;
+  return <>{starters}<form ref={form} data-slot="oc-composer" className={names.composer} onSubmit={event => {
     event.preventDefault();
     if (!disabled) void submit();
   }}>
@@ -149,7 +163,7 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
           <Plus size={23} aria-hidden /><span>{loading ? "Reading…" : "Attach"}</span>
         </AttachButton>
       </>}
-      <ComposerInput className={names.composerInput} rows={1} aria-label="Message" placeholder={textEnabled ? "Write a message…" : "Attach a file"}
+      <ComposerInput className={names.composerInput} rows={1} aria-label="Message" placeholder={textEnabled ? placeholder : "Attach a file"}
         readOnly={loading || (!textEnabled && !text)} value={text} onChange={event => { setText(event.target.value); }}
         onKeyDown={event => {
           if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -166,7 +180,7 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
         <SendButton className={names.sendButton} key="send" aria-label="Send" disabled={disabled} type="submit">
           <span>Send</span><ArrowUp size={20} aria-hidden /></SendButton>}
     </ComposerToolbar>
-  </form>;
+  </form></>;
 }
 
 export function Composer(props: ComposerProps = {}) {

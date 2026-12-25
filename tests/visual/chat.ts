@@ -3,11 +3,11 @@ import { expect, type Page } from "@playwright/test";
 export const displays = ["embedded", "floating", "drawer", "sheet", "inline-drawer", "inline-sheet"] as const;
 export const themes = ["light", "dark", "high-contrast"] as const;
 
-export async function openStory(page: Page, args: Record<string, string>) {
+export async function openStory(page: Page, args: Record<string, string>, story = "layouts") {
   // Durations such as "Thought for 0.3s" read this clock. Animation timers keep running.
   await page.clock.setFixedTime("2026-12-24T08:40:00Z");
   const query = Object.entries(args).map(pair => pair.join(":")).join(";");
-  await page.goto("/iframe.html?id=chat-omnichat--layouts&viewMode=story&args=" + query);
+  await page.goto("/iframe.html?id=chat-omnichat--" + story + "&viewMode=story&args=" + query);
   await expect(page.locator("[data-omnichat-root]")).toBeVisible();
 }
 

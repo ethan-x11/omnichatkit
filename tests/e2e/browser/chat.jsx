@@ -51,5 +51,6 @@ function Tools() {
 createRoot(document.getElementById("app")).render(
   <OmniChat transport={transport} title="Rail assistant" motionPreset="none" a2uiCatalogs={catalogs} middleware={middleware}
     components={{ ChatHeader: Tools }} {...(storage && { sessionStorage: storage })}
-    generateTitle={params.has("titles")} />,
+    generateTitle={params.has("titles")}
+    {...(params.has("suggestions") && { suggestions: ["Kyoto", { label: "Plan a trip", prompt: "Autumn in Nara" }] })} />,
 );

@@ -1695,6 +1695,65 @@
     border-radius: 50%;
   }
 
+  [data-omnichat-root] [data-slot="oc-layout-titles"] {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  [data-omnichat-root] [data-slot="oc-layout-titles"]>small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .8125rem;
+    color: var(--oc-fg-muted);
+  }
+
+  [data-omnichat-root] [data-slot="oc-header-actions"] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .25rem;
+    max-width: 60%;
+  }
+
+  [data-omnichat-root] [data-slot="oc-omni-chat"]:has(> [data-slot="oc-layout-heading"]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  [data-omnichat-root] [data-slot="oc-omni-chat"]>[data-slot="oc-layout-heading"]+[data-slot="oc-layout"] {
+    flex: 1;
+    height: auto;
+  }
+
+  /* A definite track makes any logo fit, whatever its own size. */
+  [data-omnichat-root] :is([data-slot="oc-brand-icon"], [data-slot="oc-message-avatar"]) {
+    display: inline-grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    overflow: hidden;
+  }
+
+  [data-omnichat-root] :is([data-slot="oc-brand-icon"], [data-slot="oc-message-avatar"])>* {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  [data-omnichat-root] :is([data-slot="oc-brand-icon"], [data-slot="oc-message-avatar"])>:is(img, svg) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  [data-omnichat-root] [data-slot="oc-button"]>[data-slot="oc-brand-icon"] {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
   [data-omnichat-root] [data-mode="floating"]>[data-slot="oc-layout-frame"] {
     position: fixed;
     bottom: max(1.25rem, env(safe-area-inset-bottom));
@@ -1780,6 +1839,58 @@
     color: var(--oc-fg-muted);
   }
 
+  [data-omnichat-root] [data-slot="oc-empty-chat"]:has(> strong) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: .375rem;
+    overflow-wrap: anywhere;
+  }
+
+  [data-omnichat-root] [data-slot="oc-empty-chat"]>strong {
+    font-size: 1.25rem;
+    line-height: 1.3;
+    letter-spacing: -.015em;
+    color: var(--oc-fg);
+  }
+
+  [data-omnichat-root] [data-slot="oc-empty-chat"]>[data-slot="oc-brand-icon"] {
+    width: 3rem;
+    height: 3rem;
+    margin-bottom: .5rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-suggestions"] {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .5rem;
+    max-height: min(12rem, 32dvh);
+    overflow-y: auto;
+    padding: .25rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-suggestions"]>[data-slot="oc-button"] {
+    min-width: 0;
+    min-height: 2.25rem;
+    padding: .375rem .875rem;
+    font-size: .875rem;
+    font-weight: 500;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    border-radius: 1.125rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-disclaimer"] {
+    margin-top: -.25rem;
+    font-size: .75rem;
+    line-height: 1.4;
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: var(--oc-fg-muted);
+  }
+
   [data-omnichat-root] [data-slot="oc-message"] {
     padding-block: .375rem;
     overflow-wrap: anywhere;
@@ -1812,6 +1923,22 @@
 
   [data-omnichat-root] [data-slot="oc-message-bubble"]>strong {
     font-size: .8125rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-message-bubble"]>strong:has(> [data-slot="oc-message-avatar"]) {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-message-avatar"] {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+  }
+
+  [data-omnichat-root] [data-slot="oc-message-avatar"]>[data-slot="oc-avatar"] {
+    font-size: .625rem;
   }
 
   [data-omnichat-root] [data-slot="oc-message-bubble"]>form>textarea {

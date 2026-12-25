@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { LayoutShell } from "../../../src";
+import { LayoutShell, OmniChat, type ChatDisplayMode } from "../../../src";
+import type { TransportAdapter } from "../../../src/core";
 import { mockTopLayer } from "../ui/top-layer";
 
 mockTopLayer();
@@ -51,6 +52,26 @@ test.each(["drawer", "sheet", "inline-drawer", "inline-sheet", "floating"] as co
     expect(screen.getByRole("textbox")).toBe(screen.getByDisplayValue("Map"));
   },
 );
+
+test("switching from embedded to a panel honors defaultOpen and later keeps the user's choice", () => {
+  const transport: TransportAdapter = { protocol: "custom", async *send() { /* Never called. */ } };
+  const chat = (display: ChatDisplayMode, defaultOpen?: boolean) =>
+    <OmniChat transport={transport} display={display} {...(defaultOpen !== undefined && { defaultOpen })} />;
+  const dialog = () => screen.queryByRole("dialog", { name: "Chat" });
+  const view = render(chat("embedded", true));
+  view.rerender(chat("floating", true));
+  expect(dialog()).not.toBeNull();
+  view.rerender(chat("sheet", true));
+  expect(dialog()).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Close Chat" }));
+  view.rerender(chat("embedded", true));
+  view.rerender(chat("drawer", true));
+  expect(dialog()).toBeNull();
+  view.unmount();
+  const closed = render(chat("embedded"));
+  closed.rerender(chat("floating"));
+  expect(dialog()).toBeNull();
+});
 
 test("controlled shells report dismissal and maintain separate controls", () => {
   const change = vi.fn();

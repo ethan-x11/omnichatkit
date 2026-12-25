@@ -1,6 +1,6 @@
-import { OmniChat, type ChatDisplayMode, type TransportAdapter } from "../../src";
+import { OmniChat, type ChatDisplayMode, type OmniChatProps, type TransportAdapter } from "../../src";
 import type { MotionPreset } from "../../src/motion";
-import type { Theme } from "../../src/ui";
+import { Avatar, AvatarFallback, Button, type Theme } from "../../src/ui";
 import "../../src/styles/tokens.css";
 import "../../src/styles/styles.css";
 import "./chat.css";
@@ -42,11 +42,11 @@ function Trip() {
   </div>;
 }
 
-function Chat({ display, ...props }: ChatArgs) {
+function Chat({ display, brand, ...props }: ChatArgs & { brand?: Partial<OmniChatProps> }) {
   return <main className="visual-chat" data-display={display}>
     {display === "embedded" && <Trip />}
     <OmniChat key={display} display={display} {...props} title="Rail assistant" transport={transport}
-      sessionStorage={{ mode: "memory" }} toolCallConfig={{ defaults: { defaultExpanded: false } }} host={<Trip />} />
+      sessionStorage={{ mode: "memory" }} toolCallConfig={{ defaults: { defaultExpanded: false } }} host={<Trip />} {...brand} />
   </main>;
 }
 
@@ -63,3 +63,31 @@ export default {
 };
 
 export const Layouts = { render: (args: ChatArgs) => <Chat {...args} /> };
+
+/** Far larger than any place that shows it. The gradient also needs its own definition to stay visible. */
+const logo = <svg width="640" height="640" viewBox="0 0 64 64" fill="none">
+  <defs><linearGradient id="rail" x2="1" y2="1"><stop stopColor="#2f6bff" /><stop offset="1" stopColor="#12b5a5" /></linearGradient></defs>
+  <rect width="64" height="64" rx="16" fill="url(#rail)" />
+  <path d="M20 44 32 18l12 26M25 34h14" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+</svg>;
+
+const face = (initials: string) => <Avatar><AvatarFallback>{initials}</AvatarFallback></Avatar>;
+
+const brand: Partial<OmniChatProps> = {
+  subtitle: "Usually replies in seconds",
+  icon: logo,
+  headerActions: <Button variant="borderless">Help</Button>,
+  welcome: { title: "How can I help you?", description: "Ask about trains, seats or fares." },
+  suggestions: ["Trains to Bay Point", { label: "Book a seat", prompt: "Reserve two seats for tomorrow" }, "Compare fares for the weekend"],
+  placeholder: "Ask about trains…",
+  disclaimer: "AI can make mistakes. Check important info.",
+  assistantName: "Rail assistant",
+  userName: "Sam",
+  assistantAvatar: face("RA"),
+  userAvatar: face("S"),
+};
+
+export const Branded = { render: (args: ChatArgs) => <Chat {...args} brand={brand} /> };
+
+export const LongBrand = { render: (args: ChatArgs) => <Chat {...args} brand={{ ...brand,
+  title: "Rail assistant for coastal and mountain journeys", subtitle: "Usually replies in seconds, every day of the week" }} /> };

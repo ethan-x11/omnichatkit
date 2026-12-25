@@ -1,8 +1,10 @@
 # OmniChatKit
 
-Enterprise-ready, protocol-agnostic React 19 chat UI for AI agents—featuring streaming Markdown, reasoning blocks, conversation branching, Human-in-the-Loop tool approvals, a complete A2UI v1.0 runtime, OKLCH theming inside `@layer omnichat`, and an Edge-compatible server proxy.
+A plug and play React 19 chat for AI agents. One component gives you the chat, saved sessions and interactive A2UI surfaces. Set your title, logo, welcome text and disclaimer with props, or replace any part of the interface.
 
-![Version 1.2.0](https://img.shields.io/badge/version-1.2.0-blue)
+It is protocol-agnostic and enterprise-ready, featuring streaming Markdown, reasoning blocks, conversation branching, Human-in-the-Loop tool approvals, a complete A2UI v1.0 runtime, OKLCH theming inside `@layer omnichat`, and an Edge-compatible server proxy.
+
+![Version 1.3.0](https://img.shields.io/badge/version-1.3.0-blue)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)
 ![Node >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen)
 ![React ^19.2.0](https://img.shields.io/badge/react-%5E19.2.0-61dafb)
@@ -19,6 +21,7 @@ Enterprise-ready, protocol-agnostic React 19 chat UI for AI agents—featuring s
 
 | Capability                     | Highlights                                                                                                                                                                                                                                                                                                        |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Plug & Play Branding**       | Title, sub-header, logo, header buttons, welcome text, starter prompts, placeholder, disclaimer, names and avatars as plain props. [See an example](#customize-the-chat)                                                                                                                                             |
 | **Streaming & Branching Chat** | 16 ms RAF-coalesced streaming, memoized sanitized GFM Markdown (zero `rehype-raw`), `<think>` & structured reasoning blocks, message edit/regenerate sibling branches, auto-virtualization above 100 messages, file attachments, and optional Web Speech `VoiceInput`                                             |
 | **4 Protocol Adapters**        | First-class React-free transports for **AG-UI** (SSE), **A2A v1.0** (`X-A2A-Extensions` + `application/a2ui+json`), **MCP** (`a2ui://` + `_meta["org.a2ui/ui"]`), and **Classic** (Vercel AI SDK UI Stream + declarative `chatApiSchema`), plus custom `TransportAdapter` support                                 |
 | **Complete A2UI v1.0 Runtime** | Precompiled CSP-safe standalone Ajv validators (zero runtime `eval`), RFC 6901 reactive `SurfaceDataModel`, all 18 Basic Catalog components, all 15 Basic functions, ReDoS AST regex guard, `defineCatalog()` multi-catalog mixing, and `<A2UICanvas />` (`inline`, `docked`, `modal`, `tabs`)                    |
@@ -175,6 +178,38 @@ For AG-UI, point `url` at your endpoint or [proxy requests through your server](
 
 ## Customize the chat
 
+Give the chat your brand with props. All of them are optional.
+
+```tsx
+"use client";
+
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import "omnichatkit/styles.css";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+
+export function BrandedChat() {
+  return (
+    <OmniChat
+      transport={transport}
+      display="floating"
+      title="Rail assistant"
+      subtitle="Usually replies in seconds"
+      icon={<img src="/logo.svg" alt="" />}
+      welcome={{ title: "How can I help you?", description: "Ask about trains, seats or fares." }}
+      suggestions={["Find a train", { label: "Book a seat", prompt: "Reserve two seats for tomorrow" }]}
+      placeholder="Ask about trains…"
+      disclaimer="AI can make mistakes. Check important info."
+      assistantName="Rail assistant"
+      sessionStorage={{ mode: "memory" }}
+    />
+  );
+}
+```
+
+See [Add your brand and text](docs/guides/06-customization-and-headless.md#add-your-brand-and-text) for every option. Turn on more features the same way:
+
 
 | User action                                               | Configuration                                                                                                                                                                                |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -312,7 +347,7 @@ Every subpath ships ESM, CommonJS, and TypeScript declarations, enforced by `pub
 
 | Import                           | Runtime boundary        | Gzipped budget | Contents                                                                                       |
 | ---------------------------------- | ------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `omnichatkit`                    | `"use client"`          | `<= 214 KB`    | `<OmniChat />`, `<OmniChatProvider />`, feature managers, tool/HITL views, and React hooks     |
+| `omnichatkit`                    | `"use client"`          | `<= 216 KB`    | `<OmniChat />`, `<OmniChatProvider />`, feature managers, tool/HITL views, and React hooks     |
 | `omnichatkit/core`               | Universal (RSC / Edge)  | `<= 18 KB`     | Scoped vanilla store, branching reducers, stream router, session adapters, models, telemetry   |
 | `omnichatkit/a2ui`               | Universal (RSC / Edge)  | `<= 40 KB`     | Precompiled v1.0 Ajv validators, `A2UIMessageProcessor`, `CatalogRegistry`, `SurfaceDataModel` |
 | `omnichatkit/a2ui/catalog-basic` | `"use client"`          | `<= 88 KB`     | `basicCatalog`, `BasicCatalogContext`, and all 18 Basic Catalog React components               |

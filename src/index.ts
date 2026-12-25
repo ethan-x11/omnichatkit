@@ -9,6 +9,7 @@ export type { MotionPreset } from "./motion/tokens";
 export { LayoutShell, type ChatDisplayMode, type DockPosition, type LayoutShellProps } from "./components/layout-shell";
 export type {
   ManagerCustomization, OmniChatSlotComponents, OmniChatClassNames, ComposerProps, MessageListProps, MessageItemProps,
+  ChatSuggestion, ChatWelcome,
   ToolActivityProps, ModelControls, ModelProperty,
 } from "./components/customization";
 export { ModelSelector, type ModelSelectorProps } from "./components/model-selector";

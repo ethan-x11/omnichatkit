@@ -21,8 +21,10 @@ export interface CanvasSurface {
 
 /** One stable snapshot for the workspace, including deletions and late arrivals. */
 export function useWorkspace(processor: CanvasProcessor, surfaces: readonly CanvasSurface[]) {
+  // Compare the IDs, so that new titles or an inline array do not resubscribe every surface.
+  const key = JSON.stringify(surfaces.map(item => item.surfaceId));
   const store = useMemo(() => {
-    const ids = surfaces.map(item => item.surfaceId);
+    const ids = JSON.parse(key) as string[];
     if (new Set(ids).size !== ids.length) throw new TypeError("Duplicate canvas surface ID");
     let last: (Surface | undefined)[] | undefined;
     return {
@@ -36,7 +38,7 @@ export function useWorkspace(processor: CanvasProcessor, surfaces: readonly Canv
         return last;
       },
     };
-  }, [processor, surfaces]);
+  }, [processor, key]);
   return useSyncExternalStore(store.subscribe, store.read, store.read);
 }
 

@@ -39,6 +39,8 @@ export type A2UICanvasProps = Common & ({
 } & Pick<DialogProps, "open" | "defaultOpen" | "onOpenChange">) | {
     mode: "tabs";
     surfaces: readonly CanvasSurface[];
+    value?: string;
+    onValueChange?: (surfaceId: string) => void;
 });
 
 // @public
@@ -354,6 +356,7 @@ export function ChatManager(input?: ChatManagerProps): JSX.Element;
 
 // @public (undocumented)
 export type ChatManagerProps = ComposerProps & MessageListProps & {
+    disclaimer?: ReactNode;
     a2ui?: ChatOptions["a2ui"];
     streaming?: boolean | undefined;
     mapReasoning?: ChatOptions["mapReasoning"];
@@ -365,6 +368,8 @@ interface ChatOptions {
     a2ui?: TransportSendRequest["a2ui"];
     // (undocumented)
     canvasMode?: "inline" | "docked" | "tabs" | "modal";
+    // (undocumented)
+    icon?: ReactNode;
     // (undocumented)
     mapReasoning?: ((effort: NonNullable<ModelParameters["reasoningEffort"]>, modelId: string | null) => Record<string, JsonValue>) | undefined;
     // (undocumented)
@@ -378,9 +383,24 @@ interface ChatOptions {
     // (undocumented)
     streaming?: boolean | undefined;
     // (undocumented)
+    surfaceTitle?: ((surfaceId: string) => string) | undefined;
+    // (undocumented)
     title?: string | undefined;
     // (undocumented)
     toolRenderers?: ToolRendererRegistry | undefined;
+}
+
+// @public
+export type ChatSuggestion = string | {
+    label: string;
+    prompt: string;
+};
+
+// @public
+export interface ChatWelcome {
+    // (undocumented)
+    description?: ReactNode;
+    title?: ReactNode;
 }
 
 // @public (undocumented)
@@ -424,7 +444,9 @@ export interface ComposerProps extends ManagerCustomization {
     acceptedFileTypes?: readonly string[] | string;
     attachments?: boolean;
     modelSelector?: boolean | ModelSelectorProps;
+    placeholder?: string | undefined;
     showVoiceLabel?: boolean;
+    suggestions?: readonly ChatSuggestion[] | undefined;
     voiceInput?: boolean | ComponentType<VoiceInputProps>;
 }
 
@@ -611,7 +633,11 @@ export interface LayoutShellProps {
     defaultOpen?: boolean;
     // (undocumented)
     dockPosition?: DockPosition;
+    headerActions?: ReactNode;
+    // (undocumented)
+    headerClassName?: string | undefined;
     host?: ReactNode;
+    icon?: ReactNode;
     // (undocumented)
     mode?: ChatDisplayMode;
     // (undocumented)
@@ -619,6 +645,7 @@ export interface LayoutShellProps {
     // (undocumented)
     open?: boolean;
     sessions?: ReactNode;
+    subtitle?: ReactNode;
     // (undocumented)
     title?: string;
     trigger?: ReactElement;
@@ -650,7 +677,7 @@ export interface MessageErrorBoundaryProps {
 export function MessageItem(input: MessageItemProps): JSX.Element | null;
 
 // @public (undocumented)
-export interface MessageItemProps extends MessageListProps {
+export interface MessageItemProps extends Omit<MessageListProps, "welcome"> {
     // (undocumented)
     messageId: string;
 }
@@ -660,11 +687,17 @@ export function MessageList(custom?: MessageListProps): JSX.Element;
 
 // @public (undocumented)
 export interface MessageListProps extends ManagerCustomization {
+    assistantAvatar?: ReactNode;
+    assistantName?: string | undefined;
     showEditLabel?: boolean;
     showJumpLabel?: boolean | undefined;
     showReasoningAfterGeneration?: boolean | undefined;
     showToolCalls?: boolean;
     toolCallConfig?: ToolCallCustomizationConfig | undefined;
+    // (undocumented)
+    userAvatar?: ReactNode;
+    userName?: string | undefined;
+    welcome?: ChatWelcome | undefined;
 }
 
 // @public (undocumented)
@@ -925,7 +958,7 @@ type OmniChatAction = ToolAction | {
 };
 
 // @public
-export type OmniChatClassNames = Record<Uncapitalize<keyof OmniChatSlotComponents> | "chatManager" | "sessionManager" | "sessionPanel" | "sessionList" | "sessionRow" | "modelPanel" | "modelSearch" | "modelSwitch" | "attachments", string>;
+export type OmniChatClassNames = Record<Uncapitalize<keyof OmniChatSlotComponents> | "header" | "suggestions" | "disclaimer" | "chatManager" | "sessionManager" | "sessionPanel" | "sessionList" | "sessionRow" | "modelPanel" | "modelSearch" | "modelSwitch" | "attachments", string>;
 
 // @public (undocumented)
 export interface OmniChatConfig extends Partial<OmniChatStoreConfig>, Pick<ThemeScopeProps, "theme" | "seed"> {
@@ -969,9 +1002,10 @@ export interface OmniChatMiddleware {
 }
 
 // @public (undocumented)
-export interface OmniChatProps extends ChatManagerProps, Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "a2uiClassNames" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">, Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "open" | "defaultOpen" | "onOpenChange"> {
+export interface OmniChatProps extends ChatManagerProps, Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "a2uiClassNames" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">, Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "subtitle" | "icon" | "headerActions" | "open" | "defaultOpen" | "onOpenChange"> {
     // (undocumented)
     a2uiCanvasMode?: NonNullable<ChatOptions["canvasMode"]>;
+    a2uiSurfaceTitle?: (surfaceId: string) => string;
     // (undocumented)
     defaultModelId?: string;
     // (undocumented)
@@ -984,6 +1018,7 @@ export interface OmniChatProps extends ChatManagerProps, Pick<OmniChatConfig, "t
     };
     // (undocumented)
     sessionVariant?: SessionManagerProps["variant"] | "none";
+    showHeader?: boolean;
     // (undocumented)
     theme?: ThemeConfig | Theme;
     // (undocumented)
@@ -1104,6 +1139,8 @@ export interface OmniChatSlotComponents {
     SessionToolbar: ComponentType<Container>;
     // (undocumented)
     StopButton: Action$1;
+    // (undocumented)
+    Suggestion: Action$1;
     // (undocumented)
     ToolActivity: ComponentType<ToolActivityProps>;
     // (undocumented)

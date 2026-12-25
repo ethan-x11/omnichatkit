@@ -16,9 +16,9 @@ import { AttachmentCard } from "./attachment";
 import { ChatOptionsContext } from "./options";
 import { startTurn, textOf } from "./turn";
 
-function TypingIndicator() {
+function TypingIndicator({ name }: { name: string }) {
   const { preset } = useOmniMotion();
-  return <span role="status" aria-label="Assistant is typing" data-slot="oc-typing" data-motion={preset}>
+  return <span role="status" aria-label={name + " is typing"} data-slot="oc-typing" data-motion={preset}>
     <i /><i /><i />
   </span>;
 }
@@ -51,7 +51,8 @@ export function ReasoningBlock({ part, className }: { part: Reasoning; className
 }
 
 export function MessageItem({ messageId, components = {}, classNames: names = {}, showEditLabel,
-  showToolCalls = true, toolCallConfig, showReasoningAfterGeneration = true }: MessageItemProps) {
+  showToolCalls = true, toolCallConfig, showReasoningAfterGeneration = true,
+  assistantName = "Assistant", userName, assistantAvatar, userAvatar }: MessageItemProps) {
   const { MessageAvatar, MessageHeader, MessageText, ToolActivity, ReasoningBlock: Reasoning = ReasoningBlock,
     Attachment = AttachmentCard, MessageActions = "div", EditButton = "button", CopyButton = "button" } = components;
   const runtime = useOmniChat();
@@ -83,13 +84,15 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
       setCopied(false);
     }
   }
-  const label = user ? "You" : role === "assistant" ? "Assistant" : role;
+  const label = user ? userName || "You" : assistant ? assistantName : role;
+  const avatar = user ? userAvatar : assistant && assistantAvatar;
   function branch(id: string | null) {
     if (id) runtime.store.dispatch({ type: "branch/switch", messageId: id });
   }
   const bubble = <div data-slot="oc-message-bubble">
-    {(!user || MessageHeader || MessageAvatar) && <strong className={names.messageHeader}>
-      {MessageAvatar && <MessageAvatar className={names.messageAvatar} message={message} />}
+    {(!user || MessageHeader || MessageAvatar || userName || avatar) && <strong className={names.messageHeader}>
+      {MessageAvatar ? <MessageAvatar className={names.messageAvatar} message={message} /> :
+        avatar && <span data-slot="oc-message-avatar" className={names.messageAvatar} aria-hidden>{avatar}</span>}
       {MessageHeader ? <MessageHeader message={message}>{label}</MessageHeader> : label}
     </strong>}
     {typeof edit === "string" ? <form onSubmit={event => {
@@ -137,12 +140,13 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
           }
           case "a2ui-surface": return (options.canvasMode ? options.canvasMode === "inline" || options.canvasMode === "modal"
             : part.placement === "inline") && <A2UICanvas key={part.id} processor={runtime.processor}
-              mode={options.canvasMode === "modal" ? "modal" : "inline"} surfaceId={part.surfaceId} />;
+              mode={options.canvasMode === "modal" ? "modal" : "inline"} surfaceId={part.surfaceId}
+              title={options.surfaceTitle?.(part.surfaceId) ?? "Canvas"} />;
           case "error": return <div key={part.id} role="alert">{part.message}</div>;
         }
       })}
       {/* A reply can pause between its parts, for example while a tool runs. An approval waits for the user instead. */}
-      {assistant && (pending ? !callsByIndex.some(call => call?.status === "awaiting-approval") && <TypingIndicator /> :
+      {assistant && (pending ? !callsByIndex.some(call => call?.status === "awaiting-approval") && <TypingIndicator name={assistantName} /> :
         !parts.length && <div>No response</div>)}
     </>}
   </div>;

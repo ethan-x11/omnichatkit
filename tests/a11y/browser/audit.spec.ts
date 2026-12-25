@@ -78,6 +78,24 @@ for (const theme of themes) {
     }
   });
 
+  test(`${theme} branded chat has no violations`, async ({ page }) => {
+    for (const display of ["embedded", "floating"]) {
+      await open(page, { theme, display, brand: "" });
+      if (display === "floating") {
+        await audit(page);
+        await button(page, "Open Rail assistant").click();
+      }
+      await expect(page.getByRole("group", { name: "Suggestions" })).toBeVisible();
+      await audit(page);
+      await button(page, "Plan").click();
+      await expect(page.getByRole("status", { name: "Rail assistant is typing" })).toBeVisible();
+      for (let step = 0; step < 3; step++) await release(page);
+      await expect(button(page, "Show platform")).toBeVisible();
+      await expect(page.getByRole("article", { name: "Sam" })).toBeVisible();
+      await audit(page);
+    }
+  });
+
   test(`${theme} Basic Catalog has no violations with failed checks and an open modal`, async ({ page }) => {
     await open(page, { theme, view: "catalog" });
     await expect(page.getByText("Enter a passenger name")).toBeVisible();

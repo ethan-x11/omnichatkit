@@ -85,6 +85,18 @@ for (const protocol of protocols) {
   });
 }
 
+test("a starter prompt opens one saved chat that keeps its later turns", async ({ page, backend }) => {
+  await backend.open({ sessions: "", titles: "", suggestions: "" });
+  await page.getByRole("button", { name: "Plan a trip" }).dblclick();
+  await expect(replies(page)).toContainText(["You said Autumn in Nara."]);
+  await expect(row(page, "Autumn by train")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Suggestions" })).toHaveCount(0);
+  await send(page, "Osaka");
+  await expect.poll(async () => (await backend.sessions()).map(thread => thread.messages.length)).toEqual([4]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect((await backend.log("sessions")).filter(entry => entry.method === "POST" && !entry.path?.includes("messages"))).toHaveLength(1);
+});
+
 test("a rename on another device wins over a title that arrives later", async ({ page, backend }) => {
   await backend.open({ sessions: "", titles: "" });
   await send(page, "Osaka");

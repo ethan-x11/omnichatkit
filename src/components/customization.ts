@@ -11,7 +11,21 @@ export interface ManagerCustomization {
   classNames?: Partial<OmniChatClassNames>;
 }
 
+/** A starter prompt. Use an object to show a shorter label than the message it sends. */
+export type ChatSuggestion = string | { label: string; prompt: string };
+
+/** Text of an empty chat. */
+export interface ChatWelcome {
+  /** Defaults to “Start a conversation”. */
+  title?: ReactNode;
+  description?: ReactNode;
+}
+
 export interface ComposerProps extends ManagerCustomization {
+  /** Hint in the empty message field. Defaults to “Write a message…”. Models without text input show “Attach a file”. */
+  placeholder?: string | undefined;
+  /** Starter prompts above an empty message field in an empty chat. Selecting one sends it with any attached files. */
+  suggestions?: readonly ChatSuggestion[] | undefined;
   /** Show the file picker. Defaults to enabled only when acceptedFileTypes is supplied. */
   attachments?: boolean;
   /** Pass VoiceInput from omnichatkit/ui or enable a custom components.VoiceInput slot with true. */
@@ -25,6 +39,15 @@ export interface ComposerProps extends ManagerCustomization {
 }
 
 export interface MessageListProps extends ManagerCustomization {
+  /** Replaces the text of an empty chat. The EmptyState slot takes precedence. */
+  welcome?: ChatWelcome | undefined;
+  /** Shown above replies and read by screen readers. Defaults to “Assistant”. */
+  assistantName?: string | undefined;
+  /** Shown above user messages, which have no name line by default. Screen readers hear “You” without it. */
+  userName?: string | undefined;
+  /** Decorative image beside the name. The MessageAvatar slot takes precedence. */
+  assistantAvatar?: ReactNode;
+  userAvatar?: ReactNode;
   /** Show the jump button's text beside the down arrow. */
   showJumpLabel?: boolean | undefined;
   /** Keep the Thought disclosure after generation. Defaults to true. Does not change storage or inference. */
@@ -37,7 +60,7 @@ export interface MessageListProps extends ManagerCustomization {
   showEditLabel?: boolean;
 }
 
-export interface MessageItemProps extends MessageListProps {
+export interface MessageItemProps extends Omit<MessageListProps, "welcome"> {
   messageId: string;
 }
 
@@ -96,6 +119,7 @@ export interface OmniChatSlotComponents {
   CopyButton: Action;
   Attachment: ComponentType<Styled & { file: Extract<MessagePart, { type: "attachment" }>; remove?: () => void }>;
   Composer: ComponentType<ComposerProps>;
+  Suggestion: Action;
   ComposerInput: ComponentType<TextareaProps>;
   ComposerToolbar: ComponentType<Container>;
   AttachButton: Action;
@@ -118,5 +142,5 @@ export interface OmniChatSlotComponents {
 
 /** Keys mirror the component slots in lower camel case, plus the outer containers. */
 export type OmniChatClassNames = Record<Uncapitalize<keyof OmniChatSlotComponents> |
-  "chatManager" | "sessionManager" | "sessionPanel" | "sessionList" | "sessionRow" |
+  "header" | "suggestions" | "disclaimer" | "chatManager" | "sessionManager" | "sessionPanel" | "sessionList" | "sessionRow" |
   "modelPanel" | "modelSearch" | "modelSwitch" | "attachments", string>;

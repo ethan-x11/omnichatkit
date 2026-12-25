@@ -1,6 +1,6 @@
 import { Slot, Slottable } from "@radix-ui/react-slot";
 import {
-  useId, useRef, useState, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode, type Ref,
+  useId, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode, type Ref,
 } from "react";
 import { twMerge } from "tailwind-merge";
 import { usePopup, type OverlayProps } from "./overlays";
@@ -63,6 +63,12 @@ export function TabPanels({
     if (value === undefined) setLocal(item.value);
     onValueChange?.(item.value);
   }
+  const current = split ? -1 : items.findIndex(item => item === active);
+  // A new value can hide the panel that holds the focus. Hand it to the open tab instead of losing it to the page.
+  useLayoutEffect(() => {
+    if (document.activeElement?.closest("[role=tabpanel][hidden]")?.id.startsWith(id + "-panel-"))
+      document.getElementById(id + "-tab-" + String(current))?.focus();
+  }, [id, current]);
   return (
     <Root {...props} data-slot="oc-tabs" data-orientation={orientation} className={twMerge(className)}>
       {asChild && <Slottable>{children}</Slottable>}

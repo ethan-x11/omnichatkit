@@ -25,7 +25,13 @@ export type A2UICanvasProps = Common & (
   | { mode: "docked"; surfaceId: string; children: ReactNode }
   | ({ mode: "modal"; surfaceId: string; trigger?: ReactNode }
     & Pick<DialogProps, "open" | "defaultOpen" | "onOpenChange">)
-  | { mode: "tabs"; surfaces: readonly CanvasSurface[] }
+  | {
+    mode: "tabs";
+    surfaces: readonly CanvasSurface[];
+    /** Surface ID of the open tab. The user switches freely without it. */
+    value?: string;
+    onValueChange?: (surfaceId: string) => void;
+  }
 );
 
 function Dock({ title, host, children }: { title: string; host: ReactNode; children: ReactNode }) {
@@ -121,7 +127,9 @@ export function A2UICanvas(props: A2UICanvasProps) {
   if (!current) return null;
   switch (props.mode) {
     case "tabs":
-      return <Tabs label={title} items={items} data-slot-canvas="tabs" />;
+      return <Tabs label={title} items={items} data-slot-canvas="tabs"
+        {...(props.value !== undefined && { value: props.value })}
+        {...(props.onValueChange && { onValueChange: props.onValueChange })} />;
     case "modal":
       return <Dialog data-a2ui="Modal" title={title} trigger={props.trigger ?? title}
         {...(props.open !== undefined && { open: props.open })}

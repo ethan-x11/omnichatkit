@@ -39,6 +39,31 @@ test("server snapshots expose native editors, accessible bounds and safe initial
   expect(html(<DateTimeInput {...date} enableDate enableTime />)).toContain('value="2026-12-25T09:15"');
 });
 
+test("date fields take the parts they can show and leave out what a browser would reject", () => {
+  const { props } = setup();
+  const read = (mode: "date" | "time" | "both", value: string, min: string, max: string) => {
+    render(<DateTimeInput {...props} label="When" value={value} min={min} max={max}
+      enableDate={mode !== "time"} enableTime={mode !== "date"} />);
+    const input = screen.getByLabelText<HTMLInputElement>("When");
+    const shown = [input.value, input.min, input.max];
+    cleanup();
+    return shown;
+  };
+  expect(read("date", "2027-03-14T09:30:00Z", "2027-03-01T08:00:00Z", "2027-03-31"))
+    .toEqual(["2027-03-14", "2027-03-01", "2027-03-31"]);
+  expect(read("time", "2027-03-14T09:30:00Z", "08:00:00Z", "2027-03-31T18:00:00+05:30"))
+    .toEqual(["09:30:00", "08:00:00", "18:00:00"]);
+  // A plain date starts at midnight, but as a maximum it includes the whole day.
+  expect(read("both", "2027-03-14", "2027-03-01", "2027-03-31"))
+    .toEqual(["2027-03-14T00:00", "2027-03-01T00:00", "2027-03-31T23:59"]);
+  for (const value of ["2027-03-14T09:30+0530", "2027-03-14t09:30z", "2027-03-14 09:30:00.000000+00"]) {
+    expect(read("both", value, "", "")[0], value).toBe("2027-03-14T09:30");
+  }
+  // Chromium accepts six-digit years, so a field must not clear itself while one is typed.
+  expect(read("date", "20270-03-14", "", "")[0]).toBe("20270-03-14");
+  expect(read("both", "soon", "", "")[0]).toBe("");
+});
+
 test("server buttons are blocked during checks and choice variants reflect their selections", () => {
   const { props } = setup();
   const action = { event: { name: "save" } };

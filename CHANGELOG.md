@@ -1,5 +1,36 @@
 # omnichatkit
 
+## 1.3.0
+
+### Minor Changes
+
+- Added props for your brand and text, so a finished chat needs no custom components.
+  
+  - `subtitle`, `icon` and `headerActions` join `title` in the header. The icon also appears on the built-in open button and the welcome screen. An embedded chat shows the header when you set any of the three; `showHeader` turns it on or off.
+  - `welcome` replaces "Start a conversation", and `suggestions` adds starter prompts that send with one click.
+  - `placeholder` sets the hint in the message field, and `disclaimer` adds small print below it.
+  - `assistantName`, `userName`, `assistantAvatar` and `userAvatar` label messages, also for screen readers.
+  - `a2uiSurfaceTitle` names A2UI surfaces in tabs and dialogs, where users saw surface IDs or "Canvas".
+  - New `header`, `suggestions` and `disclaimer` keys in `classNames`, and a `Suggestion` slot in `components`.
+  
+  All of these are optional, and chats that set none of them look the same as before. `ChatManager`, `Composer`, `MessageList`, `MessageItem` and `LayoutShell` accept the matching props in custom layouts.
+  
+  `A2UICanvas` accepts `value` and `onValueChange` in `tabs` mode, so you can choose the open tab. It no longer resubscribes its surfaces when only their titles or the `surfaces` array change.
+
+### Patch Changes
+
+- Fixed panels and surfaces that stayed closed.
+  
+  - `defaultOpen` now applies when `display` changes from `embedded` to a panel.
+  - With `a2uiCanvasMode="tabs"`, a new surface opens its tab. A tab the user picks stays open until another surface arrives.
+  - When `Tabs` hides the panel that holds the keyboard focus, the focus moves to the open tab instead of being lost.
+
+- Fixed A2UI dates that differed between a date field and the text beside it.
+  
+  - `formatDate` shows an ISO date and time as the agent wrote it, like `DateTimeInput` and A2UI's official renderers. Before, `2027-03-14T19:00:00Z` moved to the user's time zone, and a plain date could appear a day early.
+  - To show the user's local time, send the time with the user's UTC offset, or pass `formatDate` a number of milliseconds.
+  - `DateTimeInput` no longer stays empty when a value has parts it doesn't edit, an offset such as `+0530`, or more than three digits after the seconds. `min` and `max` accept the same values.
+
 ## 1.2.0
 
 ### Minor Changes

@@ -95,6 +95,46 @@ test("keyboard focus returns to the composer when a focused chat control disappe
   await expect(composer(page)).toBeFocused();
 });
 
+test("a starter prompt can be sent with the keyboard and hands focus to the composer", async ({ page }) => {
+  await open(page, { brand: "" });
+  await button(page, "Help").focus();
+  const last = button(page, "Book a seat");
+  for (let press = 0; press < 20 && !await last.evaluate(node => node === document.activeElement); press++) await page.keyboard.press("Tab");
+  await expect(last).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(button(page, "Plan")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button(page, "Stop")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Suggestions" })).toHaveCount(0);
+  await expect(composer(page)).toBeFocused();
+});
+
+test("a new surface opens its tab and takes the focus from the one it replaces", async ({ page }) => {
+  await open(page, { canvas: "tabs" });
+  const surfaces = page.locator('[data-slot-canvas="tabs"]');
+  const tabs = surfaces.getByRole("tab");
+  const canvas = page.getByRole("tab", { name: "Canvas" });
+  await send(page, "Plan");
+  for (let step = 0; step < 3; step++) await release(page);
+  await expect(tabs.or(canvas).first()).toBeVisible();
+  // Narrow layouts keep the surfaces behind the Canvas tab.
+  const narrow = await canvas.isVisible();
+  if (narrow) await page.getByRole("tab", { name: "Chat" }).click();
+  await send(page, "Plan");
+  await release(page);
+  await release(page);
+  if (narrow) await canvas.click();
+  await expect(tabs).toHaveCount(1);
+  await button(surfaces, "Show platform").focus();
+  await release(page);
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
+  await expect(tabs.last()).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(tabs.first()).toBeFocused();
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+});
+
 test("leaving message editing returns focus to Edit or the composer", async ({ page }) => {
   await open(page);
   await plan(page);

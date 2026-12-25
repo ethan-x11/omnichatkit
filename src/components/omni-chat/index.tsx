@@ -4,16 +4,17 @@ import type { SessionStorageAdapter } from "../../core/sessions/types";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { useOmniChat } from "../../hooks/use-omni-chat";
 import type { Theme, ThemeScopeProps } from "../../ui/theme-scope";
-import { A2UICanvas } from "../a2ui-canvas";
 import { useWorkspace } from "../a2ui-canvas/surface";
 import { ChatManager, type ChatManagerProps } from "../chat-manager";
 import { ChatOptionsContext, type ChatOptions } from "../chat-manager/options";
 import { LayoutShell, type ChatDisplayMode, type LayoutShellProps } from "../layout-shell";
+import { Heading } from "../layout-shell/heading";
 import { OmniChatProvider, type OmniChatConfig } from "../provider";
 import { SessionManager, type SessionManagerProps } from "../session-manager";
 import type { ToolRendererRegistry } from "../tools/customization";
 import { DockedSurfaces } from "./docked-surfaces";
 import { useSessionTitle, type SessionTitleGenerator } from "./session-title";
+import { TabbedSurfaces } from "./tabbed-surfaces";
 
 export interface ThemeConfig {
   mode?: Theme;
@@ -22,7 +23,8 @@ export interface ThemeConfig {
 
 export interface OmniChatProps extends ChatManagerProps,
   Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "a2uiClassNames" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">,
-  Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "open" | "defaultOpen" | "onOpenChange"> {
+  Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "subtitle" | "icon" | "headerActions" |
+    "open" | "defaultOpen" | "onOpenChange"> {
   ref?: Ref<HTMLDivElement>;
   display?: ChatDisplayMode;
   theme?: ThemeConfig | Theme;
@@ -34,6 +36,10 @@ export interface OmniChatProps extends ChatManagerProps,
   generateTitle?: boolean | SessionTitleGenerator;
   toolRenderers?: ToolRendererRegistry;
   a2uiCanvasMode?: NonNullable<ChatOptions["canvasMode"]>;
+  /** Names a surface in tabs and dialogs and while it loads. Tabs show the surface ID by default. */
+  a2uiSurfaceTitle?: (surfaceId: string) => string;
+  /** Embedded chats show a header when subtitle, icon or headerActions is set. Panels always keep theirs. */
+  showHeader?: boolean;
 }
 
 function useCanvas(mode: ChatOptions["canvasMode"]) {
@@ -49,8 +55,8 @@ function useCanvas(mode: ChatOptions["canvasMode"]) {
   if (mode === "inline" || mode === "modal") return undefined;
   const live = surfaces.filter((_, index) => snapshots[index]);
   if (!live.length) return null;
-  return mode === "tabs" ? <A2UICanvas mode="tabs" surfaces={surfaces} processor={processor} /> :
-    <DockedSurfaces processor={processor} surfaces={live} />;
+  const Surfaces = mode === "tabs" ? TabbedSurfaces : DockedSurfaces;
+  return <Surfaces processor={processor} surfaces={live} />;
 }
 
 function Workspace({ source, config }: { source: SessionStorageAdapter | undefined; config: OmniChatProps }) {
@@ -58,7 +64,8 @@ function Workspace({ source, config }: { source: SessionStorageAdapter | undefin
   const storage = useMemo(() => source && wrapStorage(source), [source, wrapStorage]);
   const { display = "embedded", sessionVariant = storage ? "inline-drawer" : "none", toolRenderers,
     a2uiCanvasMode = "inline", defaultModelId, components, classNames, modelSelector, attachments,
-    acceptedFileTypes, voiceInput, showVoiceLabel, showEditLabel = false, showToolCalls = true, toolCallConfig } = config;
+    acceptedFileTypes, voiceInput, showVoiceLabel, showEditLabel = false, showToolCalls = true, toolCallConfig,
+    title, subtitle, icon, headerActions, showHeader = !!(subtitle || icon || headerActions), a2uiSurfaceTitle } = config;
   const canvas = useCanvas(a2uiCanvasMode);
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState<() => void>();
@@ -110,13 +117,19 @@ function Workspace({ source, config }: { source: SessionStorageAdapter | undefin
     streaming={config.streaming} mapReasoning={config.mapReasoning} a2ui={config.a2ui} showJumpLabel={config.showJumpLabel}
     showReasoningAfterGeneration={config.showReasoningAfterGeneration}
     showEditLabel={showEditLabel} {...(modelSelector && { modelSelector })}
+    welcome={config.welcome} suggestions={config.suggestions} placeholder={config.placeholder} disclaimer={config.disclaimer}
+    assistantName={config.assistantName} userName={config.userName}
+    assistantAvatar={config.assistantAvatar} userAvatar={config.userAvatar}
     {...(attachments !== undefined && { attachments })} {...(acceptedFileTypes !== undefined && { acceptedFileTypes })}
     {...(voiceInput && { voiceInput })} {...(showVoiceLabel && { showVoiceLabel })} />;
   const panes = { sessions, canvas };
-  return <ChatOptionsContext value={{ title: config.title, toolRenderers, canvasMode: a2uiCanvasMode, storage, saving, retry,
+  const headerClassName = classNames?.header;
+  return <ChatOptionsContext value={{ title, icon, surfaceTitle: a2uiSurfaceTitle, toolRenderers, canvasMode: a2uiCanvasMode, storage, saving, retry,
     ...(storage && { save: (id, replyOnly) => { save(id, replyOnly); void nameSession(id); } }) }}>
-    {display === "embedded" ? <LayoutShell {...panes}>{chat}</LayoutShell> :
-      <LayoutShell mode={display} {...config}><LayoutShell {...panes}>{chat}</LayoutShell></LayoutShell>}
+    {display === "embedded" && showHeader && <Heading {...{ title, subtitle, icon, headerActions, headerClassName }} />}
+    {/* React keeps the open state when display changes, so an embedded chat must carry defaultOpen for a later panel. */}
+    {display === "embedded" ? <LayoutShell {...panes} defaultOpen={config.defaultOpen ?? false}>{chat}</LayoutShell> :
+      <LayoutShell mode={display} {...config} headerClassName={headerClassName}><LayoutShell {...panes}>{chat}</LayoutShell></LayoutShell>}
   </ChatOptionsContext>;
 }
 

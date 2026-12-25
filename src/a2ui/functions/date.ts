@@ -1,7 +1,25 @@
-/** The TR35 field inventory declared by the v1.0 Basic Catalog. */
+/** Splits an ISO 8601 value as written. Date text and date fields share it, so both show the same time in every zone. */
+export function splitIso(value: string) {
+  const [, date = "", time = "", offset = ""] =
+    /^(?:(\d{4,}-\d\d-\d\d)(?:[T ]|$))?(?:(\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?)(Z|[+-]\d\d(?::?\d\d)?)?)?$/iu
+      .exec(value.replace(/(\.\d{3})\d+/u, "$1")) ?? [];
+  return { date, time, offset };
+}
+
+/**
+ * The TR35 field inventory declared by the v1.0 Basic Catalog.
+ * ISO strings read as written, as in the official A2UI renderers. Numbers are moments in the user's zone.
+ * An explicit `timeZone` converts numbers and strings with an offset.
+ */
 export function formatDate(value: unknown, pattern: string, locale?: string, timeZone?: string): string {
   if (typeof value !== "number" && typeof value !== "string") throw new TypeError("Expected timestamp");
-  const date = new Date(value);
+  let date = new Date(value);
+  const iso = splitIso(String(value));
+  // `Date` reads only four-digit years in this form.
+  if (iso.date.length === 10 && !(timeZone && iso.offset)) {
+    date = new Date(`${iso.date}T${iso.time || "00:00"}Z`);
+    timeZone = "UTC";
+  }
   const fields = new Map<string, string>();
   function parts(options: Intl.DateTimeFormatOptions) {
     return new Intl.DateTimeFormat(locale, { ...options, timeZone, calendar: "gregory" }).formatToParts(date);
