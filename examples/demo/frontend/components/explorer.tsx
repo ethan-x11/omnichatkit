@@ -6,9 +6,11 @@ import {ArrowUpRight, Braces, Search} from "lucide-react";
 import entries from "@/generated/entries.json";
 import dashboard from "@/generated/dashboard.json";
 import {gallery} from "@/lib/simulation";
+import {protocols} from "@/lib/protocols";
 import {Primitive,Preview} from "./preview";
 import {Button} from "./ui/button";
 import {CopyButton} from "./copy";
+import {ProtocolLink} from "./protocol-link";
 
 const examples=[...gallery,{slug:"analytics",name:"Support dashboard",description:"Custom analytics catalog · Demo extension",messages:dashboard}];
 const guides=["10-chat-components","15-core-and-a2ui-engine","15-core-and-a2ui-engine","14-a2ui-basic-catalog","12-ui-primitives","13-motion","08-server-and-macros"];
@@ -31,7 +33,7 @@ export function ExplorerFrame({children}:{children:ReactNode}){
   const match=(value:string)=>value.toLowerCase().includes(query.trim().toLowerCase());
   const matches=entries.flatMap(e=>e.symbols.filter(s=>match(s.name)).map(s=>({from:e.name,label:s.name})));
   return <div className="work">
-    <div className="workhead"><div><span className="eyebrow">omnichatkit / 1.0.0</span><h1>Package Explorer</h1></div>
+    <div className="workhead"><div><span className="eyebrow">omnichatkit / v1</span><h1>Package Explorer</h1></div>
       <label className="search"><Search size={17}/><input type="search" placeholder="Search exports and examples" value={query} onChange={e=>filter(e.target.value)}/></label></div>
     <div className="columns">
       <aside className="directory"><h3>Entry points · {entries.length}</h3>{entries.filter(e=>match(e.name)).map(e=>
@@ -52,9 +54,10 @@ export function Explorer(){
   const index=entries.indexOf(entry);
   const css=entry.name.endsWith(".css");
   const guide=guides[index]??(css?"02-layouts-and-theming":"07-adapters");
+  const protocol=entry.name.startsWith("omnichatkit/a2ui")?"A2UI":entry.name==="omnichatkit/adapters/ag-ui"?"AG-UI":undefined;
   const example=item??(index===3 && symbol?gallery.find(e=>JSON.stringify(e.messages).includes('"component":"'+symbol.name+'"')):null);
   return <article className="reference">
-    {item?<><span className="eyebrow">A2UI 1.0 / {item.slug==="analytics"?"Custom":"Basic Catalog"}</span>
+    {item?<><span className="eyebrow"><ProtocolLink to="A2UI">A2UI 1.0</ProtocolLink> / {item.slug==="analytics"?"Custom":"Basic Catalog"}</span>
       <h2>{item.name}</h2><p>{item.description}</p>
       <Button asChild variant="outline"><Link href={item.slug==="analytics"?"/demo?example=analytics":"/demo?example="+item.slug}>Open in playground <ArrowUpRight/></Link></Button>
       <Preview key={item.slug} example={item}/>
@@ -64,6 +67,7 @@ export function Explorer(){
       <p>{symbol?.summary||descriptions[index]||(css?"Scoped stylesheet and theme assets.":"Protocol adapter for streaming conversations.")}</p>
       <Link className="textlink" href={"/docs/"+(symbol?.name.startsWith("use")?"11-hooks":guide)}>Read the guide ↗</Link>
       {index===0&&<Link className="textlink" href="/demo">Try live chat ↗</Link>}
+      {protocol&&<a className="textlink" href={protocols[protocol]}>About {protocol} ↗</a>}
       <Code code={css?'import "'+entry.name+'";':'import '+(symbol?.typeOnly?'type ':'')+'{ '+(symbol?.name??entry.symbols.find(s=>!s.typeOnly)?.name)+' } from "'+entry.name+'";'}/>
       {symbol?<>{index===4&&<Primitive name={symbol.name}/>}
       {example&&<Preview key={example.slug} example={example}/>}<h3>Declaration</h3><Code code={symbol.signature}/></>:

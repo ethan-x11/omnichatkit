@@ -1,5 +1,6 @@
 import examples from "@/generated/examples.json";
 import dashboard from "@/generated/dashboard.json";
+import {protocols} from "./protocols";
 
 export type Example={name:string;description:string;slug:string;messages:Record<string,unknown>[]};
 export const gallery: Example[]=examples;
@@ -111,7 +112,7 @@ function frames({messages,runId,threadId,forwardedProps}:Turn){
     text(weather?"Here’s a **sample forecast** for Austin.":"Try the validation rules with fictional contact details.");
     render(gallery.find(e=>e.slug===(weather?"weather-current":"advanced-form-validator"))!.messages);
   }else if(/omnichat|hello|^hi\b|stream|markdown/.test(input)){
-    text("**OmniChatKit** is a React toolkit for AI chat. This response is streaming through its AG-UI adapter.\n\n- Render interactive forms with **A2UI 1.0**\n- Inspect tool calls as they run\n- Try **Reserve two seats** to approve or reject an action");
+    text(`**OmniChatKit** is a React toolkit for AI chat. This response is streaming through its [AG-UI](${protocols["AG-UI"]}) adapter.\n\n- Render interactive forms with [A2UI 1.0](${protocols["A2UI"]})\n- Inspect tool calls as they run\n- Try **Reserve two seats** to approve or reject an action`);
   }else{
     text("This is a scripted demo. Try **weather in Austin**, **create a registration form**, **build a dashboard**, or choose a Basic Catalog example.");
   }

@@ -8,6 +8,7 @@ import { ArrowUpRight, Brain, SlidersHorizontal, RefreshCw, RotateCcw, Trash2 } 
 import { gallery, mediaPolicy, promptFor, prompts, simulate } from "@/lib/simulation";
 import { signal } from "@/lib/companion";
 import { analytics } from "./analytics";
+import { ProtocolLink } from "./protocol-link";
 import { BrandMark, repo, useAccent, useTheme } from "./shell";
 import { accentSeed } from "@/lib/palette";
 import { useBackend } from "@/lib/backend";
@@ -208,7 +209,7 @@ export function Playground() {
         <Select title="Theme" value={theme} change={setTheme} options={["site", "dark", "light", "high-contrast"]} />
         <Select title="Motion" value={motion} change={preset} options={["fluid", "snappy", "minimal", "none"]} />
         <label>Accent<input type="range" value={accent} min="0" max="359" onChange={e => setCustomHue(Number(e.target.value))} /></label>
-        <p>Use Edit or Regenerate on a message to branch. Try Approval to review a tool call.</p>
+        <p>Use Edit or Regenerate on a message to branch. Try Approval to review a tool call. Interfaces arrive as <ProtocolLink to="A2UI" /> messages, and replies stream over <ProtocolLink to="AG-UI" />.</p>
         <details open><summary>Surface data</summary><pre>{model || "No active surface"}</pre></details>
         <details open><summary>A2UI messages</summary><pre>{surface.length ? JSON.stringify(surface, null, 2) : "Waiting for a surface"}</pre></details>
         <details open><summary>AG-UI stream events</summary><pre>{events.join("\n") || "Waiting for a prompt"}</pre></details>

@@ -9,6 +9,8 @@ import {Brand,repo} from "./shell";
 import {InkTrail} from "./ink-trail";
 import {Doodles,Poster,Underline} from "./doodles";
 import {CopyButton} from "./copy";
+import {protocols} from "@/lib/protocols";
+import {ProtocolLink} from "./protocol-link";
 
 const Sculpture=dynamic(()=>import("./sculpture"),{ssr:false});
 const GallerySample=dynamic(()=>import("./sample").then(m=>m.Sample));
@@ -20,10 +22,10 @@ const features=[
   [GitBranch,"Conversation branches","Explore another answer while keeping the original thread intact.","03-sessions-and-models"],
   [Box,"Flexible layouts","Switch between six layouts, from an embedded workspace to a floating assistant.","02-layouts-and-theming"],
 ] as const;
-const layers=[
+const layers:[title:string,text:React.ReactNode][]=[
   ["Your React app","Mount a complete chat or compose your own experience with hooks and UI primitives."],
-  ["OmniChatKit","Manage messages, sessions, streaming, tool approval, and A2UI rendering in one runtime."],
-  ["Transport","Choose AG-UI, A2A, MCP, or Classic to connect the same interface to your agent."],
+  ["OmniChatKit",<>Manage messages, sessions, streaming, tool approval, and <ProtocolLink to="A2UI"/> rendering in one runtime.</>],
+  ["Transport",<>Choose <ProtocolLink to="AG-UI"/>, A2A, MCP, or Classic to connect the same interface to your agent.</>],
   ["Your agents","Run inference and tools on your server. The demo uses FastAPI and LangGraph."],
 ];
 const install="npm install omnichatkit";
@@ -93,7 +95,7 @@ export function Home(){
         </div>
         <div className="footline mono">
           <a href="#features"><ArrowDown size={15}/> Scroll to explore</a>
-          <div>React 19 <b/> TypeScript <b/> A2UI 1.0 <b/> Apache 2.0</div>
+          <div>React 19 <b/> TypeScript <b/> <ProtocolLink to="A2UI">A2UI 1.0</ProtocolLink> <b/> Apache 2.0</div>
         </div>
       </div>
     </section>
@@ -106,9 +108,9 @@ export function Home(){
       <div className="layers">{layers.map(([title],i)=><button key={title} aria-pressed={layer===i} onClick={()=>select(i)}><span className="mono">0{i+1}</span>{title}<ArrowRight/></button>)}</div></div>
     </Reveal>
 
-    <Reveal><div className="split"><div><h2>Mount your first chat</h2><p>Connect an AG-UI endpoint, import the styles and mount the chat.</p>
+    <Reveal><div className="split"><div><h2>Mount your first chat</h2><p>Connect an <ProtocolLink to="AG-UI"/> endpoint, import the styles and mount the chat.</p>
       <Button asChild><Link href="/docs/01-getting-started">Read the guide <ArrowRight/></Link></Button></div>
       <div className="codebox"><div><Braces size={16}/> Chat.tsx <CopyButton text={snippet}/></div><pre>{snippet}</pre></div></div></Reveal>
-    <footer className="wrap"><Brand/><Link href="/explorer">Package Explorer</Link><Link href="/docs">Docs</Link><Link href="/demo">Playground</Link><a href={repo}>GitHub ↗</a></footer>
+    <footer className="wrap"><Brand/><Link href="/explorer">Package Explorer</Link><Link href="/docs">Docs</Link><Link href="/demo">Playground</Link><a href={protocols["A2UI"]}>A2UI ↗</a><a href={protocols["AG-UI"]}>AG-UI ↗</a><a href={repo}>GitHub ↗</a></footer>
   </>
 }

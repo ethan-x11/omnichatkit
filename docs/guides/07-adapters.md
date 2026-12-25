@@ -2,7 +2,7 @@
 
 [OmniChatKit](../../README.md) · [Documentation](../README.md)
 
-Connect OmniChatKit to AG-UI, A2A v1.0, MCP, Vercel AI SDK / custom Classic endpoints, or implement your own `TransportAdapter`. Every adapter subpath is framework-agnostic with zero React or DOM imports.
+Connect OmniChatKit to [AG-UI](https://docs.ag-ui.com/), A2A v1.0, MCP, Vercel AI SDK / custom Classic endpoints, or implement your own `TransportAdapter`. Every adapter subpath is framework-agnostic with zero React or DOM imports.
 
 ## Contents
 
@@ -27,7 +27,7 @@ Every built-in adapter factory returns a `TransportAdapter` and shares these com
 
 ### AG-UI
 
-Use `createAGUIAdapter` from `omnichatkit/adapters/ag-ui`.
+Use `createAGUIAdapter` from `omnichatkit/adapters/ag-ui`. The [AG-UI documentation](https://docs.ag-ui.com/) describes the protocol itself.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 [OmniChatKit](../../README.md) · [Documentation](../README.md)
 
-Complete schema, dynamic binding, function, React usage, styling, and JSON example reference for all 18 A2UI v1.0 Basic Catalog components and 15 built-in renderer functions exported from `omnichatkit/a2ui/catalog-basic`.
+Complete schema, dynamic binding, function, React usage, styling, and JSON example reference for all 18 [A2UI](https://a2ui.org/) v1.0 Basic Catalog components and 15 built-in renderer functions exported from `omnichatkit/a2ui/catalog-basic`.
 
 ## Contents
 

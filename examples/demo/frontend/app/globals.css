@@ -116,6 +116,9 @@ button:disabled {cursor:default;opacity:.55}
 .codebox pre {overflow:auto;padding:22px;color:var(--a);font-size:13px;line-height:1.8}
 footer {gap:24px;font-size:14px;padding:50px 0;flex-wrap:wrap}
 footer .brand {margin-right:auto}
+.protocol {color:var(--ink);text-decoration:underline;text-decoration-color:color-mix(in oklch,var(--muted) 65%,transparent);text-underline-offset:4px}
+.protocol:hover {color:var(--a);text-decoration-color:currentColor}
+:is(.footline,.eyebrow) .protocol {color:inherit}
 @media(max-width:1000px){
  .bar nav {display:none}
  .bar nav.open {display:grid;position:absolute;left:0;right:0;top:100%;padding:30px 6%;background:var(--panel);border-bottom:1px solid var(--line)}

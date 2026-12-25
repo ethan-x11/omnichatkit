@@ -2,7 +2,7 @@
 
 [OmniChatKit](../../README.md) · [Documentation](../README.md)
 
-Render interactive A2UI v1.0 surfaces inline or in docked, modal, or tabbed canvases; drive full surface lifecycles (inline create, blank/progressive create, incremental component updates, RFC 6901 data model writes and `null` deletions, and idempotent surface deletion); handle actions and bidirectional function calls; promote tool results to surfaces; register custom catalogs; and enforce URL allowlists.
+Render interactive [A2UI](https://a2ui.org/) v1.0 surfaces inline or in docked, modal, or tabbed canvases; drive full surface lifecycles (inline create, blank/progressive create, incremental component updates, RFC 6901 data model writes and `null` deletions, and idempotent surface deletion); handle actions and bidirectional function calls; promote tool results to surfaces; register custom catalogs; and enforce URL allowlists.
 
 ## Contents
 

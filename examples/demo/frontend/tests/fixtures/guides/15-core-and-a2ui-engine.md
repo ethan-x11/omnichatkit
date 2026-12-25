@@ -11,7 +11,7 @@ Reference for the two framework-agnostic, React-free universal packages—`omnic
 
 ## A2UI engine
 
-`omnichatkit/a2ui` works without React, DOM APIs, or a chat UI. OmniChatKit's chat components wire it for you, or you can import it directly to process surfaces from any transport or validate A2UI v1.0 messages on your server with zero runtime `eval`. For wire payloads and behavioral rules of every message type, see [Surface lifecycle operations](05-a2ui-surfaces.md#surface-lifecycle-operations) and [Actions, functions and error envelopes](05-a2ui-surfaces.md#actions-functions-and-error-envelopes).
+`omnichatkit/a2ui` works without React, DOM APIs, or a chat UI. OmniChatKit's chat components wire it for you, or you can import it directly to process surfaces from any transport or validate [A2UI](https://a2ui.org/) v1.0 messages on your server with zero runtime `eval`. For wire payloads and behavioral rules of every message type, see [Surface lifecycle operations](05-a2ui-surfaces.md#surface-lifecycle-operations) and [Actions, functions and error envelopes](05-a2ui-surfaces.md#actions-functions-and-error-envelopes).
 
 | Export | Use |
 | --- | --- |

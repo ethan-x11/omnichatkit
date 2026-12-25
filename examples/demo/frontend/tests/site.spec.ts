@@ -31,6 +31,9 @@ test("navigation, theme and API lookup", async ({ page }) => {
 for (const start of ["/explorer/examples/interactive-button", "/docs/09-troubleshooting"]) test("choosing from the side list keeps its place at " + start, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.goto(start);
+  const title = page.locator(".reference:visible > h2, .prose:visible h1").first();
+  // A guide arrives after its page and makes it taller, which moves the list under the pointer.
+  await expect(title).toBeVisible();
   const list = page.locator(".directory:not(.toc):visible"), place = () => list.evaluate(element => element.scrollTop);
   // Take a link that is already in view, so that clicking it does not scroll the list.
   const next = await list.evaluate(element => {
@@ -45,7 +48,6 @@ for (const start of ["/explorer/examples/interactive-button", "/docs/09-troubles
   await expect(list.locator("[aria-current]")).toHaveAttribute("href", next);
   expect(await place()).toBe(200);
   // The new page still starts at its top, clear of the sticky header.
-  const title = page.locator(".reference:visible > h2, .prose:visible h1").first();
   await expect(title).toBeInViewport({ ratio: 1 });
   expect((await title.boundingBox())!.y).toBeGreaterThan(78);
 });
@@ -199,6 +201,35 @@ test("the 404 page shows a lost bubble that can be found, and the way back", asy
   await page.getByRole("link", { name: "Browse the guides" }).click();
   await expect(page).toHaveURL("/docs");
   await expect(page.getByRole("button", { name: "Tips and guide search" })).toBeVisible();
+});
+
+test("mentions of A2UI and AG-UI lead to their official sites", async ({ page }) => {
+  const a2ui = "https://a2ui.org/", agui = "https://docs.ag-ui.com/";
+  const leads = (within: string, name: string, href: string) =>
+    expect(page.locator(within + ":visible").getByRole("link", { name }).first()).toHaveAttribute("href", href);
+  await page.goto("/");
+  await leads("footer", "A2UI", a2ui);
+  await leads("footer", "AG-UI", agui);
+  await leads(".samples", "A2UI 1.0", a2ui);
+  await page.getByRole("button", { name: "Transport" }).click();
+  await leads(".split p", "AG-UI", agui);
+  for (const [path, name, href] of [["/explorer/examples/flight-status", "A2UI 1.0", a2ui], ["/explorer/omnichatkit/a2ui", "About A2UI", a2ui], ["/explorer/omnichatkit/adapters/ag-ui", "About AG-UI", agui]]) {
+    await page.goto(path);
+    await leads(".reference", name, href);
+  }
+  await page.goto("/explorer/omnichatkit/adapters/mcp");
+  await expect(page.locator(".reference:visible").getByRole("link", { name: "Read the guide" })).toBeVisible();
+  await expect(page.locator(".reference:visible").getByRole("link", { name: "About" })).toHaveCount(0);
+  await page.goto("/docs/05-a2ui-surfaces");
+  await leads(".prose", "A2UI", a2ui);
+  await page.goto("/docs/07-adapters");
+  await expect(page.locator(".prose a[href='" + agui + "']")).toHaveText(["AG-UI", "AG-UI documentation"]);
+  await page.goto("/demo");
+  await page.getByRole("button", { name: "Streaming" }).click();
+  await leads(".chat", "AG-UI", agui);
+  await leads(".chat", "A2UI 1.0", a2ui);
+  await page.getByRole("button", { name: "Layout Settings" }).click();
+  await leads(".inspector", "AG-UI", agui);
 });
 
 test("guide navigation and anchors", async ({ page }) => {
