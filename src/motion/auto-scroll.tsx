@@ -24,6 +24,8 @@ export function AutoScroll({ children, jumpLabel = "Jump to latest", showJumpLab
   const [pinned, setPinned] = useState(true);
   const following = useRef(true);
   const last = useRef(0);
+  const size = useRef("");
+  const settled = useRef(0);
   const touchY = useRef(0);
   const frame = useRef<number | undefined>(undefined);
 
@@ -53,6 +55,11 @@ export function AutoScroll({ children, jumpLabel = "Jump to latest", showJumpLab
   function track(el: HTMLElement) {
     const delta = el.scrollTop - last.current;
     last.current = el.scrollTop;
+    const box = String(el.clientWidth) + "x" + String(el.clientHeight);
+    // For a few frames after a resize the browser moves the content itself, which says nothing about the reader.
+    if (size.current && box !== size.current) settled.current = performance.now() + 100;
+    size.current = box;
+    if (performance.now() < settled.current) return;
     const gap = el.scrollHeight - el.clientHeight - el.scrollTop;
     // Only a return toward the bottom may override explicit upward intent.
     if (delta < 0 && gap > 1) pin(false);

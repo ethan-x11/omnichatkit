@@ -70,7 +70,9 @@ test("chats that set no content props keep their markup", async () => {
   const heading = slot("oc-layout-heading");
   expect(heading?.attributes).toHaveLength(1);
   expect(heading?.firstElementChild?.outerHTML).toBe("<strong>Trip</strong>");
-  expect([...heading?.children ?? []]).toEqual([heading?.firstElementChild, screen.getByRole("button", { name: "Close Trip" })]);
+  expect([...heading?.children ?? []]).toEqual([
+    heading?.firstElementChild, slot("oc-header-controls"), screen.getByRole("button", { name: "Close Trip" }),
+  ]);
   expect(added.flatMap(slots)).toEqual([]);
 });
 
@@ -124,7 +126,7 @@ test.each(["floating", "drawer", "sheet", "inline-drawer", "inline-sheet"] as co
     // A hidden copy ahead of the header would strip gradients from an inline SVG logo.
     expect(slots("oc-brand-icon").some(icon => icon.closest("[hidden]"))).toBe(false);
     expect(heading.getAllByRole("button").map(button => button.textContent || button.getAttribute("aria-label")))
-      .toEqual(["Help", "Close Rail assistant"]);
+      .toEqual(["Help", "New chat", "Full screen", "Close Rail assistant"]);
     expect(screen.getByRole("dialog", { name: "Rail assistant" })).toBeTruthy();
   });
 

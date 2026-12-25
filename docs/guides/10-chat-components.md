@@ -2,7 +2,7 @@
 
 [OmniChatKit](../../README.md) · [Documentation](../README.md)
 
-Complete prop, styling, accessibility, and usage reference for all 18 React components exported from `omnichatkit`.
+Complete prop, styling, accessibility, and usage reference for all 19 React components exported from `omnichatkit`.
 
 ## Contents
 
@@ -15,6 +15,7 @@ Complete prop, styling, accessibility, and usage reference for all 18 React comp
   - [ReasoningBlock](#reasoningblock)
   - [Composer](#composer)
   - [SessionManager](#sessionmanager)
+  - [SessionControls](#sessioncontrols)
   - [ModelSelector](#modelselector)
   - [LayoutShell](#layoutshell)
   - [A2UICanvas](#a2uicanvas)
@@ -51,6 +52,8 @@ A complete all-in-one chat facade with layout, sessions, model selection, tools 
 | `icon` | `ReactNode` | None | Logo in the header, on the built-in open button and on the welcome screen |
 | `headerActions` | `ReactNode` | None | Buttons or links in the header |
 | `showHeader` | `boolean` | On with `subtitle`, `icon` or `headerActions` | Shows the header of an `embedded` chat. Panels always show theirs |
+| `showNewChat` | `boolean` | `true` | Shows the [New chat icon](02-layouts-and-theming.md#set-up-the-header) in the header. The sidebar always has **New chat** |
+| `showFullscreen` | `boolean` | `true` | Shows the [Full screen icon](02-layouts-and-theming.md#set-up-the-header) in the header |
 | `welcome` | `{ title?: ReactNode; description?: ReactNode }` | "Start a conversation" | Text of an empty chat |
 | `suggestions` | `readonly (string \| { label: string; prompt: string })[]` | None | [Starter prompts](06-customization-and-headless.md#add-your-brand-and-text) while the chat and the field are empty |
 | `placeholder` | `string` | `"Write a message…"` | Hint in the empty message field |
@@ -64,7 +67,7 @@ A complete all-in-one chat facade with layout, sessions, model selection, tools 
 | `defaultOpen` | `boolean` | `false` | Initial state when uncontrolled |
 | `onOpenChange` | `(open: boolean) => void` | None | Event. The panel opened or closed |
 | `sessionStorage` | `SessionStorageAdapter \| { mode: "disabled" \| "memory" }` | Disabled | [Session storage](03-sessions-and-models.md#save-sessions) |
-| `sessionVariant` | `"inline-drawer" \| "inline-sheet" \| "drawer" \| "sheet" \| "none"` | `"inline-drawer"` with storage, else `"none"` | Style of the session list |
+| `sessionVariant` | `"inline-drawer" \| "inline-sheet" \| "drawer" \| "sheet" \| "none"` | `"inline-drawer"` with storage, else `"none"` | Style of the session list. Both inline values give a wide chat its [sidebar](02-layouts-and-theming.md#use-the-sidebar) |
 | `generateTitle` | `boolean \| SessionTitleGenerator` | `false` | [Names a saved chat](03-sessions-and-models.md#name-sessions-automatically) after its first reply |
 | `models` | `readonly ModelDefinition[]` | None | Models defined in code |
 | `defaultModelId` | `string` | None | Model for a new chat. Throws if it is not in `models` |
@@ -86,6 +89,7 @@ A complete all-in-one chat facade with layout, sessions, model selection, tools 
 | `a2ui` | `{ toolName?: string; identifier?: string }` | None | [Tool result to render as a surface](05-a2ui-surfaces.md#display-a-tool-result-as-a2ui) |
 | `a2uiCatalogs` | `readonly CatalogDefinition[]` | None | [Custom catalogs](05-a2ui-surfaces.md#add-a-custom-catalog) |
 | `a2uiCanvasMode` | `"inline" \| "docked" \| "modal" \| "tabs"` | `"inline"` | Where surfaces appear |
+| `showSurfaces` | `boolean` | `true` | `false` leaves A2UI surfaces out of the conversation. A `docked` or `tabs` canvas still shows them |
 | `a2uiSurfaceTitle` | `(surfaceId: string) => string` | Surface ID in tabs, else "Canvas" | Names surfaces in tabs and dialogs and while they load |
 | `a2uiClassNames` | `A2UIClassNames` | None | [Classes for Basic Catalog components](14-a2ui-basic-catalog.md#style-basic-components) |
 | `middleware` | `readonly OmniChatMiddleware[]` | None | [Request hooks](06-customization-and-headless.md#observe-and-change-requests) |
@@ -95,7 +99,7 @@ A complete all-in-one chat facade with layout, sessions, model selection, tools 
 | `classNames` | `Partial<OmniChatClassNames>` | None | Classes for parts |
 | `ref` | `Ref<HTMLDivElement>` | None | Root element |
 
-**Styling:** the root is `[data-slot="oc-omni-chat"]`. The header is `oc-layout-heading` with `oc-brand-icon`, `oc-layout-titles` and `oc-header-actions`. **Accessibility:** new replies and errors are announced, panels trap and restore focus, and all actions work from the keyboard.
+**Styling:** the root is `[data-slot="oc-omni-chat"]`, with `data-full` while an embedded chat fills the window. The header is `oc-layout-heading` with `oc-brand-icon`, `oc-layout-titles`, `oc-header-actions` and `oc-header-controls`. **Accessibility:** new replies and errors are announced, panels trap and restore focus, and all actions work from the keyboard.
 
 ```tsx
 import { useState } from "react";
@@ -127,7 +131,9 @@ Owns one isolated chat runtime: its store, transport, A2UI processor, client too
 | --- | --- | --- | --- |
 | `transport` | `TransportAdapter` | Required | Connection to your agent |
 | `models` | `readonly ModelDefinition[]` | None | Available models |
-| `rehydrate` | `(sessionId) => Promise<{ messages } \| null>` | None | Loads messages of a session that is no longer in memory |
+| `sessionStorage` | `SessionStorageAdapter \| { mode: "disabled" \| "memory" }` | Disabled | Saves each turn of `ChatManager` and fills `SessionManager`. See [Place the session list yourself](03-sessions-and-models.md#place-the-session-list-yourself) |
+| `generateTitle` | `boolean \| SessionTitleGenerator` | `false` | [Names a saved chat](03-sessions-and-models.md#name-sessions-automatically) after its first reply |
+| `rehydrate` | `(sessionId) => Promise<{ messages } \| null>` | Reads `sessionStorage` | Loads messages of a session that is no longer in memory |
 | `telemetry` | `TelemetrySink` | None | Spans, metrics and audit records |
 | `instanceId` | `string` | Generated | Stable name for this chat |
 | `theme`, `seed` | See [`ThemeScope`](12-ui-primitives.md#themescope) | `"light"` | Theme and accent |
@@ -142,22 +148,21 @@ Owns one isolated chat runtime: its store, transport, A2UI processor, client too
 ```tsx
 import { ChatManager, OmniChatProvider, SessionManager } from "omnichatkit";
 import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
-import { createMemorySessionAdapter } from "omnichatkit/core";
 
 const transport = createAGUIAdapter({ url: "/api/chat" });
-const storage = createMemorySessionAdapter();
+const sessionStorage = { mode: "memory" } as const;
 
 export function ProviderExample() {
   return (
-    <OmniChatProvider config={{ transport, theme: "dark", rehydrate: id => storage.get(id) }}>
-      <SessionManager storage={storage} variant="sheet" />
+    <OmniChatProvider config={{ transport, theme: "dark", sessionStorage }}>
+      <SessionManager variant="sheet" />
       <ChatManager />
     </OmniChatProvider>
   );
 }
 ```
 
-`SessionManager` only lists and loads sessions. `OmniChat` also saves each turn automatically. In a custom composed layout, call `storage.create` and `storage.appendMessages` when a turn ends, wrapping the adapter with [`wrapStorage`](06-customization-and-headless.md#mask-saved-text) first if you use `onBeforePersist`.
+Without `sessionStorage`, turns are not saved. To save them with your own code instead, call `storage.create` and `storage.appendMessages` when a turn ends and pass `storage` to `SessionManager` and `rehydrate`. Wrap the adapter with [`wrapStorage`](06-customization-and-headless.md#mask-saved-text) first if you use `onBeforePersist`. Your own code can also save [tool calls and surfaces](15-core-and-a2ui-engine.md#save-with-your-own-code).
 
 ### ChatManager
 
@@ -165,6 +170,7 @@ The message list, pending approvals and composer combined in one component.
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `fill` | `boolean` | `false` | Fills its container, which needs a height. The messages scroll, and the message field stays at the bottom |
 | `welcome` | `{ title?: ReactNode; description?: ReactNode }` | "Start a conversation" | Text of an empty chat |
 | `suggestions` | `readonly (string \| { label: string; prompt: string })[]` | None | [Starter prompts](06-customization-and-headless.md#add-your-brand-and-text) while the chat and the field are empty |
 | `placeholder` | `string` | `"Write a message…"` | Hint in the empty message field |
@@ -175,6 +181,7 @@ The message list, pending approvals and composer combined in one component.
 | `streaming` | `boolean` | `true` | `false` shows complete replies only |
 | `mapReasoning` | `(effort, modelId) => Record<string, JsonValue>` | None | Maps the selected effort to provider request fields |
 | `a2ui` | `{ toolName?: string; identifier?: string }` | None | [Tool result to render as a surface](05-a2ui-surfaces.md#display-a-tool-result-as-a2ui) |
+| `showSurfaces` | `boolean` | `true` | `false` leaves A2UI surfaces out of the conversation. Show them in [your own canvas](05-a2ui-surfaces.md#render-a2ui-surfaces) |
 | `attachments` | `boolean` | On with `acceptedFileTypes` | Shows the file picker |
 | `acceptedFileTypes` | `string \| readonly string[]` | None | MIME types, wildcards or extensions |
 | `voiceInput` | `boolean \| ComponentType<VoiceInputProps>` | `false` | Adds dictation |
@@ -198,7 +205,9 @@ const transport = createAGUIAdapter({ url: "/api/chat" });
 export function ChatManagerExample() {
   return (
     <OmniChatProvider config={{ transport }}>
-      <ChatManager showToolCalls={false} showEditLabel />
+      <div style={{ height: "min(36rem, 80dvh)" }}>
+        <ChatManager fill showToolCalls={false} showEditLabel />
+      </div>
     </OmniChatProvider>
   );
 }
@@ -219,6 +228,7 @@ The messages of the active session, with non-fighting automatic scrolling. Lists
 | `showToolCalls` | `boolean` | `true` | Shows tool activity |
 | `toolCallConfig` | `ToolCallCustomizationConfig` | None | Tool view configuration |
 | `showEditLabel` | `boolean` | `false` | Shows "Edit" beside the pencil |
+| `showSurfaces` | `boolean` | `true` | `false` leaves A2UI surfaces out |
 | `components`, `classNames` | See [above](#chat-components) | None | Customization |
 
 **Styling:** the root is `[data-slot="oc-auto-scroll"]`, and an empty chat is `oc-empty-chat`. **Accessibility:** the list is a focusable region that you can scroll with the keyboard. It follows new text only while the user is near the end.
@@ -254,6 +264,7 @@ One message with its text, reasoning, tools, surfaces and branch actions. Use it
 | `showToolCalls` | `boolean` | `true` | Shows tool activity |
 | `toolCallConfig` | `ToolCallCustomizationConfig` | None | Tool view configuration |
 | `showEditLabel` | `boolean` | `false` | Shows "Edit" beside the pencil |
+| `showSurfaces` | `boolean` | `true` | `false` leaves A2UI surfaces out |
 | `components`, `classNames` | See [above](#chat-components) | None | Customization |
 
 **Styling:** the root is `[data-slot="oc-message"]` with the sender in `data-role`. The text sits in `oc-message-bubble`, and an avatar in `oc-message-avatar`. **Accessibility:** each message is an `article` named "You" or "Assistant", or with the name you set.
@@ -344,14 +355,16 @@ A searchable session list with inline rename, pin, tag, archive, delete undo toa
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `storage` | `SessionStorageAdapter` | None | Source of the sessions. Without it, only sessions in memory appear |
-| `variant` | `"inline-drawer" \| "inline-sheet" \| "drawer" \| "sheet"` | `"inline-drawer"` | Panel style. Inline variants become a drawer below 768 px |
-| `side` | `"left" \| "right"` | `"left"` | Side of the panel |
-| `defaultOpen` | `boolean` | `true` for inline variants | Initial state |
+| `storage` | `SessionStorageAdapter` | The provider's `sessionStorage` | Source of the sessions. Without either, only sessions in memory appear |
+| `variant` | `"inline-drawer" \| "inline-sheet" \| "drawer" \| "sheet" \| "panel"` | `"inline-drawer"` | The inline variants sit beside the chat, and open as a dropdown in a container under 768 px. `panel` fills a place of your own at any width and is always open |
+| `side` | `"left" \| "right"` | `"left"` | Side of a `drawer` or `sheet` |
+| `defaultOpen` | `boolean` | `true` beside the chat | Initial state |
+| `open` | `boolean` | Uncontrolled | Opens the list from your own button. The list then has no button. In a container under 768 px it opens as a drawer |
+| `onOpenChange` | `(open: boolean) => void` | None | Event. The list opened or closed. Also called with `false` after a chat is chosen, unless the list sits beside the chat |
 | `slots` | `{ loading, empty, searchEmpty, error }` | Built-in text | Content for each state |
 | `components`, `classNames` | See [above](#chat-components) | None | Customization |
 
-**Styling:** the root is `[data-slot="oc-session-manager"]` with `data-variant`, and each session is an `oc-session-row`. **Accessibility:** Ctrl+K or Command+K focuses the search, F2 renames and Delete deletes. If another device changed the session, the user can reload it or keep their version as a copy.
+The list has its own Sessions icon unless you use `open`, `variant="panel"` or [`SessionControls`](#sessioncontrols). **Styling:** the root is `[data-slot="oc-session-manager"]` with `data-variant` and `data-open`, and each session is an `oc-session-row`. The dropdown is `oc-session-popup`. The sidebar of `OmniChat` has `data-variant="sidebar"`, with `oc-sidebar-heading` and `oc-sidebar-label` inside. **Accessibility:** Ctrl+K or Command+K focuses the search, F2 renames and Delete deletes. If another device changed the session, the user can reload it or keep their version as a copy.
 
 ```tsx
 import { ChatManager, OmniChatProvider, SessionManager } from "omnichatkit";
@@ -365,6 +378,36 @@ export function SessionManagerExample() {
   return (
     <OmniChatProvider config={{ transport }}>
       <SessionManager storage={storage} variant="drawer" slots={{ empty: "Your trips will appear here." }} />
+      <ChatManager />
+    </OmniChatProvider>
+  );
+}
+```
+
+### SessionControls
+
+New chat and Sessions icons for a header of your own. Place it anywhere in the same provider as `SessionManager`, which then hides its own button and its own **New chat**. Without a `SessionManager`, only New chat shows.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `showNewChat` | `boolean` | `true` | `false` leaves **New chat** in the session list |
+| `className` | `string` | None | Class for the group of icons |
+| `components`, `classNames` | See [above](#chat-components) | None | `NewChatButton` and `SessionsButton`, with the classes `newChatButton` and `sessionsButton` |
+
+**Styling:** the root is `[data-slot="oc-session-controls"]`. **Accessibility:** the icons are named "New chat" and "Sessions". New chat has `aria-disabled` while the chat is already empty. Escape closes the dropdown and returns focus to its icon.
+
+```tsx
+import { ChatManager, OmniChatProvider, SessionControls, SessionManager } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const sessionStorage = { mode: "memory" } as const;
+
+export function SessionControlsExample() {
+  return (
+    <OmniChatProvider config={{ transport, sessionStorage }}>
+      <SessionControls />
+      <SessionManager variant="inline-sheet" />
       <ChatManager />
     </OmniChatProvider>
   );
@@ -419,6 +462,7 @@ The responsive layout shell behind `OmniChat`. Coordinates the chat, session pan
 | `subtitle` | `ReactNode` | None | Second line of the panel header |
 | `icon` | `ReactNode` | None | Logo in the panel header and on the built-in open button |
 | `headerActions` | `ReactNode` | None | Buttons or links in the panel header, before Close |
+| `showFullscreen` | `boolean` | `true` | Shows the Full screen icon in the panel header |
 | `headerClassName` | `string` | None | Class for the panel header |
 | `host` | `ReactNode` | None | Content beside an inline panel |
 | `sessions` | `ReactNode` | None | Usually `SessionManager` |
@@ -428,8 +472,9 @@ The responsive layout shell behind `OmniChat`. Coordinates the chat, session pan
 | `defaultOpen` | `boolean` | `false` | Initial state |
 | `onOpenChange` | `(open: boolean) => void` | None | Event. The panel opened or closed |
 | `className` | `string` | None | Class for the layout |
+| `components`, `classNames` | See [above](#chat-components) | None | `FullscreenButton` and the class `fullscreenButton` |
 
-In `embedded` mode, the chat and canvas sit side by side from 1024 px and collapse into tabs below that width. That mode has no header of its own; `OmniChat` adds one above it. **Styling:** the root is `[data-slot="oc-layout"]` with `data-mode`. **Accessibility:** modal panels trap focus, close with Escape and return focus to the trigger.
+To add New chat and Sessions to a panel header, pass [`<SessionControls />`](#sessioncontrols) as `headerActions`. In `embedded` mode, the chat and canvas sit side by side from 1024 px and collapse into tabs below that width. That mode has no header of its own; `OmniChat` adds one above it. **Styling:** the root is `[data-slot="oc-layout"]` with `data-mode`, and a panel that fills the window has `data-full`. **Accessibility:** modal panels trap focus, close with Escape and return focus to the trigger.
 
 ```tsx
 import { ChatManager, LayoutShell, OmniChatProvider } from "omnichatkit";
@@ -457,7 +502,7 @@ Renders A2UI v1.0 surfaces from an `A2UIMessageProcessor`. `OmniChat` and `ChatM
 | `processor` | `A2UIMessageProcessor` | Required | Processor whose registry contains the catalogs |
 | `mode` | `"inline" \| "docked" \| "modal" \| "tabs"` | `"inline"` | How to show the surface |
 | `surfaceId` | `string` | Required, except in `tabs` | Surface to show |
-| `surfaces` | `readonly { surfaceId, title }[]` | Required in `tabs` | Surfaces to show as tabs |
+| `surfaces` | `readonly { surfaceId, title }[]` | Required in `tabs` | Surfaces to show as tabs. [`useA2UISurfaces`](11-hooks.md#hooks) returns those of the open chat |
 | `value` | `string` | First surface | Surface ID of the open tab in `tabs` mode. Leave it out to let the user switch freely |
 | `onValueChange` | `(surfaceId: string) => void` | None | Event. The user opened another tab |
 | `children` | `ReactNode` | Required in `docked` | Content beside the surface |

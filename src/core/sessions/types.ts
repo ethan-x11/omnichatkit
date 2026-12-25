@@ -3,8 +3,13 @@ import type { SessionHydrationPayload } from "../store/session-cache";
 
 export interface SessionSnapshot extends SessionHydrationPayload {
   session: SessionRecord;
-  /** Only the surfaces belonging to this conversation. */
-  surfaces?: readonly SurfaceState[];
+}
+
+export interface SurfaceChanges {
+  /** New and changed surfaces. Each replaces the saved one with the same surfaceId. */
+  surfaces: readonly SurfaceState[];
+  /** Surfaces that the agent deleted. Ignore IDs that were never saved. */
+  removedIds: readonly string[];
 }
 
 export type SessionCreateInput = Omit<SessionRecord, "id" | "etag">;
@@ -24,6 +29,8 @@ export interface SessionStorageAdapter {
   update(sessionId: string, patch: SessionPatchInput, etag?: string): Promise<SessionRecord>;
   delete(sessionId: string, etag?: string): Promise<void>;
   appendMessages(sessionId: string, messages: CanonicalMessage[], etag?: string): Promise<{ etag?: string }>;
+  /** Saves A2UI surfaces as they look now. Leave it out if surfaces need no saving. Do not change the session's version. */
+  saveSurfaces?(sessionId: string, changes: SurfaceChanges): Promise<void>;
 }
 
 export type SessionStatus =

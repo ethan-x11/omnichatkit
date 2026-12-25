@@ -32,14 +32,32 @@ test("a long title and an oversized logo fit the header", async ({ page }) => {
   for (const display of ["embedded", "floating"]) {
     await openStory(page, { display }, "long-brand");
     if (display === "floating") await page.getByRole("button", { name: /^Open Rail/ }).click();
+    const wide = display === "embedded" && (page.viewportSize()?.width ?? 0) >= 768;
     const heading = page.locator('[data-slot="oc-layout-heading"]');
+    const sidebar = page.locator('[data-slot="oc-sidebar-heading"]');
+    const brand = wide ? sidebar : heading;
     await expect(heading).toBeVisible();
     // The logo is drawn at 640 by 640. Wait for the panel to finish opening.
-    await expect.poll(() => heading.locator("svg").first().boundingBox()).toMatchObject({ width: 32, height: 32 });
+    await expect.poll(() => brand.locator("svg").first().boundingBox()).toMatchObject({ width: 32, height: 32 });
     expect(await page.locator('[data-slot="oc-empty-chat"] svg').boundingBox()).toMatchObject({ width: 48, height: 48 });
-    expect(await heading.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+    const fits = async () => {
+      for (const part of wide ? [heading, sidebar] : [heading]) {
+        expect(await part.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+      }
+    };
+    await fits();
     await expect(heading.getByRole("button", { name: "Help" })).toBeInViewport({ ratio: 1 });
+    for (const name of ["New chat", "Sessions", "Full screen"]) {
+      const icon = page.getByRole("button", { name, exact: true });
+      if (name !== "Full screen" || display === "embedded" || (page.viewportSize()?.width ?? 0) >= 768) await expect(icon).toBeInViewport({ ratio: 1 });
+    }
     if (display === "floating") await expect(heading.getByRole("button", { name: /^Close/ })).toBeInViewport({ ratio: 1 });
+    if (wide) {
+      await page.getByRole("button", { name: "Sessions", exact: true }).click();
+      await expect(heading.getByText("Rail assistant for coastal and mountain journeys")).toBeVisible();
+      expect(await sidebar.locator("svg").first().boundingBox()).toMatchObject({ width: 32, height: 32 });
+      await fits();
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
 });

@@ -18,6 +18,7 @@ export { createDisabledSessionAdapter, createMemorySessionAdapter } from "./sess
 export { createApiSessionAdapter, type ApiSessionAdapterOptions } from "./sessions/api";
 export type {
   SessionCreateInput, SessionPage, SessionPatchInput, SessionSnapshot, SessionState, SessionStatus, SessionStorageAdapter,
+  SurfaceChanges,
 } from "./sessions/types";
 export { StreamFrameRouter, type StreamFrameRouterOptions } from "./stream/router";
 export { ResumableStreamError, type StreamHandle, type StreamOptions, type StreamRequest } from "./stream/lifecycle";
@@ -28,6 +29,7 @@ export type {
 } from "./transport";
 export { reduceToolCall, type ToolCallEvent } from "./tools/tool-call";
 export type { ToolAction } from "./tools/store";
+export { withToolCalls } from "./tools/saved-calls";
 export {
   ReasoningExtractor, type ReasoningExtractorOptions, type ReasoningStreamEvent,
 } from "./reasoning/extractor";

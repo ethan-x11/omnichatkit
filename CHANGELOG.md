@@ -1,5 +1,49 @@
 # omnichatkit
 
+## 1.4.0
+
+### Minor Changes
+
+- Saved chats now come back complete, with their tool cards and A2UI surfaces.
+  
+  **Before you upgrade:** with `sessionStorage`, your storage starts to receive tool arguments and results. They are part of the messages it already saves, in the `call` field of each `tool-call` part. If they can hold sensitive data, mask them in `onBeforePersist`.
+  
+  - Surfaces return as the user left them, with typed values and the result of each button. Memory storage needs no change. With `createApiSessionAdapter`, add the route `PATCH /:id/surfaces` to your server and set `saveSurfaces: true`. Your own adapter can add the optional `saveSurfaces` method.
+  - If your server already returns `surfaces` with a chat, they now appear. Earlier versions ignored them.
+  - Password fields are never saved. The new `onBeforePersistSurfaces` hook masks other values.
+  - Reopening a chat never runs a tool or asks for approval again.
+  - If your own code saves chats, use `withToolCalls` from `omnichatkit/core` and `getSurfaceState` and `restoreSurface` on `A2UIMessageProcessor`.
+  
+  Chats saved with an earlier version have no surfaces or tool cards to bring back.
+
+- Added a sidebar for saved chats, header icons, full screen, and everything you need to place the chat, session list and canvas in your own page.
+  
+  **Sidebar.** With `sessionStorage`, a chat that is at least 768 px wide now shows its session list as a sidebar:
+  
+  - It holds your `icon`, `title` and `subtitle`, search, **New chat** and the saved chats. The header above the chat keeps your `headerActions`.
+  - It closes to a strip of icons. The title then moves to the header.
+  - It has no settings of its own. `sessionVariant="drawer"` and `"sheet"` still open the list in a panel, and `"none"` hides it.
+  
+  **Header icons.** Every chat with a header now shows these icons, to the right of your `headerActions`:
+  
+  - **New chat** starts an empty chat. With a sidebar, the button is there instead.
+  - **Sessions** appears in small chats when `sessionStorage` is on. It opens the list as a dropdown instead of a drawer across the window.
+  - **Full screen** fills the browser window. The same icon or Escape restores the size, and the message being written, the scroll position and a running reply are kept.
+  
+  To turn icons off, set `showNewChat={false}` or `showFullscreen={false}`. A small embedded chat without a header gets none of these icons, only a smaller Sessions button above its list.
+  
+  **Separate parts.**
+  
+  - `sessionStorage` and `generateTitle` in the `OmniChatProvider` config save each turn of `ChatManager`, fill `SessionManager` and name new chats. Leave them out if your own code already saves turns.
+  - `SessionControls` adds the New chat and Sessions icons to your own header.
+  - `SessionManager` accepts `variant="panel"` to stay open at any width, and `open` with `onOpenChange` for your own button.
+  - `fill` on `ChatManager` makes it fill a container that has a height, without CSS of your own.
+  - `showSurfaces={false}` leaves A2UI surfaces out of the conversation, and the `useA2UISurfaces` hook returns them for your own `A2UICanvas`.
+  
+  New `NewChatButton`, `SessionsButton` and `FullscreenButton` slots in `components`, with matching keys in `classNames`.
+  
+  Also fixed the message list, which could jump to the end when the chat changed size while the user was reading older messages.
+
 ## 1.3.2
 
 ### Patch Changes

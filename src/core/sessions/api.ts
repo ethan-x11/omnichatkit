@@ -1,5 +1,6 @@
 import { scheduleRetry } from "../stream/scheduler";
 import { readPage, readSession, readSnapshot, readVersion } from "./api-response";
+import { plainSurface } from "./export";
 import type { SessionStorageAdapter } from "./types";
 
 type Signal = typeof globalThis extends { AbortSignal: { prototype: infer S } } ? S : { readonly aborted: boolean };
@@ -15,6 +16,7 @@ type HttpFetch = (url: string, init: {
   body?: string;
   cache: "no-store";
   redirect: "error";
+  keepalive?: boolean;
 }) => Promise<HttpResponse>;
 
 const host = globalThis as unknown as {
@@ -29,6 +31,8 @@ export interface ApiSessionAdapterOptions {
   fetch?: HttpFetch;
   /** Per attempt, including the response body. Defaults to 15 seconds. */
   timeoutMs?: number;
+  /** Set true when your server has the PATCH /:id/surfaces route, so that A2UI surfaces return with their chat. */
+  saveSurfaces?: boolean;
 }
 
 function path(id: string) {
@@ -40,6 +44,8 @@ interface RequestOptions {
   payload?: unknown;
   key?: string;
   etag?: string | undefined;
+  /** Finishes the request even if the page closes. */
+  outlive?: boolean;
 }
 
 const delays = [500, 1000, 2000];
@@ -48,6 +54,7 @@ const delays = [500, 1000, 2000];
  * GET the collection for a SessionPage, POST a SessionCreateInput for a SessionRecord.
  * GET /:id returns a SessionSnapshot (surface maps as objects), PATCH returns a SessionRecord.
  * POST /:id/messages accepts { messages } and returns a version or 204. DELETE /:id needs no body.
+ * With saveSurfaces, PATCH /:id/surfaces accepts { surfaces, removedIds } and returns any successful status.
  */
 export function createApiSessionAdapter(options: ApiSessionAdapterOptions): SessionStorageAdapter {
   const { timeoutMs = 15000 } = options;
@@ -56,7 +63,7 @@ export function createApiSessionAdapter(options: ApiSessionAdapterOptions): Sess
     throw new Error("Invalid session API URL or timeout");
   }
 
-  async function request(method: string, suffix: string, { payload, key, etag }: RequestOptions = {}) {
+  async function request(method: string, suffix: string, { payload, key, etag, outlive }: RequestOptions = {}) {
     const headers: Record<string, string> = { ...options.headers, Accept: "application/json" };
     if (payload !== undefined) headers["Content-Type"] = "application/json";
     if (key !== undefined) {
@@ -64,11 +71,14 @@ export function createApiSessionAdapter(options: ApiSessionAdapterOptions): Sess
       headers["Idempotency-Key"] = key;
     }
     if (etag !== undefined) headers["If-Match"] = etag;
-    const body = payload === undefined ? {} : { body: JSON.stringify(payload) };
+    const body = payload === undefined ? undefined : JSON.stringify(payload);
+    const content = body === undefined ? {} :
+      // Browsers refuse more than 64 KB with keepalive, and a character takes up to 3 bytes.
+      { body, ...(outlive && body.length <= 20000 && { keepalive: true }) };
     const url = base + suffix;
 
     async function attempt(signal: Signal) {
-      const init = { method, signal, headers, ...body, cache: "no-store", redirect: "error" } as const;
+      const init = { method, signal, headers, ...content, cache: "no-store", redirect: "error" } as const;
       const response = await (options.fetch ? options.fetch(url, init) : host.fetch(url, init));
       const { status } = response;
       if (status < 200 || status >= 300) return { status };
@@ -143,5 +153,12 @@ export function createApiSessionAdapter(options: ApiSessionAdapterOptions): Sess
       const result = await request("POST", path(id) + "/messages", { payload: { messages }, etag, key });
       return readVersion(result.data, result.etag);
     },
+    ...(options.saveSurfaces && {
+      async saveSurfaces(id, { surfaces, removedIds }) {
+        await request("PATCH", path(id) + "/surfaces", {
+          payload: { surfaces: surfaces.map(plainSurface), removedIds }, outlive: true,
+        });
+      },
+    } satisfies Pick<SessionStorageAdapter, "saveSurfaces">),
   };
 }

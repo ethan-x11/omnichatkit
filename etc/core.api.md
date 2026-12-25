@@ -20,6 +20,7 @@ export interface ApiSessionAdapterOptions {
     fetch?: HttpFetch;
     // (undocumented)
     headers?: Readonly<Record<string, string>>;
+    saveSurfaces?: boolean;
     timeoutMs?: number;
 }
 
@@ -156,6 +157,7 @@ type HttpFetch = (url: string, init: {
     body?: string;
     cache: "no-store";
     redirect: "error";
+    keepalive?: boolean;
 }) => Promise<HttpResponse>;
 
 // @public (undocumented)
@@ -176,7 +178,7 @@ export type JsonValue = string | number | boolean | null | JsonValue[] | {
 };
 
 // @public (undocumented)
-type LocalAdapter<M extends LocalMode> = SessionStorageAdapter & {
+type LocalAdapter<M extends LocalMode> = Required<SessionStorageAdapter> & {
     readonly mode: M;
     clear(): void;
 };
@@ -201,6 +203,7 @@ export type MessagePart = {
     type: "tool-call";
     id: string;
     toolCallId: string;
+    call?: ToolCallRecord;
 } | {
     type: "a2ui-surface";
     id: string;
@@ -541,6 +544,7 @@ export type SessionCreateInput = Omit<SessionRecord, "id" | "etag">;
 // @public (undocumented)
 export interface SessionHydrationPayload {
     messages: readonly CanonicalMessage[];
+    surfaces?: readonly SurfaceState[];
 }
 
 // @public (undocumented)
@@ -582,7 +586,6 @@ export interface SessionRecord {
 export interface SessionSnapshot extends SessionHydrationPayload {
     // (undocumented)
     session: SessionRecord;
-    surfaces?: readonly SurfaceState[];
 }
 
 // @public (undocumented)
@@ -622,6 +625,7 @@ export interface SessionStorageAdapter {
     }): Promise<SessionPage>;
     // (undocumented)
     readonly mode: "disabled" | "memory" | "api" | "custom";
+    saveSurfaces?(sessionId: string, changes: SurfaceChanges): Promise<void>;
     // (undocumented)
     update(sessionId: string, patch: SessionPatchInput, etag?: string): Promise<SessionRecord>;
 }
@@ -704,6 +708,12 @@ export interface StreamRequest {
     cursor: string | null;
     // (undocumented)
     signal: Signal$1;
+}
+
+// @public (undocumented)
+export interface SurfaceChanges {
+    removedIds: readonly string[];
+    surfaces: readonly SurfaceState[];
 }
 
 // @public (undocumented)
@@ -892,6 +902,9 @@ export type TransportSignal = typeof globalThis extends {
     addEventListener(type: "abort", listener: () => void): void;
     removeEventListener(type: "abort", listener: () => void): void;
 };
+
+// @public
+export function withToolCalls(message: CanonicalMessage, toolCallsById: OmniChatState["toolCallsById"]): CanonicalMessage;
 
 // (No @packageDocumentation comment for this package)
 

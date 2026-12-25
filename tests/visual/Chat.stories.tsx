@@ -1,4 +1,7 @@
-import { OmniChat, type ChatDisplayMode, type OmniChatProps, type TransportAdapter } from "../../src";
+import {
+  A2UICanvas, ChatManager, OmniChat, OmniChatProvider, SessionControls, SessionManager, useA2UISurfaces, useOmniChat,
+  type ChatDisplayMode, type OmniChatProps, type SessionManagerProps, type TransportAdapter,
+} from "../../src";
 import type { MotionPreset } from "../../src/motion";
 import { Avatar, AvatarFallback, Button, type Theme } from "../../src/ui";
 import "../../src/styles/tokens.css";
@@ -91,3 +94,48 @@ export const Branded = { render: (args: ChatArgs) => <Chat {...args} brand={bran
 
 export const LongBrand = { render: (args: ChatArgs) => <Chat {...args} brand={{ ...brand,
   title: "Rail assistant for coastal and mountain journeys", subtitle: "Usually replies in seconds, every day of the week" }} /> };
+
+/** A host page that would clip the chat: it scrolls, and the chat sits in a transformed box with hidden overflow. */
+export const Clipped = { render: (args: ChatArgs) => <main className="visual-page">
+  <Trip />
+  <div className="box"><OmniChat {...args} {...brand} title="Rail assistant" transport={transport} sessionStorage={{ mode: "memory" }} /></div>
+  <Trip />
+</main> };
+
+function TripCanvas() {
+  const { processor } = useOmniChat();
+  const surfaces = useA2UISurfaces();
+  return <A2UICanvas mode="tabs" processor={processor}
+    surfaces={surfaces.map(({ surfaceId }, index) => ({ surfaceId, title: "Ticket " + String(index + 1) }))} />;
+}
+
+type PartsArgs = Pick<ChatArgs, "theme"> & { controls: boolean; variant: NonNullable<SessionManagerProps["variant"]> };
+
+export const Parts = {
+  args: { controls: true, variant: "inline-drawer" },
+  render: ({ theme, controls, variant }: PartsArgs) => <main className="visual-parts">
+    <OmniChatProvider config={{ transport, theme, sessionStorage: { mode: "memory" } }}>
+      <header><h2>Trips</h2>{controls && <SessionControls />}</header>
+      <div className="columns">
+        <SessionManager variant={variant} />
+        <section aria-label="Conversation"><ChatManager showSurfaces={false} toolCallConfig={{ defaults: { defaultExpanded: false } }} /></section>
+        <aside aria-label="Tickets"><TripCanvas /></aside>
+      </div>
+    </OmniChatProvider>
+  </main>,
+};
+
+type FillArgs = Pick<ChatArgs, "theme"> & { container: "block" | "row" | "column" | "grid" };
+
+/** Only the container has a size. The chat has no styles of its own. */
+export const Fill = {
+  args: { container: "row" },
+  render: ({ theme, container }: FillArgs) => <main className="visual-fill">
+    <OmniChatProvider config={{ transport, theme, sessionStorage: { mode: "memory" } }}>
+      <div className={container}>
+        {container !== "block" && <p>Your content</p>}
+        <ChatManager fill disclaimer="Check important details." />
+      </div>
+    </OmniChatProvider>
+  </main>,
+};

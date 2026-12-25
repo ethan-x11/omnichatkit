@@ -21,6 +21,8 @@ Quick diagnostics and fixes for common styling, provider, streaming, session, to
 | Changed `models` or `telemetry` settings have no effect | Store settings apply once. Give the provider a new `key` to start again |
 | No attachment button | Set `acceptedFileTypes` and select a model with matching `modalities` |
 | A surface does not appear | It needs a component with the ID `root`, and `version` must be `"1.0"`. Validate the message with `validateAgentToRenderer` and read its `errors` |
+| Cards and forms are missing after a reload | Set `saveSurfaces: true` on `createApiSessionAdapter` and [add its route](03-sessions-and-models.md#save-surfaces-and-tool-results). `GET /:id` must return `surfaces`. Chats saved before 1.4.0 have none |
+| A separate `ChatManager` is too short or too tall | Set `fill` on it, and give its container a height |
 | "Canvas requires a registered catalog renderer" | Register the catalog with `a2uiCatalogs`, and check `catalogId` or `@catalogId` |
 | "Expected a unique, nonempty tool name" | Two mounted components register the same tool |
 | "Unknown default model" | `defaultModelId` must match an entry in `models` |

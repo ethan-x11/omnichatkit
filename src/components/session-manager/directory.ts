@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { prepareSessionFork } from "../../core/sessions/controller";
 import type { SessionPage, SessionPatchInput, SessionSnapshot, SessionStorageAdapter } from "../../core/sessions/types";
 import type { SessionRecord } from "../../core/state/types";
+import { withToolCalls } from "../../core/tools/saved-calls";
 import { useOmniChat } from "../../hooks/use-omni-chat";
 import { useSessions } from "../../hooks/use-sessions";
+import { SurfaceKeeperContext } from "../provider/surfaces";
 
 type Task = () => Promise<void>;
 type Edit = Pick<SessionPatchInput, "pinned" | "archived" | "tags" | "title">;
@@ -45,6 +47,7 @@ function usePage(storage: SessionStorageAdapter | undefined, query: string, arch
 
 export function useDirectory(source: SessionStorageAdapter | undefined, close: () => void) {
   const { store, wrapStorage } = useOmniChat();
+  const surfaces = useContext(SurfaceKeeperContext);
   const storage = useMemo(() => source && wrapStorage(source), [source, wrapStorage]);
   const { sessions, activeSessionId } = useSessions();
   const [search, setSearch] = useState("");
@@ -115,12 +118,14 @@ export function useDirectory(source: SessionStorageAdapter | undefined, close: (
       const { id } = record;
       const state = store.getState();
       const snapshot = choice === "fork" && state.hydratedSessionIds.includes(id)
-        ? { session: record, messages: Object.values(state.messagesById).filter(m => m.sessionId === id) }
+        ? { session: record, surfaces: surfaces?.list(id) ?? [], messages: Object.values(state.messagesById)
+          .filter(m => m.sessionId === id).map(m => withToolCalls(m, state.toolCallsById)) }
         : await storage.get(id);
       if (!snapshot || snapshot.session.id !== id) throw new Error("Session unavailable");
       if (choice === "fork") fork ??= prepareSessionFork(storage, { ...snapshot, session: record });
       const next = fork ? await fork() : snapshot;
       if (!mounted.current) return;
+      if (!fork) surfaces?.discard(id, snapshot.surfaces ?? []);
       load(next);
       refresh();
     });

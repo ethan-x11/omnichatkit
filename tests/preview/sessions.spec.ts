@@ -26,7 +26,7 @@ test("switch layouts, navigate sessions by keyboard, rename and restore a transc
   await open(page);
   const mobile = (page.viewportSize()?.width ?? 0) < 768;
   const manager = page.locator('[data-slot="oc-session-manager"]');
-  await expect(manager).toHaveAttribute("data-variant", mobile ? "drawer" : "inline-drawer");
+  await expect(manager).toHaveAttribute("data-variant", mobile ? "dropdown" : "inline-drawer");
   const osaka = button(page, "Osaka food tour");
   await osaka.press("End");
   await expect(button(page, "Tokyo by night")).toBeFocused();
@@ -48,7 +48,7 @@ test("switch layouts, navigate sessions by keyboard, rename and restore a transc
   const layouts = page.getByRole("group", { name: "Layout" });
   for (const kind of ["inline-sheet", "sheet", "drawer"]) {
     await layouts.getByRole("button", { name: kind.replace("-", " "), exact: true }).click();
-    await expect(manager).toHaveAttribute("data-variant", mobile ? "drawer" : kind);
+    await expect(manager).toHaveAttribute("data-variant", !mobile ? kind : kind === "inline-sheet" ? "dropdown" : "drawer");
     if (!(await page.getByRole("searchbox").isVisible())) await button(page, "Sessions").click();
     if (!mobile && kind === "inline-sheet") continue;
     await expect(page.getByRole("dialog", { name: "Sessions" })).toBeVisible();

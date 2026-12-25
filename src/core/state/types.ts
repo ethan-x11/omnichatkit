@@ -65,7 +65,13 @@ export type MessagePart =
       startedAtMs: number;
       durationMs: number | null;
     }
-  | { type: "tool-call"; id: string; toolCallId: string }
+  | {
+      type: "tool-call";
+      id: string;
+      toolCallId: string;
+      /** Set only in saved messages. An open chat keeps its calls in toolCallsById. */
+      call?: ToolCallRecord;
+    }
   | { type: "a2ui-surface"; id: string; surfaceId: string; placement: "inline" | "docked" }
   | { type: "attachment"; id: string; name: string; mimeType: string; sizeBytes: number; url?: string }
   | ({ type: "error"; id: string } & OmniChatError);

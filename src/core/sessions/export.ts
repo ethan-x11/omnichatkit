@@ -1,4 +1,4 @@
-import type { MessagePart } from "../state/types";
+import type { MessagePart, SurfaceState } from "../state/types";
 import type { SessionSnapshot } from "./types";
 
 const roles = { user: "User", assistant: "Assistant", system: "System", tool: "Tool" };
@@ -10,6 +10,11 @@ export function validateSnapshot(snapshot: SessionSnapshot, expectedId: string) 
   }
   const surfaceIds = snapshot.surfaces?.map(surface => surface.surfaceId) ?? [];
   if (new Set(surfaceIds).size !== surfaceIds.length) throw new Error("Duplicate surface ID");
+}
+
+/** Surfaces keep their components in a Map, which JSON cannot hold. */
+export function plainSurface(surface: SurfaceState) {
+  return { ...surface, componentsById: Object.fromEntries(surface.componentsById) };
 }
 
 function byKey(_key: string, value: unknown): unknown {
@@ -41,9 +46,7 @@ export function exportSession(snapshot: SessionSnapshot, format: "json" | "markd
   const { session, messages, surfaces = [] } = snapshot;
   validateSnapshot(snapshot, session.id);
   if (format === "json") {
-    const ordered = surfaces.map(surface => ({
-      ...surface, componentsById: Object.fromEntries(surface.componentsById),
-    })).sort((a, b) => a.surfaceId < b.surfaceId ? -1 : 1);
+    const ordered = surfaces.map(plainSurface).sort((a, b) => a.surfaceId < b.surfaceId ? -1 : 1);
     return JSON.stringify({ session, messages, surfaces: ordered }, byKey, 2);
   }
   const blocks = ["# " + literal(session.title)];

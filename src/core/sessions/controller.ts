@@ -61,12 +61,15 @@ export function prepareSessionFork(adapter: SessionStorageAdapter, local: Sessio
     ...message, id: remap(message.id), parentId: message.parentId === null ? null : remap(message.parentId),
   }));
   let fork: SessionRecord | undefined;
+  let version: { etag?: string } | undefined;
   return async () => {
     const saved = fork ?? await adapter.create(input, key);
     if (!saved.id.trim() || saved.id === id) throw new Error("Expected a new fork ID");
     fork = saved;
     const messages = copies.map(message => ({ ...message, sessionId: saved.id }));
-    const version = messages.length ? await adapter.appendMessages(saved.id, messages, saved.etag) : {};
+    // Appending twice would duplicate the messages, so a retry after a later failure skips it.
+    version ??= messages.length ? await adapter.appendMessages(saved.id, messages, saved.etag) : {};
+    if (local.surfaces?.length) await adapter.saveSurfaces?.(saved.id, { surfaces: local.surfaces, removedIds: [] });
     return { ...local, session: { ...saved, ...version }, messages };
   };
 }

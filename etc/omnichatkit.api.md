@@ -104,9 +104,11 @@ class A2UIMessageProcessor {
     getRendererCapabilities(options?: CapabilityOptions): RendererCapabilities;
     // (undocumented)
     getSurface(surfaceId: string): A2UISurface | undefined;
+    getSurfaceState(surfaceId: string): A2UISurfaceState | undefined;
     process(input: unknown): boolean;
     // (undocumented)
     resolveComponent(surfaceId: string, id: string): A2UIComponentRenderer | undefined;
+    restoreSurface(state: A2UISurfaceState): boolean;
     // (undocumented)
     runAction(surfaceId: string, call: FunctionCall, options?: BasicOptions, navigation?: BasicNavigation): Promise<ReturnType<SurfaceDataModel["read"]>>;
     subscribe(surfaceId: string, listener: () => void, id?: string): () => void;
@@ -160,6 +162,19 @@ interface A2UISurface {
     readonly signal: AbortSignal;
     // (undocumented)
     readonly size: number;
+}
+
+// @public
+interface A2UISurfaceState {
+    // (undocumented)
+    catalogId: string;
+    // (undocumented)
+    componentsById: ReadonlyMap<string, Component>;
+    dataModel: DataModel;
+    // (undocumented)
+    sendDataModel: boolean;
+    // (undocumented)
+    surfaceId: string;
 }
 
 // @public (undocumented)
@@ -353,6 +368,7 @@ export function ChatManager(input?: ChatManagerProps): JSX.Element;
 
 // @public (undocumented)
 export type ChatManagerProps = ComposerProps & MessageListProps & {
+    fill?: boolean | undefined;
     disclaimer?: ReactNode;
     a2ui?: ChatOptions["a2ui"];
     streaming?: boolean | undefined;
@@ -371,10 +387,12 @@ interface ChatOptions {
     mapReasoning?: ((effort: NonNullable<ModelParameters["reasoningEffort"]>, modelId: string | null) => Record<string, JsonValue>) | undefined;
     // (undocumented)
     retry?: (() => void) | undefined;
+    retrySurfaces?: (() => void) | undefined;
     // (undocumented)
-    save?: (replyId: string, replyOnly: boolean) => void;
+    save?: (replyId: string, replyOnly: boolean, streaming: boolean | undefined) => void;
     // (undocumented)
     saving?: boolean;
+    source?: SessionStorageAdapter | undefined;
     // (undocumented)
     storage?: SessionStorageAdapter | undefined;
     // (undocumented)
@@ -620,7 +638,7 @@ type Kinds = {
 export function LayoutShell(props: LayoutShellProps): JSX.Element;
 
 // @public (undocumented)
-export interface LayoutShellProps {
+export interface LayoutShellProps extends ManagerCustomization {
     canvas?: ReactNode;
     // (undocumented)
     children: ReactNode;
@@ -642,6 +660,7 @@ export interface LayoutShellProps {
     // (undocumented)
     open?: boolean;
     sessions?: ReactNode;
+    showFullscreen?: boolean;
     subtitle?: ReactNode;
     // (undocumented)
     title?: string;
@@ -689,6 +708,7 @@ export interface MessageListProps extends ManagerCustomization {
     showEditLabel?: boolean;
     showJumpLabel?: boolean | undefined;
     showReasoningAfterGeneration?: boolean | undefined;
+    showSurfaces?: boolean | undefined;
     showToolCalls?: boolean;
     toolCallConfig?: ToolCallCustomizationConfig | undefined;
     // (undocumented)
@@ -714,6 +734,7 @@ type MessagePart = {
     type: "tool-call";
     id: string;
     toolCallId: string;
+    call?: ToolCallRecord;
 } | {
     type: "a2ui-surface";
     id: string;
@@ -962,10 +983,12 @@ export interface OmniChatConfig extends Partial<OmniChatStoreConfig>, Pick<Theme
     // (undocumented)
     a2uiCatalogs?: readonly CatalogDefinition[];
     a2uiClassNames?: A2UIClassNames;
+    generateTitle?: boolean | SessionTitleGenerator;
     // (undocumented)
     middleware?: readonly OmniChatMiddleware[];
     // (undocumented)
     motionPreset?: OmniMotionProviderProps["preset"];
+    sessionStorage?: SessionStorageOption;
     // (undocumented)
     transport: TransportAdapter;
     urlPolicy?: UrlPolicy;
@@ -989,6 +1012,7 @@ export interface OmniChatMiddleware {
     // (undocumented)
     onA2UIAction?: Transform<Action>;
     onBeforePersist?: Transform<PersistInput>;
+    onBeforePersistSurfaces?: Transform<readonly SurfaceState[]>;
     // (undocumented)
     onBeforeSend?: Transform<TransportSendRequest>;
     // (undocumented)
@@ -999,7 +1023,7 @@ export interface OmniChatMiddleware {
 }
 
 // @public (undocumented)
-export interface OmniChatProps extends ChatManagerProps, Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "a2uiClassNames" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">, Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "subtitle" | "icon" | "headerActions" | "open" | "defaultOpen" | "onOpenChange"> {
+export interface OmniChatProps extends Omit<ChatManagerProps, "fill">, Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "a2uiClassNames" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy" | "generateTitle">, Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "subtitle" | "icon" | "headerActions" | "showFullscreen" | "open" | "defaultOpen" | "onOpenChange"> {
     // (undocumented)
     a2uiCanvasMode?: NonNullable<ChatOptions["canvasMode"]>;
     a2uiSurfaceTitle?: (surfaceId: string) => string;
@@ -1007,15 +1031,13 @@ export interface OmniChatProps extends ChatManagerProps, Pick<OmniChatConfig, "t
     defaultModelId?: string;
     // (undocumented)
     display?: ChatDisplayMode;
-    generateTitle?: boolean | SessionTitleGenerator;
     // (undocumented)
     ref?: Ref<HTMLDivElement>;
-    sessionStorage?: SessionStorageAdapter | {
-        mode: "disabled" | "memory";
-    };
+    sessionStorage?: NonNullable<OmniChatConfig["sessionStorage"]>;
     // (undocumented)
-    sessionVariant?: SessionManagerProps["variant"] | "none";
+    sessionVariant?: Exclude<SessionManagerProps["variant"], "panel"> | "none";
     showHeader?: boolean;
+    showNewChat?: boolean;
     // (undocumented)
     theme?: ThemeConfig | Theme;
     // (undocumented)
@@ -1076,6 +1098,8 @@ export interface OmniChatSlotComponents {
     // (undocumented)
     EmptyState: ComponentType<Styled>;
     // (undocumented)
+    FullscreenButton: Action$1;
+    // (undocumented)
     MessageActions: ComponentType<Container>;
     // (undocumented)
     MessageAvatar: ComponentType<MessageSlot>;
@@ -1107,6 +1131,8 @@ export interface OmniChatSlotComponents {
         open: boolean;
     }>;
     // (undocumented)
+    NewChatButton: Action$1;
+    // (undocumented)
     ParameterControls: ComponentType<ModelControls & Styled>;
     // (undocumented)
     ReasoningBlock: ComponentType<Styled & {
@@ -1128,6 +1154,7 @@ export interface OmniChatSlotComponents {
     SessionItem: ComponentType<SessionSlot>;
     // (undocumented)
     SessionLoading: ComponentType<SessionState>;
+    SessionsButton: Action$1;
     // (undocumented)
     SessionSearch: ComponentType<InputProps>;
     // (undocumented)
@@ -1353,29 +1380,40 @@ interface RendererFunction {
     execute: Handler<Value$1> | Handler<void>;
 }
 
+// @public
+export function SessionControls(input: SessionControlsProps): JSX.Element;
+
+// @public (undocumented)
+export interface SessionControlsProps extends ManagerCustomization {
+    // (undocumented)
+    className?: string;
+    showNewChat?: boolean;
+}
+
 // @public (undocumented)
 type SessionCreateInput = Omit<SessionRecord, "id" | "etag">;
 
 // @public (undocumented)
 interface SessionHydrationPayload {
     messages: readonly CanonicalMessage[];
+    surfaces?: readonly SurfaceState[];
 }
 
 // @public (undocumented)
-export function SessionManager(input: SessionManagerProps): JSX.Element;
+export function SessionManager(props: SessionManagerProps): JSX.Element;
 
 // @public (undocumented)
 export interface SessionManagerProps extends ManagerCustomization {
     // (undocumented)
     defaultOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    open?: boolean;
     // (undocumented)
     side?: "left" | "right";
     // (undocumented)
     slots?: Partial<Record<"loading" | "empty" | "searchEmpty" | "error", ReactNode>>;
-    // (undocumented)
     storage?: SessionStorageAdapter;
-    // (undocumented)
-    variant?: "inline-drawer" | "inline-sheet" | "drawer" | "sheet";
+    variant?: "inline-drawer" | "inline-sheet" | "drawer" | "sheet" | "panel";
 }
 
 // @public (undocumented)
@@ -1423,7 +1461,6 @@ type SessionSlot = {
 interface SessionSnapshot extends SessionHydrationPayload {
     // (undocumented)
     session: SessionRecord;
-    surfaces?: readonly SurfaceState[];
 }
 
 // @public (undocumented)
@@ -1454,9 +1491,15 @@ export interface SessionStorageAdapter {
     }): Promise<SessionPage>;
     // (undocumented)
     readonly mode: "disabled" | "memory" | "api" | "custom";
+    saveSurfaces?(sessionId: string, changes: SurfaceChanges): Promise<void>;
     // (undocumented)
     update(sessionId: string, patch: SessionPatchInput, etag?: string): Promise<SessionRecord>;
 }
+
+// @public (undocumented)
+type SessionStorageOption = SessionStorageAdapter | {
+    mode: "disabled" | "memory";
+};
 
 // @public
 export type SessionTitleGenerator = (request: SessionTitleRequest) => string | Promise<string>;
@@ -1537,6 +1580,12 @@ type Surface$1 = Pick<A2UISurface, "catalogId" | "getComponent"> & NonNullable<R
 type Surface = {
     model: Pick<SurfaceDataModel, "getSnapshot" | "subscribe">;
 };
+
+// @public (undocumented)
+interface SurfaceChanges {
+    removedIds: readonly string[];
+    surfaces: readonly SurfaceState[];
+}
 
 // @public
 class SurfaceDataModel {
@@ -2008,6 +2057,9 @@ export function useA2UISurface<T extends Surface>(processor: Source<T>, surfaceI
     surface: T;
     dataModel: SurfaceSnapshot;
 } | undefined;
+
+// @public
+export function useA2UISurfaces(): readonly CanvasSurface[];
 
 // @public @deprecated (undocumented)
 export const useAGUIAction: typeof useToolAction;

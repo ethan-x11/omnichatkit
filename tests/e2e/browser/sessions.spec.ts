@@ -116,3 +116,85 @@ test("a saved chat reopens from the sessions API after a page reload", async ({ 
   await row(page, "Kyoto").click();
   await expect(replies(page).last()).toContainText("You said Kyoto.");
 });
+
+for (const parts of [false, true]) {
+  test(`a form, its button's result and a tool card return after a page reload in ${parts ? "separate parts" : "OmniChat"}`, async ({ page, backend }) => {
+    await backend.open({ sessions: "", surfaces: "", ...(parts && { parts: "" }) });
+    await send(page, "Timetable");
+    await expect(replies(page).last()).toContainText("Two trains leave soon.");
+    await expect.poll(async () => (await backend.sessions())[0]?.messages.length).toBe(2);
+    await send(page, "Booking");
+    await page.getByRole("textbox", { name: "Passenger" }).fill("Ana");
+    await page.getByRole("textbox", { name: "Card PIN" }).fill("4711");
+    await page.getByRole("button", { name: "Hold seats" }).click();
+    await expect(page.getByText("Doors open on the left")).toBeVisible();
+    await expect.poll(async () => (await backend.sessions())[0]?.surfaces?.[0]?.dataModel).toEqual({ seats: 2, name: "Ana", pin: "" });
+    await expect.poll(async () => JSON.stringify((await backend.sessions())[0]?.surfaces)).toContain("Doors open on the left");
+
+    await page.reload();
+    await row(page, "Timetable").click();
+    await expect(page.getByRole("textbox", { name: "Passenger" })).toHaveValue("Ana");
+    await expect(page.getByRole("textbox", { name: "Card PIN" })).toHaveValue("");
+    await expect(page.getByText("Held 2 seats")).toBeVisible();
+    await expect(page.getByText("Doors open on the left")).toBeVisible();
+    // The restored form still asks the agent for its price.
+    await expect(page.getByText("Fare ¥9,000")).toBeVisible();
+    await expect(replies(page).first().getByRole("cell", { name: "Hikari 503" })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+
+    // Only the version of a chat protects its messages. Saving a form must not change it.
+    await page.getByRole("textbox", { name: "Passenger" }).fill("Ben");
+    await expect.poll(async () => (await backend.sessions())[0]?.surfaces?.[0]?.dataModel.name).toBe("Ben");
+    await send(page, "Nara");
+    await expect.poll(async () => (await backend.sessions())[0]?.messages.length).toBe(6);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(JSON.stringify(await backend.log("sessions"))).not.toContain("4711");
+    expect(await page.evaluate(() => (window as { chatErrors?: string[] }).chatErrors)).toBeUndefined();
+  });
+}
+
+test("text typed just before the page closes is saved", async ({ page, backend }) => {
+  await backend.open({ sessions: "", surfaces: "" });
+  await send(page, "Booking");
+  await expect.poll(async () => (await backend.sessions())[0]?.surfaces?.length).toBe(1);
+  await page.getByRole("textbox", { name: "Passenger" }).fill("Ana");
+  await page.reload();
+  await expect.poll(async () => (await backend.sessions())[0]?.surfaces?.[0]?.dataModel.name).toBe("Ana");
+});
+
+test("a server without the surfaces route never hears about them", async ({ page, backend }) => {
+  await backend.open({ sessions: "" });
+  await send(page, "Booking");
+  await page.getByRole("textbox", { name: "Passenger" }).fill("Ana");
+  await expect.poll(async () => (await backend.sessions())[0]?.messages.length).toBe(2);
+  await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await page.waitForTimeout(1500);
+  expect((await backend.log("sessions")).filter(entry => entry.path?.includes("surfaces"))).toEqual([]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("separate parts save, name and reopen a chat, and show each card once", async ({ page, backend }) => {
+  await backend.open({ parts: "", sessions: "", titles: "" });
+  await send(page, "Kyoto");
+  await expect(row(page, "Autumn by train")).toBeVisible();
+  await send(page, "Trains");
+  await backend.release();
+  const cards = page.getByRole("complementary", { name: "Cards" });
+  await expect(cards.getByText("Platform 4")).toBeVisible();
+  await expect(page.getByText("Platform 4")).toHaveCount(1);
+  await expect.poll(async () => (await backend.sessions()).map(thread => thread.messages.length)).toEqual([4]);
+  // Two replies, each appended once with its question.
+  const appends = (await backend.log("sessions")).filter(entry => entry.method === "POST" && entry.path?.includes("messages"));
+  expect(appends).toHaveLength(2);
+
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
+  await expect(replies(page)).toHaveCount(0);
+  await expect(cards.getByText("Platform 4")).toHaveCount(0);
+  await page.reload();
+  await row(page, "Autumn by train").click();
+  await expect(replies(page)).toHaveCount(2);
+  await expect(replies(page).first()).toContainText("You said Kyoto.");
+  await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  await expect(page.getByRole("searchbox", { name: "Search sessions" })).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

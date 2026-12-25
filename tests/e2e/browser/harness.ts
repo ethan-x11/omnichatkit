@@ -4,7 +4,11 @@ import { expect, test as base, type Page } from "@playwright/test";
 type Fields = Record<string, unknown>;
 /** The mock records exactly what reached the backend after the proxy. */
 interface Entry { protocol: string; method?: string; path?: string; headers?: Record<string, string>; body?: Fields; closed?: boolean }
-interface Thread { session: Fields & { id: string; title: string }; messages: { id: string; role: string; parentId: string | null }[] }
+interface Thread {
+  session: Fields & { id: string; title: string };
+  messages: { id: string; role: string; parentId: string | null }[];
+  surfaces?: { dataModel: Fields }[];
+}
 
 export const protocols = ["ag-ui", "a2a", "mcp", "classic"] as const;
 

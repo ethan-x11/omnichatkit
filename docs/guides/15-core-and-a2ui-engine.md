@@ -8,6 +8,7 @@ Reference for the two framework-agnostic, React-free universal packages—`omnic
 
 - [A2UI engine](#a2ui-engine)
 - [Core](#core)
+  - [Save with your own code](#save-with-your-own-code)
 
 ## A2UI engine
 
@@ -29,7 +30,7 @@ Reference for the two framework-agnostic, React-free universal packages—`omnic
 | `isA2UIIdentifier(value)` | Checks a component or function name |
 | `basicCatalogId` | ID of the Basic Catalog |
 
-`processor.process(message)` returns `false` for an invalid message and leaves the surface unchanged. `dispatchAction` sends an action envelope. Call `dispose()` when you no longer need the processor.
+`processor.process(message)` returns `false` for an invalid message and leaves the surface unchanged. `dispatchAction` sends an action envelope. `getSurfaceState(surfaceId)` copies a surface with its current data, and `restoreSurface(state)` draws it again. Call `dispose()` when you no longer need the processor.
 
 | `A2UIMessageProcessor` option | Default | Description |
 | --- | --- | --- |
@@ -79,6 +80,7 @@ export function check(message: unknown) {
 | `reduceOmniChatState(state, action)`, `reduceToolCall(call, event)` | The reducers behind the store |
 | `createMemorySessionAdapter()`, `createApiSessionAdapter(options)`, `createDisabledSessionAdapter()` | [Session storage](03-sessions-and-models.md#save-sessions) |
 | `createSessionController({ adapter, generateTitle })` | Creates, switches, saves, retries and forks sessions without the UI |
+| `withToolCalls(message, toolCallsById)` | Adds finished tool calls to a message, so that [your own code](#save-with-your-own-code) can save them |
 | `defaultSessionTitle(text)` | Title from the first message, up to 48 characters |
 | `exportSession(snapshot, "json" \| "markdown")` | Exports a conversation as text |
 | `createModelRegistry(models)`, `createModelController(options)` | Look up and switch models |
@@ -86,7 +88,7 @@ export function check(message: unknown) {
 | `ResumableStreamError(cursor)` | Throw from a stream source to reconnect after `cursor`. The store retries three times |
 | `createTelemetry(sink)` | Fills in the optional methods of a sink |
 
-`createApiSessionAdapter` accepts `baseUrl` (required), `headers`, `fetch` and `timeoutMs` (`15000`).
+`createApiSessionAdapter` accepts `baseUrl` (required), `headers`, `fetch`, `timeoutMs` (`15000`) and [`saveSurfaces`](03-sessions-and-models.md#save-surfaces-and-tool-results) (`false`).
 
 The primary top-level fields of `OmniChatState` are:
 
@@ -110,6 +112,30 @@ export async function exportFirstQuestion(question: string) {
   return exportSession({ session, messages }, "markdown");
 }
 ```
+
+### Save with your own code
+
+`OmniChat` and `OmniChatProvider` save tool calls and surfaces when you set `sessionStorage`. If your own code saves the messages instead, add both to what you write:
+
+```ts
+import type { A2UIMessageProcessor } from "omnichatkit/a2ui";
+import { withToolCalls, type OmniChatStore, type SessionStorageAdapter } from "omnichatkit/core";
+
+export async function saveReply(
+  storage: SessionStorageAdapter, store: OmniChatStore, processor: A2UIMessageProcessor, messageId: string, surfaceIds: string[],
+) {
+  const { messagesById, toolCallsById } = store.getState();
+  const message = messagesById[messageId];
+  if (!message) return;
+  await storage.appendMessages(message.sessionId, [withToolCalls(message, toolCallsById)]);
+  const surfaces = surfaceIds.flatMap(id => processor.getSurfaceState(id) ?? []);
+  await storage.saveSurfaces?.(message.sessionId, { surfaces, removedIds: [] });
+}
+```
+
+- `getSurfaceState` leaves out passwords and returns `undefined` for an unknown surface.
+- `restoreSurface` accepts the copy, also after `JSON.stringify` and `JSON.parse`. It returns `false` if the surface is invalid or its ID is in use, and never contacts the agent.
+- You need `restoreSurface` only without `OmniChatProvider`. The provider restores the `surfaces` of a loaded chat itself.
 
 ## Related guides
 

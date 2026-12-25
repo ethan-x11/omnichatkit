@@ -84,7 +84,7 @@ function Heading({ title, description, closeLabel = "Close", headerAction, state
   );
 }
 
-export function modalKeys(event: KeyboardEvent<HTMLDialogElement>, state: OverlayState) {
+export function modalKeys(event: KeyboardEvent<HTMLElement>, state: Pick<OverlayState, "change">) {
   if (event.defaultPrevented) return;
   if (event.key === "Escape") {
     event.preventDefault();
@@ -99,7 +99,7 @@ export function modalKeys(event: KeyboardEvent<HTMLDialogElement>, state: Overla
     node.getClientRects().length && getComputedStyle(node).visibility === "visible");
   const first = controls[0];
   const last = controls.at(-1);
-  if (event.target === (event.shiftKey ? first : last)) {
+  if (event.target === (event.shiftKey ? first : last) || (event.shiftKey && event.target === event.currentTarget)) {
     event.preventDefault();
     (event.shiftKey ? last : first)?.focus();
   }
@@ -194,7 +194,14 @@ function placePopup(node: HTMLElement, trigger: HTMLElement, preferTop: boolean,
   node.style.top = String(Math.max(8, Math.min(y, viewport.clientHeight - height - 8))) + "px";
 }
 
-export function usePopup(props: OverlayProps & { ref?: Ref<HTMLDivElement>; align?: "center" | "end" }, tooltip: boolean) {
+type PopupProps = Omit<OverlayProps, "trigger"> & {
+  ref?: Ref<HTMLDivElement>;
+  align?: "center" | "end";
+  /** An opener elsewhere on the page. Focus then starts on the popup itself. */
+  anchor?: HTMLElement | null;
+};
+
+export function usePopup({ anchor, ...props }: PopupProps, tooltip: boolean) {
   const end = props.align === "end";
   const state = useOverlay(props);
   const { trigger, visible } = state;
@@ -204,7 +211,7 @@ export function usePopup(props: OverlayProps & { ref?: Ref<HTMLDivElement>; alig
 
   useLayoutEffect(() => {
     const node = panel.current;
-    const opener = trigger.current;
+    const opener = anchor === undefined ? trigger.current : anchor;
     if (!visible || !node || !opener) return;
     const doc = node.ownerDocument;
     const reposition = () => { placePopup(node, opener, tooltip, end); };
@@ -220,7 +227,8 @@ export function usePopup(props: OverlayProps & { ref?: Ref<HTMLDivElement>; alig
     // Native top-layer positioning keeps inherited tokens even under overflow: hidden.
     node.showPopover();
     reposition();
-    if (!tooltip) node.querySelector<HTMLButtonElement>('button:not(:disabled):not([tabindex="-1"])')?.focus({ preventScroll: true });
+    if (anchor) node.focus({ preventScroll: true });
+    else if (!tooltip) node.querySelector<HTMLButtonElement>('button:not(:disabled):not([tabindex="-1"])')?.focus({ preventScroll: true });
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reposition);
     observer?.observe(node);
     observer?.observe(opener);
@@ -241,7 +249,7 @@ export function usePopup(props: OverlayProps & { ref?: Ref<HTMLDivElement>; alig
       node.hidePopover();
       if (restore) opener.focus({ preventScroll: true });
     };
-  }, [visible, tooltip, trigger, end]);
+  }, [visible, tooltip, trigger, anchor, end]);
   return { state, panel };
 }
 

@@ -79,6 +79,7 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const incompatible = files.some(file => !allowed(file.name, file.mimeType)) || (!textEnabled && !!text.trim());
+  const retry = options.retry ?? options.retrySurfaces;
   const blocked = incompatible || streaming || loading || options.saving || !!options.retry || models.negotiating;
   const disabled = blocked || (!text.trim() && !files.length);
 
@@ -139,8 +140,8 @@ function Draft({ modelSelector, acceptedFileTypes, attachments = acceptedFileTyp
     event.preventDefault();
     if (!disabled) void submit();
   }}>
-    {options.retry && <div role="alert">Could not save this conversation.
-      <Button disabled={options.saving} onClick={options.retry}>Retry</Button>
+    {retry && <div role="alert">Could not save this conversation.
+      <Button disabled={options.saving} onClick={retry}>Retry</Button>
     </div>}
     {(incompatible || notice || error) && <div role="alert">
       {incompatible ? "Remove unsupported attachments or text to send." : notice || error?.message}

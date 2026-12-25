@@ -54,6 +54,8 @@ export interface MessageListProps extends ManagerCustomization {
   showReasoningAfterGeneration?: boolean | undefined;
   /** Display tool activity by default. Hiding it does not affect execution, approvals or reasoning. */
   showToolCalls?: boolean;
+  /** Draw A2UI surfaces in the conversation. Set false when your own A2UICanvas shows them. Defaults to true. */
+  showSurfaces?: boolean | undefined;
   /** Configure individual calls. Explicit renderers take precedence over OmniChat.toolRenderers. */
   toolCallConfig?: ToolCallCustomizationConfig | undefined;
   /** Show “Edit” beside the pencil on user messages. Defaults to icon only. */
@@ -126,6 +128,10 @@ export interface OmniChatSlotComponents {
   VoiceInput: ComponentType<VoiceInputProps>;
   SendButton: Action;
   StopButton: Action;
+  NewChatButton: Action;
+  /** Forward the ref of this button and FullscreenButton. The dropdown opens beside it, and focus returns to it. */
+  SessionsButton: Action;
+  FullscreenButton: Action;
   SessionToolbar: ComponentType<Container>;
   SessionSearch: ComponentType<InputProps>;
   SessionItem: ComponentType<SessionSlot>;

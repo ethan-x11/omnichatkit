@@ -103,5 +103,5 @@ export function startTurn(runtime: OmniChatRuntime, turn: Turn, options: ChatOpt
       placement: options.canvasMode === "docked" || options.canvasMode === "tabs" ? "docked" : "inline",
     } });
   });
-  if (options.save) void handle.done.then(() => options.save?.(reply.id, "regenerate" in turn));
+  if (options.save) void handle.done.then(() => options.save?.(reply.id, "regenerate" in turn, options.streaming));
 }

@@ -13,10 +13,14 @@ export interface ChatOptions {
   a2ui?: TransportSendRequest["a2ui"];
   toolRenderers?: ToolRendererRegistry | undefined;
   canvasMode?: "inline" | "docked" | "tabs" | "modal";
+  /** The provider's session storage as given. `storage` also applies its onBeforePersist hooks. */
+  source?: SessionStorageAdapter | undefined;
   storage?: SessionStorageAdapter | undefined;
   saving?: boolean;
   retry?: (() => void) | undefined;
-  save?: (replyId: string, replyOnly: boolean) => void;
+  /** Set after surfaces could not be saved. Unlike `retry`, it does not hold up the next message. */
+  retrySurfaces?: (() => void) | undefined;
+  save?: (replyId: string, replyOnly: boolean, streaming: boolean | undefined) => void;
 }
 
 export const ChatOptionsContext = createContext<ChatOptions>({});

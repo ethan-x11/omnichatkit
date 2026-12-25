@@ -113,6 +113,31 @@ test("scrolling back toward the bottom reattaches at 48px but not at 49px", () =
   expect(list.scrollTop).toBe(500);
 });
 
+test("content moved by a resize does not count as the reader returning to the bottom", () => {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+  const { list, flush, grow } = setup();
+  fireEvent.wheel(list, { deltaY: -10 });
+  list.scrollTop = 100;
+  fireEvent.scroll(list);
+  // The larger viewport ends at the same place. The browser first cuts the position short, then puts it back.
+  Object.defineProperty(list, "clientHeight", { value: 400, configurable: true });
+  for (const top of [60, 100]) {
+    list.scrollTop = top;
+    fireEvent.scroll(list);
+  }
+  expect(jump()).not.toBeNull();
+  Object.defineProperty(list, "clientHeight", { value: 100, configurable: true });
+  fireEvent.scroll(list);
+  grow();
+  flush();
+  expect(list.scrollTop).toBe(100);
+  clock.mockReturnValue(1200);
+  list.scrollTop = 500;
+  fireEvent.scroll(list);
+  expect(jump()).toBeNull();
+  clock.mockRestore();
+});
+
 test("forward gestures and keystrokes in child controls do not interrupt streaming", () => {
   const { list, grow, flush } = setup();
   fireEvent.wheel(list, { deltaY: 1 });

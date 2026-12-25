@@ -1,15 +1,16 @@
-import type { CanonicalMessage, SessionRecord } from "../state/types";
+import type { CanonicalMessage, SessionRecord, SurfaceState } from "../state/types";
 import type { SessionStorageAdapter } from "./types";
 
 type LocalMode = "disabled" | "memory";
 type LocalRecord = SessionRecord & { etag: string };
-type LocalAdapter<M extends LocalMode> = SessionStorageAdapter & { readonly mode: M; clear(): void };
+type LocalAdapter<M extends LocalMode> = Required<SessionStorageAdapter> & { readonly mode: M; clear(): void };
 type Position = Pick<SessionRecord, "pinned" | "updatedAtMs" | "id">;
 
 interface Thread {
   key: string;
   session: LocalRecord;
   messages: Map<string, CanonicalMessage>;
+  surfaces: Map<string, SurfaceState>;
 }
 
 // Capture inputs synchronously and deliver validation failures as adapter promise rejections.
@@ -26,8 +27,17 @@ function copyRecord(session: LocalRecord): LocalRecord {
   return { ...session, tags: [...session.tags], modelParameters: { ...session.modelParameters } };
 }
 
+/** Tool results, surface data and components are plain JSON. */
+function copyJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 function copyMessage(message: CanonicalMessage): CanonicalMessage {
-  return { ...message, parts: message.parts.map(part => ({ ...part })) };
+  return { ...message, parts: message.parts.map(part => part.type === "tool-call" ? copyJson(part) : { ...part }) };
+}
+
+function copySurface(surface: SurfaceState): SurfaceState {
+  return { ...surface, dataModel: copyJson(surface.dataModel), componentsById: new Map(surface.componentsById) };
 }
 
 function compare(a: Position, b: Position): number {
@@ -88,6 +98,7 @@ function createLocalAdapter<M extends LocalMode>(mode: M, now: () => number): Lo
       const thread = threads.get(id);
       return thread ? {
         session: copyRecord(thread.session), messages: Array.from(thread.messages.values(), copyMessage),
+        ...(thread.surfaces.size && { surfaces: Array.from(thread.surfaces.values(), copySurface) }),
       } : null;
     }),
     create: localMethod((input, key) => {
@@ -97,7 +108,7 @@ function createLocalAdapter<M extends LocalMode>(mode: M, now: () => number): Lo
       const id = mode + "_" + String(++sequence);
       const session = copyRecord({ ...input, id, etag: "1" });
       if (mode === "disabled") clear();
-      const thread: Thread = { key, session, messages: new Map() };
+      const thread: Thread = { key, session, messages: new Map(), surfaces: new Map() };
       threads.set(id, thread);
       byKey.set(key, thread);
       return copyRecord(session);
@@ -130,6 +141,11 @@ function createLocalAdapter<M extends LocalMode>(mode: M, now: () => number): Lo
       for (const [key, message] of pending) thread.messages.set(key, message);
       thread.session = session;
       return { etag: session.etag };
+    }),
+    saveSurfaces: localMethod((id, { surfaces, removedIds }) => {
+      const thread = requireThread(id);
+      for (const surface of surfaces) thread.surfaces.set(surface.surfaceId, copySurface(surface));
+      for (const surfaceId of removedIds) thread.surfaces.delete(surfaceId);
     }),
   };
 }

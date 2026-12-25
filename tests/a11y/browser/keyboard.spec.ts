@@ -47,6 +47,40 @@ test("modal overlays trap focus, close on Escape and return to their trigger", a
   }
 });
 
+test("an embedded chat in full screen traps focus, and its history dropdown or search closes first", async ({ page }) => {
+  await open(page, { brand: "" });
+  await expectTrap(page, button(page, "Full screen"), page.getByRole("dialog", { name: "Rail assistant" }));
+  await button(page, "Full screen").press("Enter");
+  const list = page.getByRole("dialog", { name: "Sessions" });
+  const history = button(page, "Sessions");
+  if (await history.getAttribute("aria-haspopup") === "dialog") {
+    await history.press("Enter");
+    await expect(list).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("searchbox", { name: "Search sessions" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(history).toBeFocused();
+  } else {
+    const search = page.getByRole("searchbox", { name: "Search sessions" });
+    await history.press("Enter");
+    await expect(button(page, "Archived")).toBeHidden();
+    await expect(history).toBeFocused();
+    await button(page, "Search sessions").press("Enter");
+    await expect(button(page, "Archived")).toBeVisible();
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(search).toBeHidden();
+    await expect(button(page, "Search sessions")).toBeFocused();
+    await page.keyboard.press("Control+k");
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Escape");
+  }
+  await expect(button(page, "Exit full screen")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Full screen")).toBeVisible();
+});
+
 test("tabs, options, menus and sessions keep one tab stop and follow the arrow keys", async ({ page }) => {
   await open(page, { view: "primitives" });
   await expectRoving(page, page.getByRole("tablist", { name: "Travel" }).getByRole("tab"), ["ArrowRight", "ArrowLeft"]);

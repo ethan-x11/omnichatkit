@@ -1,20 +1,33 @@
 import { EllipsisVertical, Folder, Pencil, Pin, Plus, Search, Tag, Trash2 } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SessionStorageAdapter } from "../../core/sessions/types";
 import type { SessionRecord } from "../../core/state/types";
 import { Button, Input } from "../../ui/forms";
-import { Dialog, Drawer, Sheet } from "../../ui/overlays";
+import { Dialog, Drawer, Sheet, usePopup } from "../../ui/overlays";
 import { Skeleton } from "../../ui/skeleton";
 import { Toast } from "../../ui/toast";
+import { ChatOptionsContext } from "../chat-manager/options";
 import type { ManagerCustomization } from "../customization";
+import { BrandIcon, type HeadingProps } from "../layout-shell/heading";
 import { useLayoutWidth } from "../layout-shell/use-layout-width";
+import { useListed, useSessionScope } from "../provider/session-scope";
+import { NewChat, SessionsToggle } from "./controls";
 import { useDirectory } from "./directory";
 
 export interface SessionManagerProps extends ManagerCustomization {
+  /** Source of the sessions. Defaults to the provider's sessionStorage. */
   storage?: SessionStorageAdapter;
-  variant?: "inline-drawer" | "inline-sheet" | "drawer" | "sheet";
+  /**
+   * The inline variants sit beside the chat, and open as a dropdown in a container under 768 px.
+   * "panel" fills a place of your own at any width. It is always open and has no button.
+   */
+  variant?: "inline-drawer" | "inline-sheet" | "drawer" | "sheet" | "panel";
   side?: "left" | "right";
   defaultOpen?: boolean;
+  /** Set it to open the list from your own button. The list then shows no button of its own. */
+  open?: boolean;
+  /** Also called with false after a chat is chosen, unless the list sits beside the chat. */
+  onOpenChange?: (open: boolean) => void;
   slots?: Partial<Record<"loading" | "empty" | "searchEmpty" | "error", ReactNode>>;
 }
 
@@ -121,7 +134,13 @@ function Sessions({ data, components = {}, classNames: names = {} }: ManagerCust
               onToggle={event => {
                 if (event.newState === "open") event.currentTarget.querySelector("button")?.focus();
               }}
-              onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }}
+              onKeyDown={event => {
+                if (event.key !== "Escape") return;
+                // Handled here, so that the dropdown or panel around the menu stays open.
+                event.preventDefault();
+                event.stopPropagation();
+                event.currentTarget.hidePopover();
+              }}
               onClick={event => {
                 if (event.target instanceof Element && event.target.closest("button")) event.currentTarget.hidePopover();
               }}>
@@ -163,64 +182,165 @@ function Results({ data, slots = {}, ...custom }: Pick<SessionManagerProps, "slo
   </div>;
 }
 
-export function SessionManager({ storage, variant = "inline-drawer", defaultOpen, side = "left", ...custom }: SessionManagerProps) {
+interface DropdownProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  anchor: HTMLElement | null;
+  children: ReactNode;
+}
+
+function Dropdown({ children, ...props }: DropdownProps) {
+  const { state, panel } = usePopup({ ...props, align: "end" }, false);
+  return state.visible && <div ref={panel} role="dialog" aria-label="Sessions" popover="manual" tabIndex={-1}
+    data-slot="oc-session-popup" onKeyDown={event => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      state.change(false);
+    }}>{children}</div>;
+}
+
+export function SessionManager(props: SessionManagerProps) {
+  return <Manager {...props} />;
+}
+
+interface ManagerProps extends SessionManagerProps {
+  /** The title and logo of OmniChat. Beside the chat, the list is then a sidebar that closes to a strip of icons. */
+  sidebar?: Pick<HeadingProps, "title" | "subtitle" | "icon">;
+}
+
+export function Manager({
+  storage: own, variant = "inline-drawer", defaultOpen, open, onOpenChange, side = "left", sidebar: brand, ...custom
+}: ManagerProps) {
   const { components: { SessionToolbar = "div", SessionSearch = Input } = {}, classNames: names = {} } = custom;
+  const { source } = useContext(ChatOptionsContext);
+  const storage = own ?? source;
+  const { buttons, anchor, setPanels } = useSessionScope();
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const id = useId();
   const small = useLayoutWidth(root, "parent") < 768;
-  const kind = small ? "drawer" : variant;
+  const fixed = variant === "panel";
+  const hasButton = !fixed && !buttons && open === undefined;
+  // A list opened by the host's own button has no icon to open a dropdown from.
+  const kind = fixed || !small ? variant : variant.startsWith("inline") && (hasButton || buttons) ? "dropdown" : "drawer";
   const inline = kind.startsWith("inline");
-  const [visible, show] = useState(defaultOpen);
-  const open = visible ?? inline;
-  const data = useDirectory(storage?.mode === "disabled" ? undefined : storage, () => { if (!inline) show(false); });
+  // Kept apart, so that closing the dropdown after a choice does not close the sidebar of a wider chat.
+  const [sidebar, setSidebar] = useState(defaultOpen ?? true);
+  const [popup, setPopup] = useState(defaultOpen ?? false);
+  const visible = fixed || (open ?? (inline ? sidebar : popup));
+  function change(next: boolean) {
+    if (visible === next) return;
+    if (open === undefined) (inline ? setSidebar : setPopup)(next);
+    onOpenChange?.(next);
+  }
+  const data = useDirectory(storage?.mode === "disabled" ? undefined : storage, () => { if (!inline) change(false); });
+  const { pending } = data;
 
+  const latest = useRef({ create: () => {}, toggle: () => {} });
+  useLayoutEffect(() => {
+    latest.current = { create: () => { data.select(); }, toggle: () => { change(!visible); } };
+  });
+  const panel = useMemo(() => ({
+    id, open: visible, popup: !inline, pending,
+    create: () => { latest.current.create(); },
+    toggle: fixed ? undefined : () => { latest.current.toggle(); },
+  }), [id, visible, inline, pending, fixed]);
+  useListed(setPanels, panel);
+
+  const opener = buttons ? anchor : button;
+  const modal = visible && (kind === "drawer" || kind === "sheet");
+  useLayoutEffect(() => modal ? () => { opener?.focus({ preventScroll: true }); } : undefined, [modal, opener]);
+
+  const bar = inline ? brand : undefined;
+  const [searching, setSearching] = useState(false);
+  const finder = useRef<HTMLButtonElement>(null);
+  const frame = useRef(0);
+  function find() {
+    if (input.current) { input.current.focus(); return; }
+    change(true);
+    setSearching(true);
+    frame.current = requestAnimationFrame(() => { input.current?.focus(); });
+  }
+  function endSearch() {
+    data.setSearch("");
+    setSearching(false);
+  }
+  const shortcutFind = useEffectEvent(find);
   useEffect(() => {
-    let frame: number;
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;
       const scope = event.target instanceof Element && event.target.closest("[data-omnichat-root]");
       if (scope && !scope.contains(root.current)) return;
       event.preventDefault();
-      if (input.current) input.current.focus();
-      else {
-        show(true);
-        frame = requestAnimationFrame(() => { input.current?.focus(); });
-      }
+      shortcutFind();
     }
     document.addEventListener("keydown", shortcut);
-    return () => { document.removeEventListener("keydown", shortcut); cancelAnimationFrame(frame); };
+    return () => { document.removeEventListener("keydown", shortcut); cancelAnimationFrame(frame.current); };
   }, []);
 
   const toast = data.undo && <Toast onOpenChange={() => { data.dismiss(false); }}>
     {data.undo}<Button variant="borderless" onClick={() => { data.dismiss(true); }}>Undo</Button>
   </Toast>;
   const resolve = data.conflict;
-  const content = <div id={id} className={names.sessionPanel} data-slot="oc-session-panel">
-    <SessionToolbar className={names.sessionToolbar} data-slot="oc-session-toolbar">
-      <Button onClick={() => { data.select(); }} disabled={data.pending}><Plus size={16} aria-hidden />New chat</Button>
-      <Button variant="outline" aria-pressed={data.archived}
-        onClick={() => { data.setArchived(!data.archived); }}><Folder size={16} aria-hidden />Archived</Button>
-    </SessionToolbar>
-    <div data-slot="oc-session-search"><Search aria-hidden size={16} />
-      <SessionSearch className={names.sessionSearch} ref={input} type="search" placeholder="Search sessions" aria-label="Search sessions"
-        value={data.search} onChange={event => { data.setSearch(event.target.value); }} />
+  const search = <div data-slot="oc-session-search"><Search aria-hidden size={16} />
+    <SessionSearch className={names.sessionSearch} ref={input} type="search" placeholder="Search sessions" aria-label="Search sessions"
+      value={data.search} onChange={event => { data.setSearch(event.target.value); }}
+      onKeyDown={event => {
+        if (!bar || event.key !== "Escape") return;
+        // Full screen and panels close on an unhandled Escape.
+        event.preventDefault();
+        finder.current?.focus();
+        endSearch();
+      }} />
+  </div>;
+  const archive = { "aria-pressed": data.archived, onClick: () => { data.setArchived(!data.archived); } };
+  const finderButton = bar && <Button ref={finder} variant="borderless" aria-label="Search sessions" title="Search sessions"
+    aria-expanded={visible && searching} onClick={() => { if (visible && searching) endSearch(); else find(); }}>
+    <Search size={18} aria-hidden />
+  </Button>;
+  // The toggle and New chat keep their place in both states, and with it the keyboard focus.
+  const top = bar ? <>
+    <div data-slot="oc-sidebar-heading">
+      {bar.icon && <BrandIcon>{bar.icon}</BrandIcon>}
+      {visible && <div data-slot="oc-layout-titles"><strong>{bar.title ?? "Sessions"}</strong>
+        {bar.subtitle && <small>{bar.subtitle}</small>}</div>}
+      {visible && finderButton}
+      <SessionsToggle {...custom} ref={setButton} panel={panel} sidebar />
     </div>
-    {resolve && <div role="alert">This session changed elsewhere. Reload it or fork your changes.
-      <Button variant="outline" onClick={() => { resolve("reload"); }}>Reload</Button>
-      <Button onClick={() => { resolve("fork"); }}>Fork</Button>
+    <SessionToolbar className={names.sessionToolbar} data-slot="oc-session-toolbar">
+      <NewChat {...custom} pending={pending} create={() => { data.select(); }}>{visible && "New chat"}</NewChat>
+      {visible ? searching && search : finderButton}
+    </SessionToolbar>
+    {visible && <div data-slot="oc-sidebar-label">{data.archived ? "Archived chats" : "Chats"}
+      <Button {...archive} variant="borderless" aria-label="Archived" title="Archived"><Folder size={16} aria-hidden /></Button>
     </div>}
-    <Results data={data} {...custom} />
-    {toast}
+  </> : <>
+    <SessionToolbar className={names.sessionToolbar} data-slot="oc-session-toolbar">
+      {buttons?.newChat ? search :
+        <Button onClick={() => { data.select(); }} disabled={pending}><Plus size={16} aria-hidden />New chat</Button>}
+      <Button {...archive} variant="outline"><Folder size={16} aria-hidden />Archived</Button>
+    </SessionToolbar>
+    {!buttons?.newChat && search}
+  </>;
+  const content = <div id={id} className={names.sessionPanel} data-slot="oc-session-panel">
+    {top}
+    {(visible || !bar) && <>
+      {resolve && <div role="alert">This session changed elsewhere. Reload it or fork your changes.
+        <Button variant="outline" onClick={() => { resolve("reload"); }}>Reload</Button>
+        <Button onClick={() => { resolve("fork"); }}>Fork</Button>
+      </div>}
+      <Results data={data} {...custom} />
+      {toast}
+    </>}
   </div>;
   const Overlay = kind === "sheet" ? Sheet : Drawer;
-  return <div ref={root} className={names.sessionManager} data-slot="oc-session-manager" data-variant={kind}>
-    {inline ? <>
-      <Button variant="outline" aria-expanded={open} aria-controls={open ? id : undefined}
-        onClick={() => { show(!open); }}>Sessions</Button>
-      {open && content}
-    </> : <Overlay asChild trigger={<Button variant="outline">Sessions</Button>} title="Sessions" side={side}
-      open={open} onOpenChange={show}>{content}</Overlay>}
-    {!open && toast}
+  return <div ref={root} className={names.sessionManager} data-slot="oc-session-manager" data-variant={bar ? "sidebar" : kind}
+    data-open={visible} data-button={bar ? undefined : hasButton}>
+    {!bar && hasButton && <SessionsToggle {...custom} ref={setButton} panel={panel}>{inline && visible && "Sessions"}</SessionsToggle>}
+    {fixed || inline ? (visible || bar) && content : kind === "dropdown" ?
+      <Dropdown open={visible} onOpenChange={change} anchor={opener}>{content}</Dropdown> :
+      <Overlay asChild trigger={null} title="Sessions" side={side} open={visible} onOpenChange={change}>{content}</Overlay>}
+    {!visible && toast}
   </div>;
 }

@@ -54,7 +54,10 @@ for (const theme of themes) {
     await button(page, "Delete session").click();
     await expect(button(page, "Undo")).toBeVisible();
     await audit(page);
-    await page.getByRole("searchbox", { name: "Search sessions" }).fill("nowhere");
+    const search = page.getByRole("searchbox", { name: "Search sessions" });
+    // The sidebar of a wide chat keeps the field behind an icon.
+    if (!await search.isVisible()) await button(page, "Search sessions").click();
+    await search.fill("nowhere");
     await expect(button(page, "Clear search")).toBeVisible();
     await audit(page);
   });
@@ -92,6 +95,20 @@ for (const theme of themes) {
       for (let step = 0; step < 3; step++) await release(page);
       await expect(button(page, "Show platform")).toBeVisible();
       await expect(page.getByRole("article", { name: "Sam" })).toBeVisible();
+      await audit(page);
+    }
+  });
+
+  test(`${theme} header icons, history dropdown and full screen have no violations`, async ({ page }) => {
+    for (const display of ["embedded", "drawer"]) {
+      await open(page, { theme, display, brand: "" });
+      if (display === "drawer") await button(page, "Open Rail assistant").click();
+      // This leaves a strip of icons beside a wide chat, and opens the dropdown in a narrow one.
+      await button(page, "Sessions").click();
+      await audit(page);
+      await button(page, "Sessions").click();
+      await button(page, "Full screen").click();
+      await expect(button(page, "Exit full screen")).toBeVisible();
       await audit(page);
     }
   });

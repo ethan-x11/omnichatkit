@@ -81,7 +81,7 @@
     border-color: var(--oc-border);
   }
 
-  [data-omnichat-root] [data-slot="oc-button"]:is(.oc-outline, .oc-borderless):hover:not(:disabled) {
+  [data-omnichat-root] [data-slot="oc-button"]:is(.oc-outline, .oc-borderless):hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--oc-accent-subtle);
   }
 
@@ -1156,7 +1156,34 @@
     flex-shrink: 0;
   }
 
-  [data-omnichat-root] [data-slot="oc-session-manager"][data-variant="inline-sheet"] {
+  /* Closed, a list with its own button shrinks to the icon. */
+  [data-omnichat-root] [data-slot="oc-session-manager"][data-button="true"]:not([data-variant^="inline"][data-open="true"]) {
+    padding: .5rem;
+  }
+
+  /* Without one it takes no space, but keeps its place in a grid. Its notifications lie above the chat. */
+  [data-omnichat-root] [data-slot="oc-session-manager"][data-button="false"]:not([data-variant="panel"], [data-variant^="inline"][data-open="true"]) {
+    width: 0;
+    height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  [data-omnichat-root] [data-slot="oc-session-manager"][data-button="false"]:not([data-variant="panel"], [data-variant^="inline"][data-open="true"])>[data-slot="oc-toast"] {
+    position: absolute;
+    z-index: 2;
+    margin: .75rem;
+    width: max-content;
+    max-width: min(20rem, 100vw - 1.5rem);
+  }
+
+  [data-omnichat-root] [data-slot="oc-session-manager"][data-variant="panel"] {
+    height: 100%;
+    padding: 1rem;
+    overflow: auto;
+  }
+
+  [data-omnichat-root] [data-slot="oc-session-manager"][data-variant="inline-sheet"][data-open="true"] {
     box-shadow: .25rem 0 1rem #0001;
     z-index: 1;
   }
@@ -1166,25 +1193,43 @@
     max-width: 100%;
   }
 
-  [data-omnichat-root] [data-variant^="inline"]>[data-slot="oc-button"][aria-expanded] {
+  [data-omnichat-root] :is([data-slot="oc-session-controls"], [data-slot="oc-header-controls"], [data-slot="oc-session-manager"], [data-slot^="oc-sidebar"])>[data-slot="oc-button"] {
+    flex: none;
+    width: 2.5rem;
+    padding: 0;
+    border-radius: .75rem;
+    color: var(--oc-fg-muted);
+  }
+
+  [data-omnichat-root] [data-variant^="inline"][data-open="true"]>[data-slot="oc-button"] {
     justify-content: space-between;
     width: 100%;
-    padding: .25rem;
     min-height: 2rem;
+    padding: .25rem;
     font-size: 1rem;
     font-weight: 650;
     letter-spacing: -.025em;
-    border: 0;
+    color: var(--oc-fg);
   }
 
-  [data-omnichat-root] [data-variant^="inline"]>[data-slot="oc-button"]::after {
-    content: "";
-    width: 1.125rem;
-    height: .875rem;
-    background: linear-gradient(90deg, transparent 28%, currentColor 28% 38%, transparent 38%);
-    border: 1.5px solid currentColor;
-    border-radius: .2rem;
-    color: var(--oc-fg-muted);
+  [data-omnichat-root] [data-slot="oc-session-controls"]>[aria-expanded="true"] {
+    background: var(--oc-accent-subtle);
+    color: var(--oc-fg);
+  }
+
+  [data-omnichat-root] :is([data-slot="oc-session-controls"], [data-slot="oc-header-controls"]) {
+    display: flex;
+    align-items: center;
+    gap: .125rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-layout-heading"] [data-slot="oc-header-controls"] {
+    flex: none;
+    margin-inline: -.375rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-header-controls"] [data-slot="oc-button"] {
+    width: 2.25rem;
   }
 
   [data-omnichat-root] [data-slot="oc-session-panel"] {
@@ -1193,6 +1238,33 @@
     gap: .875rem;
     padding-top: 1rem;
     overflow-wrap: anywhere;
+  }
+
+  [data-omnichat-root] [data-slot="oc-session-popup"] {
+    display: flex;
+    margin: 0;
+    inset: auto;
+    width: min(20rem, 100vw - 1rem);
+    max-height: min(32rem, 100dvh - 1rem);
+    padding: .75rem;
+    border: 1px solid var(--oc-session-line);
+    border-radius: 1rem;
+    color: var(--oc-fg);
+    background: var(--oc-surface-raised);
+    box-shadow: 0 10px 32px #0f172a24, 0 2px 6px #0f172a0d;
+  }
+
+  [data-omnichat-root] [data-slot="oc-session-popup"]>[data-slot="oc-session-panel"] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding-top: 0;
+  }
+
+  [data-omnichat-root] :is([data-slot="oc-session-popup"], [data-variant="panel"]) [data-slot="oc-session-list"] {
+    min-height: 0;
+    max-height: none;
   }
 
   [data-omnichat-root] [data-slot="oc-session-panel"] :is([role="status"], [role="alert"]):not([data-slot="oc-toast"]) {
@@ -1233,6 +1305,14 @@
 
   [data-omnichat-root] [data-slot="oc-session-search"] {
     position: relative;
+  }
+
+  [data-omnichat-root] [data-slot="oc-session-toolbar"]>[data-slot="oc-session-search"] {
+    flex: 1 1 8rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-session-search"]~button {
+    flex: none;
   }
 
   [data-omnichat-root] [data-slot="oc-session-search"] svg {
@@ -1430,6 +1510,126 @@
     font-size: .875rem;
   }
 
+  /* Beside OmniChat the list is a sidebar. Closed, it is a strip of icons. */
+  [data-omnichat-root] [data-slot="oc-session-manager"][data-variant="sidebar"] {
+    display: flex;
+    flex: none;
+    width: 18rem;
+    border-inline-end: 1px solid var(--oc-session-line);
+    background: var(--oc-surface);
+  }
+
+  [data-omnichat-root] [data-slot="oc-session-manager"][data-variant="sidebar"][data-open="false"] {
+    width: calc(3.5rem + 1px);
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"]>[data-slot="oc-toast"] {
+    position: absolute;
+    z-index: 2;
+    margin: 4.75rem .75rem .75rem 4.25rem;
+    max-width: 20rem;
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"]>[data-slot="oc-session-panel"] {
+    /* Highlighted rows must stand out from the sidebar's own surface. */
+    --oc-surface: color-mix(in oklch, var(--oc-fg) 10%, var(--oc-bg));
+    --oc-accent-subtle: color-mix(in oklch, var(--oc-accent) 25%, transparent);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: .25rem;
+    min-width: 0;
+    padding: .625rem .5rem;
+  }
+
+  [data-omnichat-root] :is([data-slot="oc-sidebar-heading"], [data-slot="oc-sidebar-label"]) {
+    display: flex;
+    align-items: center;
+    flex: none;
+    padding-inline-start: .75rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-sidebar-heading"] {
+    min-height: 2.75rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-sidebar-heading"]>[data-slot="oc-brand-icon"] {
+    margin-inline: -.25rem .5rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-sidebar-label"] {
+    justify-content: space-between;
+    font-size: .8125rem;
+    font-weight: 500;
+    color: var(--oc-fg-muted);
+  }
+
+  [data-omnichat-root] [data-slot="oc-sidebar-label"]>[aria-pressed="true"] {
+    background: var(--oc-accent-subtle);
+    color: var(--oc-fg);
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"] [data-slot="oc-session-toolbar"] {
+    flex: none;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: .25rem;
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"] [data-slot="oc-session-toolbar"]>* {
+    flex: none;
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"] [data-slot="oc-session-toolbar"]>button {
+    justify-content: flex-start;
+    gap: .75rem;
+    font-weight: 500;
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"] [data-slot="oc-session-toolbar"]>[aria-current="true"] {
+    background: var(--oc-accent-subtle);
+    opacity: 1;
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"][data-open="false"] [data-slot="oc-sidebar-heading"] {
+    flex-direction: column;
+    gap: .375rem;
+    padding: .375rem 0 0;
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"][data-open="false"]>[data-slot="oc-session-panel"] :is([data-slot="oc-brand-icon"], [data-slot="oc-button"]) {
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    color: var(--oc-fg-muted);
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"] :is([role="status"], [role="alert"]):not([data-slot="oc-toast"]) {
+    padding: .5rem .75rem;
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"] [data-slot="oc-session-list"] {
+    flex: 1 1 0;
+    min-height: 6rem;
+    max-height: none;
+    padding: 0;
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"] [data-slot="oc-session-row"] {
+    min-height: 2.5rem;
+    margin-block-end: .125rem;
+    padding: 0 .25rem 0 0;
+    box-shadow: none;
+  }
+
+  [data-omnichat-root] [data-variant="sidebar"] [data-slot="oc-session-title"] {
+    min-height: 2.5rem;
+    padding: .5rem .75rem;
+    border-radius: .75rem;
+    outline-offset: -2px;
+    font-weight: 500;
+  }
+
   [data-omnichat-root] [data-slot="oc-model-selector"] {
     min-width: 0;
   }
@@ -1572,7 +1772,7 @@
 
   [data-omnichat-root] [data-slot="oc-layout-host"],
   [data-omnichat-root] [data-slot="oc-layout"][data-mode="embedded"]> :last-child,
-  [data-omnichat-root] [data-slot="oc-layout-body"]> :last-child {
+  [data-omnichat-root] :is([data-slot="oc-layout-body"], [data-slot="oc-layout-main"])> :last-child {
     flex: 1;
     min-width: 0;
     min-height: 0;
@@ -1587,28 +1787,37 @@
     padding: .5rem;
   }
 
-  [data-omnichat-root] [data-slot="oc-layout"]>[data-slot="oc-tabs"] {
+  [data-omnichat-root] [data-slot="oc-layout-main"],
+  [data-omnichat-root] :is([data-slot="oc-layout"], [data-slot="oc-layout-main"])>[data-slot="oc-tabs"] {
     display: flex;
     flex-direction: column;
   }
 
-  [data-omnichat-root] [data-slot="oc-layout"][data-split="true"]>[data-slot="oc-tabs"] {
+  [data-omnichat-root] [data-split="true"]>[data-slot="oc-tabs"],
+  [data-omnichat-root] [data-split="true"]>[data-slot="oc-layout-main"]>[data-slot="oc-tabs"] {
     flex-direction: row;
   }
 
-  [data-omnichat-root] [data-slot="oc-layout"]>[data-slot="oc-tabs"]>[data-slot="oc-tab-panel"] {
+  [data-omnichat-root] :is([data-slot="oc-layout"], [data-slot="oc-layout-main"])>[data-slot="oc-tabs"]>[data-slot="oc-tab-panel"] {
     min-height: 0;
     overflow: auto;
   }
 
-  [data-omnichat-root] [data-slot="oc-layout"] [data-slot="oc-chat-manager"] {
+  [data-omnichat-root] :is([data-slot="oc-layout"] [data-slot="oc-chat-manager"], [data-slot="oc-chat-manager"][data-fill]) {
     display: flex;
     flex-direction: column;
     height: 100%;
     --oc-chat-height: 100%;
   }
 
-  [data-omnichat-root] [data-slot="oc-layout"] [data-slot="oc-chat-manager"]>[data-slot="oc-auto-scroll"] {
+  /* The container can also be a row or column that holds other parts. */
+  [data-omnichat-root] [data-slot="oc-chat-manager"][data-fill] {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  [data-omnichat-root] :is([data-slot="oc-layout"] [data-slot="oc-chat-manager"], [data-slot="oc-chat-manager"][data-fill])>[data-slot="oc-auto-scroll"] {
     flex: 1;
     min-height: 4rem;
   }
@@ -1678,13 +1887,19 @@
   [data-omnichat-root] [data-slot="oc-layout-heading"] {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: .75rem;
     padding: .625rem .75rem .625rem 1.25rem;
     border-bottom: 1px solid color-mix(in oklch, var(--oc-border) 36%, transparent);
   }
 
-  [data-omnichat-root] [data-slot="oc-layout-heading"] strong {
+  /* The chat must not move when the title leaves the sidebar for its header. */
+  [data-omnichat-root] [data-narrow="false"]>[data-slot="oc-layout-main"]>[data-slot="oc-layout-heading"] {
+    min-height: 4.0625rem;
+  }
+
+  [data-omnichat-root] :is([data-slot="oc-layout-heading"], [data-slot="oc-sidebar-heading"]) strong {
+    flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1719,14 +1934,19 @@
     max-width: 60%;
   }
 
-  [data-omnichat-root] [data-slot="oc-omni-chat"]:has(> [data-slot="oc-layout-heading"]) {
-    display: flex;
-    flex-direction: column;
-  }
-
-  [data-omnichat-root] [data-slot="oc-omni-chat"]>[data-slot="oc-layout-heading"]+[data-slot="oc-layout"] {
-    flex: 1;
-    height: auto;
+  [data-omnichat-root] [data-slot="oc-omni-chat"]:popover-open {
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--oc-fg);
+    background: var(--oc-bg);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    outline: none;
   }
 
   /* A definite track makes any logo fit, whatever its own size. */
@@ -1821,6 +2041,20 @@
     [data-omnichat-root] [data-mode="floating"]>[data-slot="oc-layout-frame"]>[aria-modal="true"] {
       width: 100%;
       height: 100dvh;
+    }
+  }
+
+  [data-omnichat-root] [data-full="true"]>[data-slot="oc-layout-frame"]>[data-slot="oc-layout-panel"][aria-modal="true"] {
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  /* These panels already fill a small window. */
+  @media (width <= 420px) {
+    [data-omnichat-root] :is([data-side="left"], [data-side="right"])>[data-slot="oc-layout-frame"] [data-slot="oc-header-controls"]>[data-slot="oc-button"] {
+      display: none;
     }
   }
 

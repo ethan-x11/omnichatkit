@@ -1,19 +1,20 @@
-import { useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
-import { createMemorySessionAdapter } from "../../core/sessions/local-adapters";
-import type { SessionStorageAdapter } from "../../core/sessions/types";
+import { useContext, useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { useOmniChat } from "../../hooks/use-omni-chat";
+import { modalKeys } from "../../ui/overlays";
 import type { Theme, ThemeScopeProps } from "../../ui/theme-scope";
-import { useWorkspace } from "../a2ui-canvas/surface";
+import { useThreadSurfaces } from "../a2ui-canvas/thread-surfaces";
 import { ChatManager, type ChatManagerProps } from "../chat-manager";
 import { ChatOptionsContext, type ChatOptions } from "../chat-manager/options";
-import { LayoutShell, type ChatDisplayMode, type LayoutShellProps } from "../layout-shell";
-import { Heading } from "../layout-shell/heading";
+import { Shell, type ChatDisplayMode, type LayoutShellProps } from "../layout-shell";
+import { FullscreenToggle, useFullscreen } from "../layout-shell/fullscreen";
+import { Heading, type HeadingProps } from "../layout-shell/heading";
 import { OmniChatProvider, type OmniChatConfig } from "../provider";
-import { SessionManager, type SessionManagerProps } from "../session-manager";
+import { SessionScope, useSessionScope } from "../provider/session-scope";
+import { Manager, type SessionManagerProps } from "../session-manager";
+import { SessionControls } from "../session-manager/controls";
 import type { ToolRendererRegistry } from "../tools/customization";
 import { DockedSurfaces } from "./docked-surfaces";
-import { useSessionTitle, type SessionTitleGenerator } from "./session-title";
 import { TabbedSurfaces } from "./tabbed-surfaces";
 
 export interface ThemeConfig {
@@ -21,19 +22,20 @@ export interface ThemeConfig {
   seed?: ThemeScopeProps["seed"];
 }
 
-export interface OmniChatProps extends ChatManagerProps,
-  Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "a2uiClassNames" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">,
+export interface OmniChatProps extends Omit<ChatManagerProps, "fill">,
+  Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "a2uiClassNames" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy" |
+    "generateTitle">,
   Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "subtitle" | "icon" | "headerActions" |
-    "open" | "defaultOpen" | "onOpenChange"> {
+    "showFullscreen" | "open" | "defaultOpen" | "onOpenChange"> {
   ref?: Ref<HTMLDivElement>;
   display?: ChatDisplayMode;
   theme?: ThemeConfig | Theme;
   defaultModelId?: string;
   /** Disabled by default. Supply an adapter to share history across mounts. */
-  sessionStorage?: SessionStorageAdapter | { mode: "disabled" | "memory" };
-  sessionVariant?: SessionManagerProps["variant"] | "none";
-  /** Names a saved chat after its first reply. True asks the agent in an extra request; a function supplies the title. */
-  generateTitle?: boolean | SessionTitleGenerator;
+  sessionStorage?: NonNullable<OmniChatConfig["sessionStorage"]>;
+  sessionVariant?: Exclude<SessionManagerProps["variant"], "panel"> | "none";
+  /** Show New chat in the header. Defaults to true. A sidebar, or the list of a chat without a header, always has it. */
+  showNewChat?: boolean;
   toolRenderers?: ToolRendererRegistry;
   a2uiCanvasMode?: NonNullable<ChatOptions["canvasMode"]>;
   /** Names a surface in tabs and dialogs and while it loads. Tabs show the surface ID by default. */
@@ -44,35 +46,60 @@ export interface OmniChatProps extends ChatManagerProps,
 
 function useCanvas(mode: ChatOptions["canvasMode"]) {
   const { processor } = useOmniChat();
-  const ids = useChatStore(state => {
-    if (!state.activeSessionId || mode === "inline" || mode === "modal") return [];
-    const thread = state.threadIndex[state.activeSessionId] ?? [];
-    return thread.flatMap(id => state.messagesById[id]?.parts.flatMap(part =>
-      part.type === "a2ui-surface" ? [part.surfaceId] : []) ?? []);
-  });
-  const surfaces = useMemo(() => Array.from(new Set(ids), surfaceId => ({ surfaceId, title: surfaceId })), [ids]);
-  const snapshots = useWorkspace(processor, surfaces);
-  if (mode === "inline" || mode === "modal") return undefined;
-  const live = surfaces.filter((_, index) => snapshots[index]);
-  if (!live.length) return null;
+  const separate = mode === "docked" || mode === "tabs";
+  const surfaces = useThreadSurfaces(separate);
+  if (!separate) return undefined;
+  if (!surfaces.length) return null;
   const Surfaces = mode === "tabs" ? TabbedSurfaces : DockedSurfaces;
-  return <Surfaces processor={processor} surfaces={live} />;
+  return <Surfaces processor={processor} surfaces={surfaces} />;
 }
 
-function Workspace({ source, config }: { source: SessionStorageAdapter | undefined; config: OmniChatProps }) {
-  const { store, wrapStorage } = useOmniChat();
-  const storage = useMemo(() => source && wrapStorage(source), [source, wrapStorage]);
-  const { display = "embedded", sessionVariant = storage ? "inline-drawer" : "none", toolRenderers,
+/** Fills the window from the browser's top layer, which no overflow or transform of the host page can clip. */
+function useTopLayer(active: boolean) {
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = root.current;
+    const place = node?.parentElement;
+    if (!active || !node || !place) return;
+    const { minHeight } = place.style;
+    // Without the chat's height the page behind could shrink and lose its scroll position.
+    place.style.minHeight = String(place.offsetHeight) + "px";
+    node.setAttribute("popover", "manual");
+    node.showPopover();
+    return () => {
+      node.hidePopover();
+      node.removeAttribute("popover");
+      place.style.minHeight = minHeight;
+    };
+  }, [active]);
+  return root;
+}
+
+/** The header above the chat. A session list beside the chat has the icon, New chat and, while open, the title. */
+function ChatHeading({ controls, fullscreen, children, ...brand }: HeadingProps & { fullscreen: ReactNode }) {
+  const { panel } = useSessionScope();
+  const beside = panel && !panel.popup;
+  const buttons = !beside && controls;
+  if (beside && panel.open && !brand.headerActions && !fullscreen && !children) return null;
+  return <Heading {...brand} {...(beside && { icon: undefined, ...(panel.open && { title: null, subtitle: undefined }) })}
+    controls={(buttons || fullscreen) && <>{buttons}{fullscreen}</>}>{children}</Heading>;
+}
+
+function Workspace({ config }: { config: OmniChatProps }) {
+  const { store } = useOmniChat();
+  const saved = useContext(ChatOptionsContext);
+  const { display = "embedded", sessionVariant = saved.storage ? "inline-drawer" : "none", toolRenderers,
     a2uiCanvasMode = "inline", defaultModelId, components, classNames, modelSelector, attachments,
     acceptedFileTypes, voiceInput, showVoiceLabel, showEditLabel = false, showToolCalls = true, toolCallConfig,
-    title, subtitle, icon, headerActions, showHeader = !!(subtitle || icon || headerActions), a2uiSurfaceTitle } = config;
+    title, subtitle, icon, headerActions, showHeader = !!(subtitle || icon || headerActions), showNewChat = true,
+    showFullscreen = true, a2uiSurfaceTitle } = config;
+  const embedded = display === "embedded";
+  const header = embedded && showHeader;
+  const { full, restore, ...fullscreen } = useFullscreen(header && showFullscreen);
+  const root = useTopLayer(full);
+  useLayoutEffect(restore, [full]);
+  useImperativeHandle<HTMLDivElement | null, HTMLDivElement | null>(config.ref, () => root.current, []);
   const canvas = useCanvas(a2uiCanvasMode);
-  const [saving, setSaving] = useState(false);
-  const [retry, setRetry] = useState<() => void>();
-  const writes = useRef(Promise.resolve());
-  // Each write needs the session version returned by the one before it.
-  const write = (task: () => Promise<void>) => writes.current = writes.current.then(task, task);
-  const nameSession = useSessionTitle(config, storage, write);
   const draft = useChatStore(state => !state.activeSessionId && !state.models.activeModelId);
   useLayoutEffect(() => {
     if (!draft || !defaultModelId) return;
@@ -82,38 +109,12 @@ function Workspace({ source, config }: { source: SessionStorageAdapter | undefin
     store.dispatch({ type: "model/switch", modelId: model.id, discovered: model, timestamp: Date.now(), effective: model.capabilities });
   }, [defaultModelId, draft, store]);
 
-  function save(replyId: string, replyOnly: boolean, retrying = false) {
-    // Set before queueing, so no message is sent ahead of an unsaved reply.
-    setSaving(true);
-    void write(() => append(replyId, replyOnly, retrying)).finally(() => { setSaving(false); });
-  }
-
-  async function append(replyId: string, replyOnly: boolean, retrying: boolean) {
-    if (!storage) return;
-    const { messagesById, sessionsById } = store.getState();
-    const reply = messagesById[replyId];
-    if (!reply) { setRetry(undefined); return; }
-    const parent = reply.parentId && messagesById[reply.parentId];
-    const session = sessionsById[reply.sessionId];
-    if (!session) return;
-    try {
-      // Appending cannot overwrite another device's edits, so a retry adopts its version instead of failing again.
-      const latest = retrying ? (await storage.get(session.id))?.session : undefined;
-      const version = await storage.appendMessages(session.id, !replyOnly && parent ? [parent, reply] : [reply],
-        (latest ?? session).etag);
-      const current = store.getState().sessionsById[session.id];
-      if (current && version.etag) store.dispatch({ type: "session/upsert", session: { ...current, ...latest,
-        modelId: current.modelId, modelParameters: current.modelParameters, etag: version.etag } });
-      setRetry(undefined);
-    } catch {
-      setRetry(() => () => { save(replyId, replyOnly, true); });
-    }
-  }
-
   const custom = { ...(components && { components }), ...(classNames && { classNames }) };
-  const sessions = sessionVariant !== "none" && <SessionManager {...custom} variant={sessionVariant}
-    {...(source && { storage: source })} />;
-  const chat = <ChatManager {...custom} showToolCalls={showToolCalls} toolCallConfig={toolCallConfig}
+  const list = sessionVariant === "none" ? undefined : sessionVariant.startsWith("inline") ? "beside" : "popup";
+  const brand = { title: title ?? "Chat", subtitle, icon };
+  const sessions = sessionVariant !== "none" &&
+    <Manager {...custom} variant={sessionVariant} sidebar={header || !embedded ? brand : {}} />;
+  const chat = <ChatManager {...custom} showToolCalls={showToolCalls} showSurfaces={config.showSurfaces} toolCallConfig={toolCallConfig}
     streaming={config.streaming} mapReasoning={config.mapReasoning} a2ui={config.a2ui} showJumpLabel={config.showJumpLabel}
     showReasoningAfterGeneration={config.showReasoningAfterGeneration}
     showEditLabel={showEditLabel} {...(modelSelector && { modelSelector })}
@@ -123,25 +124,31 @@ function Workspace({ source, config }: { source: SessionStorageAdapter | undefin
     {...(attachments !== undefined && { attachments })} {...(acceptedFileTypes !== undefined && { acceptedFileTypes })}
     {...(voiceInput && { voiceInput })} {...(showVoiceLabel && { showVoiceLabel })} />;
   const panes = { sessions, canvas };
-  const headerClassName = classNames?.header;
-  return <ChatOptionsContext value={{ title, icon, surfaceTitle: a2uiSurfaceTitle, toolRenderers, canvasMode: a2uiCanvasMode, storage, saving, retry,
-    ...(storage && { save: (id, replyOnly) => { save(id, replyOnly); void nameSession(id); } }) }}>
-    {display === "embedded" && showHeader && <Heading {...{ title, subtitle, icon, headerActions, headerClassName }} />}
-    {/* React keeps the open state when display changes, so an embedded chat must carry defaultOpen for a later panel. */}
-    {display === "embedded" ? <LayoutShell {...panes} defaultOpen={config.defaultOpen ?? false}>{chat}</LayoutShell> :
-      <LayoutShell mode={display} {...config} headerClassName={headerClassName}><LayoutShell {...panes}>{chat}</LayoutShell></LayoutShell>}
+  const heading = { ...brand, headerActions, headerClassName: classNames?.header,
+    controls: (showNewChat || list) && <SessionControls {...custom} showNewChat={showNewChat} /> };
+  return <ChatOptionsContext value={{ ...saved, title, icon, surfaceTitle: a2uiSurfaceTitle, toolRenderers, canvasMode: a2uiCanvasMode }}>
+    <SessionScope list={list} newChat={header || !embedded ? showNewChat : undefined}>
+      <div data-slot="oc-omni-chat" ref={root} {...(full && { role: "dialog", "aria-modal": true, "aria-label": title ?? "Chat", tabIndex: -1 })}
+        onKeyDown={event => { if (full) modalKeys(event, { change: fullscreen.set }); }}>
+        {/* React keeps the open state when display changes, so an embedded chat must carry defaultOpen for a later panel. */}
+        {embedded ? <Shell {...panes} defaultOpen={config.defaultOpen ?? false} heading={header ?
+          <ChatHeading {...heading} fullscreen={showFullscreen && <FullscreenToggle {...custom} {...fullscreen} full={full} />} /> : null}>
+          {chat}
+        </Shell> : <Shell mode={display} {...config}>
+          {(toggle, close) => <Shell {...panes} heading={<ChatHeading {...heading} fullscreen={toggle}>{close}</ChatHeading>}>
+            {chat}
+          </Shell>}
+        </Shell>}
+      </div>
+    </SessionScope>
   </ChatOptionsContext>;
 }
 
 /** Owns one isolated provider. Use OmniChatProvider directly to compose a headless chat. */
 export function OmniChat(props: OmniChatProps) {
-  const { sessionStorage, theme, ref } = props;
-  const source = sessionStorage && "list" in sessionStorage ? sessionStorage : sessionStorage?.mode;
-  const storage = useMemo(() => source === "memory" ? createMemorySessionAdapter() :
-    !source || source === "disabled" || source.mode === "disabled" ? undefined : source, [source]);
+  const { theme } = props;
   const { mode, seed } = typeof theme === "string" ? { mode: theme } : theme ?? {};
-  return <OmniChatProvider config={{ ...props, theme: mode ?? "light", ...(seed && { seed }),
-    ...(storage && { rehydrate: (id: string) => storage.get(id) }) }}>
-    <div data-slot="oc-omni-chat" ref={ref}><Workspace source={storage} config={props} /></div>
+  return <OmniChatProvider config={{ ...props, theme: mode ?? "light", ...(seed && { seed }) }}>
+    <Workspace config={props} />
   </OmniChatProvider>;
 }

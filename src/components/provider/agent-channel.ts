@@ -2,6 +2,7 @@ import { A2UIMessageProcessor, type ProcessorOptions } from "../../a2ui/processo
 import type { A2UIRendererToAgentMessage } from "../../a2ui/validation";
 import type { OmniChatStore } from "../../core/store/create-store";
 import type { A2UIAgentToRendererMessage, A2UIOutboundMetadata, TransportAdapter, TransportSignal } from "../../core/transport";
+import { createSurfaceKeeper } from "./surfaces";
 
 /** Carry A2UI messages between surfaces and the agent, outside a chat turn. */
 export function createAgentChannel(
@@ -9,16 +10,19 @@ export function createAgentChannel(
   telemetry: NonNullable<ProcessorOptions["telemetry"]>,
 ) {
   // Agents address surfaces and calls by ID. Transports also need the chat, even after the user opens another one.
-  const owners = new Map<string, string>();
+  const calls = new Map<string, string>();
   const lifetime = new AbortController();
 
   /** Remember which chat a message belongs to before processing it. */
   function claim(message: A2UIAgentToRendererMessage, threadId: string) {
-    const id = "createSurface" in message ? message.createSurface.surfaceId
-      : "callRendererFunction" in message ? message.callRendererFunction.functionCallId
+    if ("createSurface" in message && typeof message.createSurface.surfaceId === "string") {
+      surfaces.claim(message.createSurface.surfaceId, threadId);
+      return;
+    }
+    const id = "callRendererFunction" in message ? message.callRendererFunction.functionCallId
       : "agentFunctionResponse" in message && "error" in message.agentFunctionResponse
         ? message.agentFunctionResponse.functionCallId : undefined;
-    if (typeof id === "string") owners.set(id, threadId);
+    if (typeof id === "string") calls.set(id, threadId);
   }
 
   async function send(message: A2UIRendererToAgentMessage, metadata: A2UIOutboundMetadata, signal: TransportSignal) {
@@ -27,8 +31,9 @@ export function createAgentChannel(
     const { surfaceId, functionCallId }: { surfaceId?: string; functionCallId?: string } =
       "action" in message ? message.action : "error" in message ? message.error
       : "callAgentFunction" in message ? message.callAgentFunction : message.rendererFunctionResponse;
-    const threadId = owners.get(surfaceId ?? functionCallId ?? "") ?? store.getState().activeSessionId ?? "";
-    if (functionCallId !== undefined) owners.delete(functionCallId);
+    const owner = surfaceId === undefined ? calls.get(functionCallId ?? "") : surfaces.ownerOf(surfaceId);
+    const threadId = owner ?? store.getState().activeSessionId ?? "";
+    if (functionCallId !== undefined) calls.delete(functionCallId);
     const replies = await adapter.sendProtocolEnvelope(message, { ...metadata, threadId }, signal);
     for (const reply of replies ?? []) claim(reply, threadId);
     return replies;
@@ -53,5 +58,8 @@ export function createAgentChannel(
     onMessage(message) { void notify(message); },
   });
 
-  return { processor, claim, dispose() { lifetime.abort(); processor.dispose(); } };
+  const surfaces = createSurfaceKeeper(store, processor);
+
+  // The processor reports every surface as deleted when it goes. The keeper must not save that.
+  return { processor, surfaces, claim, dispose() { lifetime.abort(); surfaces.dispose(); processor.dispose(); } };
 }

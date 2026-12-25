@@ -51,7 +51,7 @@ export function ReasoningBlock({ part, className }: { part: Reasoning; className
 }
 
 export function MessageItem({ messageId, components = {}, classNames: names = {}, showEditLabel,
-  showToolCalls = true, toolCallConfig, showReasoningAfterGeneration = true,
+  showToolCalls = true, showSurfaces = true, toolCallConfig, showReasoningAfterGeneration = true,
   assistantName = "Assistant", userName, assistantAvatar, userAvatar }: MessageItemProps) {
   const { MessageAvatar, MessageHeader, MessageText, ToolActivity, ReasoningBlock: Reasoning = ReasoningBlock,
     Attachment = AttachmentCard, MessageActions = "div", EditButton = "button", CopyButton = "button" } = components;
@@ -104,7 +104,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
       setEdit(undefined);
     }}>
       <Textarea autoFocus aria-label="Edit message" value={edit} onChange={event => { setEdit(event.target.value); }}
-        onKeyDown={event => { if (event.key === "Escape") setEdit(null); }} />
+        onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); setEdit(null); } }} />
       <Button type="submit" disabled={busy || !edit.trim()}>Save and send</Button>
       <Button variant="borderless" onClick={() => { setEdit(null); }}>Cancel</Button>
     </form> : <>
@@ -138,7 +138,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
               </ToolActivity>
             </ToolCallErrorBoundary> : <div key={part.id} data-slot="oc-tool-activity" className={names.toolActivity}>{panels}</div>;
           }
-          case "a2ui-surface": return (options.canvasMode ? options.canvasMode === "inline" || options.canvasMode === "modal"
+          case "a2ui-surface": return showSurfaces && (options.canvasMode ? options.canvasMode === "inline" || options.canvasMode === "modal"
             : part.placement === "inline") && <A2UICanvas key={part.id} processor={runtime.processor}
               mode={options.canvasMode === "modal" ? "modal" : "inline"} surfaceId={part.surfaceId}
               title={options.surfaceTitle?.(part.surfaceId) ?? "Canvas"} />;

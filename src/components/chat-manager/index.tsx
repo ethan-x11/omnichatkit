@@ -80,6 +80,8 @@ export function MessageList(custom: MessageListProps = {}) {
 }
 
 export type ChatManagerProps = ComposerProps & MessageListProps & {
+  /** Take the height of the container, which needs one of its own. The messages scroll above the message field. */
+  fill?: boolean | undefined;
   /** Small print below the message field, such as a notice that AI can make mistakes. */
   disclaimer?: ReactNode;
   /** Render A2UI from a named tool's result, optionally at a JSON field or pointer. */
@@ -91,18 +93,18 @@ export type ChatManagerProps = ComposerProps & MessageListProps & {
 };
 
 export function ChatManager({ components = {}, classNames = {}, showEditLabel = false,
-  showToolCalls = true, toolCallConfig, streaming, mapReasoning, a2ui, showJumpLabel, showReasoningAfterGeneration,
-  welcome, assistantName, userName, assistantAvatar, userAvatar, disclaimer, ...composer }: ChatManagerProps = {}) {
+  showToolCalls = true, showSurfaces, toolCallConfig, streaming, mapReasoning, a2ui, showJumpLabel, showReasoningAfterGeneration,
+  welcome, assistantName, userName, assistantAvatar, userAvatar, disclaimer, fill, ...composer }: ChatManagerProps = {}) {
   const { ChatHeader, MessageList: List = MessageList, Composer: Input = Composer } = components;
   const options = useContext(ChatOptionsContext);
   const custom = { components, classNames };
   const focus = useFocusFallback();
   return <ChatOptionsContext value={{ ...options, streaming, mapReasoning, a2ui }}>
-    <div {...focus} data-slot="oc-chat-manager" className={classNames.chatManager}>
+    <div {...focus} data-slot="oc-chat-manager" data-fill={fill || undefined} className={classNames.chatManager}>
       <ChatStatus />
       {ChatHeader && <ChatHeader className={classNames.chatHeader} />}
       <List {...custom} {...{ welcome, assistantName, userName, assistantAvatar, userAvatar }}
-        showEditLabel={showEditLabel} showToolCalls={showToolCalls}
+        showEditLabel={showEditLabel} showToolCalls={showToolCalls} showSurfaces={showSurfaces}
         toolCallConfig={toolCallConfig} showJumpLabel={showJumpLabel} showReasoningAfterGeneration={showReasoningAfterGeneration} />
       <HITLInterruptBar />
       <Input {...custom} {...composer} />

@@ -1,5 +1,7 @@
 import { createRoot } from "react-dom/client";
-import { OmniChat, useToolAction } from "omnichatkit";
+import {
+  A2UICanvas, ChatManager, OmniChat, OmniChatProvider, SessionControls, SessionManager, useA2UISurfaces, useOmniChat, useToolAction,
+} from "omnichatkit";
 import { createA2AAdapter } from "omnichatkit/adapters/a2a";
 import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
 import { createClassicAdapter } from "omnichatkit/adapters/classic";
@@ -34,7 +36,8 @@ const catalogs = [{
 }];
 
 const middleware = [{ onError(error) { (window.chatErrors ??= []).push(String(error)); } }];
-const storage = params.has("sessions") ? createApiSessionAdapter({ baseUrl: base + "sessions" }) : undefined;
+const storage = params.has("sessions") ?
+  createApiSessionAdapter({ baseUrl: base + "sessions", saveSurfaces: params.has("surfaces") }) : undefined;
 
 function Tools() {
   useToolAction({
@@ -48,7 +51,23 @@ function Tools() {
   return null;
 }
 
-createRoot(document.getElementById("app")).render(
+function Canvas() {
+  const { processor } = useOmniChat();
+  const surfaces = useA2UISurfaces();
+  return <aside aria-label="Cards"><A2UICanvas mode="tabs" processor={processor} surfaces={surfaces} /></aside>;
+}
+
+function Parts() {
+  return <OmniChatProvider config={{ transport, a2uiCatalogs: catalogs, middleware, motionPreset: "none", sessionStorage: storage,
+    generateTitle: params.has("titles") }}>
+    <header><h2>Trips</h2><SessionControls /></header>
+    <SessionManager />
+    <ChatManager showSurfaces={false} components={{ ChatHeader: Tools }} />
+    <Canvas />
+  </OmniChatProvider>;
+}
+
+createRoot(document.getElementById("app")).render(params.has("parts") ? <Parts /> :
   <OmniChat transport={transport} title="Rail assistant" motionPreset="none" a2uiCatalogs={catalogs} middleware={middleware}
     components={{ ChatHeader: Tools }} {...(storage && { sessionStorage: storage })}
     generateTitle={params.has("titles")}

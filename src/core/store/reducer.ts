@@ -7,6 +7,7 @@ import type { SessionSnapshot } from "../sessions/types";
 import { reduceToolState, type ToolAction } from "../tools/store";
 import type {
   CanonicalMessage, MessagePart, ModelCapabilities, ModelDefinition, ModelParameters, OmniChatError, OmniChatState, SessionRecord,
+  SurfaceState,
 } from "../state/types";
 
 export type OmniChatAction =
@@ -28,10 +29,12 @@ export type OmniChatAction =
   | { type: "model/parameters"; parameters: ModelParameters }
   | { type: "model/negotiating"; negotiating: boolean };
 
-function activate(state: OmniChatState, session: SessionRecord | null): OmniChatState {
+function activate(state: OmniChatState, session: SessionRecord | null, surfaces: readonly SurfaceState[] = []): OmniChatState {
   return {
     ...state,
     activeSessionId: session?.id ?? null,
+    // Saved surfaces of the open chat, for the provider to draw. They must never outlive a switch to another chat.
+    a2ui: { ...state.a2ui, surfacesById: Object.fromEntries(surfaces.map(surface => [surface.surfaceId, surface])) },
     models: {
       registry: state.models.registry,
       activeModelId: session?.modelId ?? null,
@@ -44,9 +47,9 @@ function activate(state: OmniChatState, session: SessionRecord | null): OmniChat
   };
 }
 
-export function activateHydrated(state: OmniChatState, sessionId: string): OmniChatState {
+export function activateHydrated(state: OmniChatState, sessionId: string, surfaces?: readonly SurfaceState[]): OmniChatState {
   requireInactiveStream(state);
-  return touchSession(activate(state, lookup(state.sessionsById, sessionId, "session")), sessionId);
+  return touchSession(activate(state, lookup(state.sessionsById, sessionId, "session"), surfaces), sessionId);
 }
 
 function upsertSession(state: OmniChatState, input: SessionRecord): OmniChatState {
@@ -124,7 +127,7 @@ export function reduceOmniChatState(state: OmniChatState, action: OmniChatAction
       const { snapshot } = action;
       const id = snapshot.session.id;
       const next = upsertSession(removeSession(state, id), snapshot.session);
-      return activateHydrated(loadThread(next, snapshot), id);
+      return activateHydrated(loadThread(next, snapshot), id, snapshot.surfaces);
     }
     case "session/remove": {
       if (state.activeSessionId !== action.sessionId) return removeSession(state, action.sessionId);

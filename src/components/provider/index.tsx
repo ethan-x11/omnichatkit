@@ -15,6 +15,10 @@ import { createAgentChannel } from "./agent-channel";
 import { trackFrameDrops } from "./frame-drops";
 import { withMiddleware, withPersistence, type OmniChatMiddleware } from "./middleware";
 import { RenderTelemetry } from "./render-telemetry";
+import { Saving, useSessionSource, type SessionStorageOption } from "./saving";
+import { SessionScope } from "./session-scope";
+import type { SessionTitleGenerator } from "./session-title";
+import { SurfaceKeeperContext } from "./surfaces";
 
 export type { OmniChatMiddleware, PersistInput } from "./middleware";
 
@@ -27,6 +31,10 @@ export interface OmniChatConfig extends Partial<OmniChatStoreConfig>, Pick<Theme
   middleware?: readonly OmniChatMiddleware[];
   /** Return false to block a link or media address in a surface. Unsafe addresses are always blocked. */
   urlPolicy?: UrlPolicy;
+  /** Saves each turn of ChatManager and fills SessionManager. Disabled by default. */
+  sessionStorage?: SessionStorageOption;
+  /** Names a saved chat after its first reply. True asks the agent in an extra request; a function supplies the title. */
+  generateTitle?: boolean | SessionTitleGenerator;
 }
 
 export interface OmniChatProviderProps {
@@ -45,7 +53,7 @@ function createScope(store: OmniChatStore, registry: CatalogRegistry, transport:
     startSpan: name => telemetry?.startSpan(name),
     recordMetric: (name, value) => telemetry?.recordMetric(name, value),
   });
-  const { processor } = channel;
+  const { processor, surfaces } = channel;
   const startStream: OmniChatRuntime["startStream"] = (messageId, request, onEvent) => {
     const adapter = current;
     const endFrames = telemetry && trackFrameDrops(telemetry);
@@ -68,12 +76,14 @@ function createScope(store: OmniChatStore, registry: CatalogRegistry, transport:
 
   let mounted = false;
   return {
-    processor, startStream, tools, wrapStorage,
+    processor, surfaces, startStream, tools, wrapStorage,
     update(adapter: TransportAdapter, next: OmniChatConfig) { current = adapter; ({ telemetry, middleware } = next); },
     mount() {
       mounted = true;
+      const disconnect = surfaces.connect();
       return () => {
         mounted = false;
+        disconnect();
         active?.stop();
         // StrictMode immediately replays effects on the same scope. Dispose only on actual removal.
         queueMicrotask(() => { if (!mounted) channel.dispose(); });
@@ -97,15 +107,19 @@ function CatalogRegistryProvider({ store, config, children }: Required<Pick<Omni
     store, registry, transport, processor: scope.processor, startStream: scope.startStream, wrapStorage: scope.wrapStorage,
     urlPolicy: config.urlPolicy,
   }), [store, registry, transport, scope, config.urlPolicy]);
-  return <OmniChatContext value={value}><ToolContext value={scope.tools}>{children}</ToolContext></OmniChatContext>;
+  return <OmniChatContext value={value}><ToolContext value={scope.tools}>
+    <SurfaceKeeperContext value={scope.surfaces}>{children}</SurfaceKeeperContext>
+  </ToolContext></OmniChatContext>;
 }
 
 /** Store settings initialize once. Use a new React key to start a fresh chat instance. */
 export function OmniChatProvider({ config, store, children }: OmniChatProviderProps) {
   const generated = useId();
   const owned = useRef<OmniChatStore | null>(null);
+  const source = useSessionSource(config.sessionStorage);
   if (!store) {
-    owned.current ??= createOmniChatStore({ ...config, instanceId: config.instanceId ?? generated });
+    owned.current ??= createOmniChatStore({ ...config, instanceId: config.instanceId ?? generated,
+      ...(source && !config.rehydrate && { rehydrate: id => source.get(id) }) });
     store = owned.current;
   }
   const { instanceId } = store.getState();
@@ -114,7 +128,11 @@ export function OmniChatProvider({ config, store, children }: OmniChatProviderPr
       <OmniMotionProvider instanceId={instanceId} preset={config.motionPreset ?? "fluid"}>
         <RenderTelemetry value={config.telemetry}>
           <ClassNamesContext value={config.a2uiClassNames ?? {}}>
-            <CatalogRegistryProvider store={store} config={config}>{children}</CatalogRegistryProvider>
+            <CatalogRegistryProvider store={store} config={config}>
+              <Saving source={source} generateTitle={config.generateTitle} telemetry={config.telemetry}>
+                <SessionScope>{children}</SessionScope>
+              </Saving>
+            </CatalogRegistryProvider>
           </ClassNamesContext>
         </RenderTelemetry>
       </OmniMotionProvider>

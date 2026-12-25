@@ -20,3 +20,91 @@
 .visual-chat[data-display="embedded"] .trip {
   padding: 1.25rem;
 }
+
+.visual-page {
+  min-height: 200dvh;
+  padding: 1.25rem;
+  font-family: system-ui, sans-serif;
+}
+
+.visual-page .box {
+  height: 32rem;
+  max-width: 40rem;
+  margin: 1.25rem 0;
+  border: 1px solid #8884;
+  overflow: hidden;
+  transform: translateX(1px);
+}
+
+.visual-parts > [data-omnichat-root] {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  font-family: system-ui, sans-serif;
+}
+
+.visual-parts header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .5rem 1rem;
+  border-bottom: 1px solid var(--oc-border);
+}
+
+.visual-parts h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.visual-parts .columns {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.visual-parts section {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.visual-parts aside {
+  width: 20rem;
+  overflow: auto;
+}
+
+.visual-fill div:is(.block, .row, .column, .grid) {
+  height: 90dvh;
+  border: 1px solid #8884;
+  font-family: system-ui, sans-serif;
+}
+
+.visual-fill p {
+  margin: 0;
+  padding: 1rem;
+}
+
+.visual-fill .row {
+  display: flex;
+}
+
+.visual-fill .column {
+  display: flex;
+  flex-direction: column;
+}
+
+.visual-fill .grid {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 6rem minmax(0, 1fr);
+}
+
+@media (width < 900px) {
+  .visual-parts .columns {
+    flex-direction: column;
+  }
+
+  .visual-parts aside {
+    width: auto;
+    max-height: 40%;
+  }
+}

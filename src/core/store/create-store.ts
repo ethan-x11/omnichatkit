@@ -108,7 +108,7 @@ export function createOmniChatStore(config: OmniChatStoreConfig) {
       const payload = await rehydrate?.(sessionId);
       if (request !== selection) return;
       const restored = restoreBodies(store.getState(), sessionId, payload ?? null);
-      store.setState(activateHydrated(restored, sessionId), true);
+      store.setState(activateHydrated(restored, sessionId, payload?.surfaces), true);
     } finally {
       span.end();
     }

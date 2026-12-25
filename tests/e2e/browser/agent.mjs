@@ -18,13 +18,19 @@ function space(name) {
 
 const envelope = message => ({ version: "1.0", ...message });
 
-function board({ seats, macro }) {
+const fields = [
+  { id: "name", component: "TextField", label: "Passenger", value: { "@path": "/name" } },
+  { id: "pin", component: "TextField", label: "Card PIN", variant: "obscured", value: { "@path": "/pin" } },
+];
+
+function board({ seats, macro, form = [] }) {
   const platform = macro ? [{ id: "platform", component: "Platform", number: 4 }] : [
     { id: "platform", component: "Card", child: "platform_label" },
     { id: "platform_label", component: "Text", text: "Platform 4" },
   ];
   return envelope({ createSurface: { surfaceId: "board", sendDataModel: true, dataModel: { seats }, components: [
-    { id: "root", component: "Column", children: ["platform", "fare", "hold", "doors"] },
+    { id: "root", component: "Column", children: ["platform", "fare", ...form.map(({ id }) => id), "hold", "doors"] },
+    ...form,
     ...platform,
     { id: "fare", component: "Text", text: { "@call": "fare", catalogId: railCatalog, args: { seats: { "@path": "/seats" } } } },
     { id: "hold", component: "Button", child: "hold_label", action: { event: { name: "hold", context: { seats: { "@path": "/seats" } } } } },
@@ -73,6 +79,9 @@ function* turn(prompt, macro) {
     yield null;
     yield { a2ui: board({ seats: prompt === "Trains" ? 2 : 0, macro }) };
     yield { text: " Found one." };
+  } else if (prompt === "Booking") {
+    yield { a2ui: board({ seats: 2, macro, form: fields }) };
+    yield { text: "Please complete the form." };
   } else if (prompt === "Reserve") {
     yield { tool: { toolCallId: "reserve-1", toolName: "reserveSeats", input: { seats: 2 } } };
   } else if (prompt === "Timetable") {
@@ -262,7 +271,15 @@ function sessionsAPI(state, request, response, [id, child], body) {
   }
   const thread = sessions.get(id);
   if (!thread) { json(response, 404, { error: "Unknown session" }); return; }
-  if (method === "GET") { json(response, 200, { session: thread.session, messages: thread.messages }, { etag: thread.etag }); return; }
+  if (method === "GET") { json(response, 200, { session: thread.session, messages: thread.messages, surfaces: thread.surfaces }, { etag: thread.etag }); return; }
+  if (child === "surfaces") {
+    const next = new Map(thread.surfaces?.map(surface => [surface.surfaceId, surface]));
+    for (const surface of body.surfaces) next.set(surface.surfaceId, surface);
+    for (const surfaceId of body.removedIds) next.delete(surfaceId);
+    thread.surfaces = [...next.values()];
+    response.writeHead(204).end();
+    return;
+  }
   if (request.headers["if-match"] !== thread.etag) { json(response, 412, { error: "Stale version" }); return; }
   if (child === "messages") {
     const known = new Set(thread.messages.map(message => message.id));

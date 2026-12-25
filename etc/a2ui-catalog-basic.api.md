@@ -74,9 +74,11 @@ class A2UIMessageProcessor {
     getRendererCapabilities(options?: CapabilityOptions): RendererCapabilities;
     // (undocumented)
     getSurface(surfaceId: string): A2UISurface | undefined;
+    getSurfaceState(surfaceId: string): A2UISurfaceState | undefined;
     process(input: unknown): boolean;
     // (undocumented)
     resolveComponent(surfaceId: string, id: string): A2UIComponentRenderer | undefined;
+    restoreSurface(state: A2UISurfaceState): boolean;
     // (undocumented)
     runAction(surfaceId: string, call: FunctionCall, options?: BasicOptions, navigation?: BasicNavigation): Promise<ReturnType<SurfaceDataModel["read"]>>;
     subscribe(surfaceId: string, listener: () => void, id?: string): () => void;
@@ -124,6 +126,19 @@ interface A2UISurface {
     readonly signal: AbortSignal;
     // (undocumented)
     readonly size: number;
+}
+
+// @public
+interface A2UISurfaceState {
+    // (undocumented)
+    catalogId: string;
+    // (undocumented)
+    componentsById: ReadonlyMap<string, Component>;
+    dataModel: DataModel;
+    // (undocumented)
+    sendDataModel: boolean;
+    // (undocumented)
+    surfaceId: string;
 }
 
 // @public (undocumented)
@@ -177,7 +192,7 @@ export interface AudioPlayerProps extends MediaProps {
 export const basicCatalog: CatalogDefinition;
 
 // @public
-export const BasicCatalogContext: Context<(Pick<ControlProps, "processor" | "surfaceId" | "template"> & Pick<LayoutProps, "surface" | "renderChild">) | null>;
+export const BasicCatalogContext: Context<(Pick<ControlProps, "template" | "processor" | "surfaceId"> & Pick<LayoutProps, "surface" | "renderChild">) | null>;
 
 // @public
 interface BasicNavigation {

@@ -48,7 +48,8 @@ export function exampleName({ lang, code }) {
 }
 
 // The preview serves these paths itself. Everything else in an example stays as the reader sees it.
-const local = code => code.replaceAll('"/api/', '"/v1-docs/api/').replaceAll('"/media/', '"/catalog/');
+const local = code => code.replaceAll('"/api/', '"/v1-docs/api/').replaceAll('"/media/', '"/catalog/')
+  .replaceAll('"/logo.svg"', '"/catalog/pass.png"');
 
 /** Copy the examples from the README and the guides into the local Next.js preview, so /v1-docs renders exactly what they show. */
 export async function writePreview(root) {

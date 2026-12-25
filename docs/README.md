@@ -37,8 +37,8 @@ Exhaustive prop tables, TypeScript options, schema fields, accessibility notes, 
 
 | Reference | Entry point | Covers |
 | --- | --- | --- |
-| [Chat components](guides/10-chat-components.md) | `omnichatkit` | All 18 chat, layout, session, model, canvas, tool, HITL, and error boundary components |
-| [React hooks](guides/11-hooks.md) | `omnichatkit` | All headless hooks (`useOmniChat`, `useChatStore`, `useSessions`, `useModelSelection`, `useToolCalls`, `useToolAction`, `useHITL`, `useA2UISurface`, `useA2UICatalog`) |
+| [Chat components](guides/10-chat-components.md) | `omnichatkit` | All 19 chat, layout, session, model, canvas, tool, HITL, and error boundary components |
+| [React hooks](guides/11-hooks.md) | `omnichatkit` | All headless hooks (`useOmniChat`, `useChatStore`, `useSessions`, `useModelSelection`, `useToolCalls`, `useToolAction`, `useHITL`, `useA2UISurfaces`, `useA2UISurface`, `useA2UICatalog`) |
 | [UI primitives](guides/12-ui-primitives.md) | `omnichatkit/ui` | `ThemeScope`, `accentSeedStyle`, 23+ shadcn-style isolated primitives, sanitized `MarkdownView`, and `VoiceInput` |
 | [Motion components](guides/13-motion.md) | `omnichatkit/motion` | `OmniMotionProvider`, `useOmniMotion`, `createMotionTokens`, `AutoScroll`, `MotionAccordion`, and `RunningStatus` |
 | [A2UI Basic Catalog](guides/14-a2ui-basic-catalog.md) | `omnichatkit/a2ui/catalog-basic` | Common fields, all 15 Basic functions, React usage, CSS slots, `BasicCatalogContext`, and all 18 Basic Catalog components |

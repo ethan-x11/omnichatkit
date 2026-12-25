@@ -45,13 +45,12 @@ async function askAgent(transport: TransportAdapter, options: Pick<TransportSend
 }
 
 interface TitleConfig {
-  generateTitle?: boolean | SessionTitleGenerator;
-  streaming?: boolean | undefined;
-  telemetry?: TelemetrySink;
+  generateTitle?: boolean | SessionTitleGenerator | undefined;
+  telemetry?: TelemetrySink | undefined;
 }
 
 /** Names a chat after its first reply. `write` runs one storage write at a time. */
-export function useSessionTitle({ generateTitle, streaming, telemetry }: TitleConfig,
+export function useSessionTitle({ generateTitle, telemetry }: TitleConfig,
   storage: SessionStorageAdapter | undefined, write: (task: () => Promise<void>) => Promise<void>) {
   const { store, transport } = useOmniChat();
   const mounted = useRef<AbortController>(null);
@@ -60,7 +59,7 @@ export function useSessionTitle({ generateTitle, streaming, telemetry }: TitleCo
     return () => { controller.abort(); };
   }, []);
 
-  return async (replyId: string) => {
+  return async (replyId: string, streaming: boolean | undefined) => {
     const { messagesById, sessionsById, stream } = store.getState();
     const reply = messagesById[replyId];
     const first = reply?.parentId && messagesById[reply.parentId];

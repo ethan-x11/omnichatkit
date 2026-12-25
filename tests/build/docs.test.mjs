@@ -268,7 +268,7 @@ test("every component section matches the props in the published types", () => {
     }
   }
   assert.deepEqual(problems, []);
-  assert.equal(count, 51);
+  assert.equal(count, 52);
 });
 
 test("option tables match their published types", () => {

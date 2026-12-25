@@ -1,6 +1,6 @@
 import { validateRendererToAgent, type A2UIRendererToAgentMessage } from "../../a2ui/validation";
 import type { SessionCreateInput, SessionPatchInput, SessionStorageAdapter } from "../../core/sessions/types";
-import type { CanonicalMessage, JsonValue } from "../../core/state/types";
+import type { CanonicalMessage, JsonValue, SurfaceState } from "../../core/state/types";
 import type { NormalizedStreamEvent } from "../../core/stream/frames";
 import type { TransportAdapter, TransportSendRequest } from "../../core/transport";
 
@@ -16,6 +16,8 @@ export interface OmniChatMiddleware {
   onBeforeSend?: Transform<TransportSendRequest>;
   /** Before session details or messages are saved. The open chat keeps the original messages. */
   onBeforePersist?: Transform<PersistInput>;
+  /** Before A2UI surfaces are saved. They hold what users typed. Leave a surface out of the result to skip it. */
+  onBeforePersistSurfaces?: Transform<readonly SurfaceState[]>;
   onStreamChunk?: Transform<NormalizedStreamEvent>;
   /** Once per tool call, at start or when a complete input arrives without a start frame. */
   onToolInvoke?: (call: Readonly<Record<string, JsonValue>>) => void | Promise<void>;
@@ -60,6 +62,17 @@ export function withPersistence(storage: SessionStorageAdapter, current: () => r
       throw error;
     }
   }
+  async function prepareSurfaces(surfaces: readonly SurfaceState[]) {
+    const hooks = current();
+    try {
+      const output = surfaces.length ? await transform(surfaces, hooks, hook => hook.onBeforePersistSurfaces) : surfaces;
+      if (!Array.isArray(output)) throw new TypeError("Invalid middleware write");
+      return output as readonly SurfaceState[];
+    } catch (error) {
+      await report(hooks, error);
+      throw error;
+    }
+  }
   return {
     mode: storage.mode,
     list: params => storage.list(params),
@@ -68,6 +81,10 @@ export function withPersistence(storage: SessionStorageAdapter, current: () => r
     create: async (session, key) => storage.create(await prepare("session", session), key),
     update: async (id, patch, etag) => storage.update(id, await prepare("session", patch), etag),
     appendMessages: async (id, messages, etag) => storage.appendMessages(id, await prepare("messages", messages), etag),
+    ...(storage.saveSurfaces && {
+      saveSurfaces: async (id, { surfaces, removedIds }) =>
+        storage.saveSurfaces?.(id, { surfaces: await prepareSurfaces(surfaces), removedIds }),
+    } satisfies Pick<SessionStorageAdapter, "saveSurfaces">),
   };
 }
 

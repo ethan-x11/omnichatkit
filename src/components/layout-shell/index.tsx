@@ -6,13 +6,15 @@ import { useLayoutTokens } from "../../motion/provider";
 import { Button } from "../../ui/forms";
 import { TabPanels } from "../../ui/navigation";
 import { modalKeys, useOverlay } from "../../ui/overlays";
+import type { ManagerCustomization } from "../customization";
+import { FullscreenToggle, useFullscreen } from "./fullscreen";
 import { BrandIcon, Heading } from "./heading";
 import { useLayoutWidth } from "./use-layout-width";
 
 export type ChatDisplayMode = "embedded" | "floating" | "drawer" | "sheet" | "inline-drawer" | "inline-sheet";
 export type DockPosition = "left" | "right" | "top" | "bottom";
 
-export interface LayoutShellProps {
+export interface LayoutShellProps extends ManagerCustomization {
   mode?: ChatDisplayMode;
   dockPosition?: DockPosition;
   title?: string;
@@ -20,8 +22,10 @@ export interface LayoutShellProps {
   subtitle?: ReactNode;
   /** Logo in the panel header and the built-in open button. Decorative, because the title names the chat. */
   icon?: ReactNode;
-  /** Buttons or links in the panel header, before Close. */
+  /** Buttons or links in the panel header, before the built-in icons. */
   headerActions?: ReactNode;
+  /** Show an icon in the panel header that fills the browser window. Defaults to true. */
+  showFullscreen?: boolean;
   headerClassName?: string | undefined;
   children: ReactNode;
   /** Sibling app content. Inline panels share the available space with it. */
@@ -39,8 +43,20 @@ export interface LayoutShellProps {
 }
 
 export function LayoutShell(props: LayoutShellProps) {
+  return <Shell {...props} />;
+}
+
+interface ShellProps extends Omit<LayoutShellProps, "children"> {
+  /** A panel can hand its own buttons to the header that its content brings. */
+  children: ReactNode | ((fullscreen: ReactNode, close: ReactNode) => ReactNode);
+  /** Header of an embedded layout, above the chat and beside the sessions. Null keeps its place, so the chat stays mounted. */
+  heading?: ReactNode;
+}
+
+/** The layout with room for the header of OmniChat. */
+export function Shell({ heading, ...props }: ShellProps) {
   const { mode = "embedded", dockPosition: side = mode.endsWith("drawer") ? "bottom" : "right",
-    title = "Chat", icon, children, host, sessions, canvas, trigger, className } = props;
+    title = "Chat", icon, children, host, sessions, canvas, trigger, className, showFullscreen = true, components, classNames } = props;
   const state = useOverlay(props);
   const { id, visible: open, change, trigger: launcher } = state;
   const root = useRef<HTMLDivElement>(null);
@@ -51,7 +67,14 @@ export function LayoutShell(props: LayoutShellProps) {
   const width = useLayoutWidth(root, fab ? "viewport" : "self");
   const mobile = width < 768;
   const push = mode.startsWith("inline-") && !mobile;
-  const modal = !push && (!fab || mobile);
+  // A floating chat already fills a small window.
+  const expandable = showFullscreen && !embedded && !(fab && mobile);
+  const { full, restore, ...fullscreen } = useFullscreen(expandable && open);
+  const modal = full || (!push && (!fab || mobile));
+  function leave() {
+    if (full) fullscreen.set(false);
+    else change(false);
+  }
 
   // Changing the native dialog's modality requires a close/reopen. Keep the draft mounted.
   useLayoutEffect(() => {
@@ -61,15 +84,20 @@ export function LayoutShell(props: LayoutShellProps) {
     else node.show();
     return () => { node.close(); launcher.current?.focus({ preventScroll: true }); };
   }, [embedded, launcher, modal, open]);
+  useLayoutEffect(restore, [full]);
 
-  if (embedded) return <div ref={root} className={className} data-slot="oc-layout" data-mode={mode}
-    data-narrow={mobile} data-split={width >= 1024}>
-    {sessions}
-    {canvas === undefined ? children : <TabPanels label={title} split={canvas === null || width >= 1024} items={[
-      { value: "chat", title, content: children },
+  if (embedded) {
+    const chat = typeof children === "function" ? children(null, null) : children;
+    const body = canvas === undefined ? chat : <TabPanels label={title} split={canvas === null || width >= 1024} items={[
+      { value: "chat", title, content: chat },
       ...(canvas === null ? [] : [{ value: "canvas", title: "Canvas", content: canvas }]),
-    ]} />}
-  </div>;
+    ]} />;
+    return <div ref={root} className={className} data-slot="oc-layout" data-mode={mode}
+      data-narrow={mobile} data-split={width >= 1024}>
+      {sessions}
+      {heading === undefined ? body : <div data-slot="oc-layout-main">{heading}{body}</div>}
+    </div>;
+  }
 
   const travel = side === "left" || side === "top" ? "-100%" : "100%";
   const offset = side === "top" || side === "bottom" ? { y: travel } : { x: travel };
@@ -78,23 +106,29 @@ export function LayoutShell(props: LayoutShellProps) {
     ref: launcher, "aria-expanded": open, "aria-controls": id, "aria-haspopup": "dialog" as const,
     onClick: () => { change(!open); },
   };
+  const toggle = expandable && <FullscreenToggle {...fullscreen} full={full} {...(components && { components })}
+    {...(classNames && { classNames })} />;
+  const close = <Button variant="borderless" aria-label={"Close " + title} onClick={() => { change(false); }}>
+    <X size={19} aria-hidden />
+  </Button>;
   const button = trigger ? <Button {...launch} asChild>{trigger}</Button> :
     <Button {...launch} aria-label={"Open " + title}>
       {/* An SVG logo loses its gradient when the first copy of its definition is hidden, as this button is while open. */}
       {icon ? !(fab && open) && <BrandIcon>{icon}</BrandIcon> : <MessageCircle size={22} aria-hidden />}{!fab && title}
     </Button>;
 
-  return <div ref={root} className={className} data-slot="oc-layout" data-mode={mode} data-side={side} data-push={push}>
+  return <div ref={root} className={className} data-slot="oc-layout" data-mode={mode} data-side={side} data-push={push}
+    data-full={full || undefined}>
     <div data-slot="oc-layout-host">{!fab && button}{host}</div>
     <LazyMotion features={domMax} strict>
       <LayoutGroup id={id}>
         <m.div data-slot="oc-layout-frame" data-open={open}
-          {...(fab && !mobile && { layoutId: "chat", transition: floating.transition })}>
+          {...(fab && !mobile && !full && { layoutId: "chat", transition: floating.transition })}>
           {fab && <div hidden={open}>{button}</div>}
           <dialog ref={panel} id={id} aria-label={title} aria-modal={modal} data-slot="oc-layout-panel"
-            onCancel={event => { event.preventDefault(); change(false); }}
+            onCancel={event => { event.preventDefault(); leave(); }}
             onKeyDown={event => {
-              if (modal) modalKeys(event, state);
+              if (modal) modalKeys(event, { change: leave });
               else if (!event.defaultPrevented && event.key === "Escape") change(false);
             }}
             onClick={event => { if (modal && event.target === event.currentTarget) change(false); }}>
@@ -103,12 +137,10 @@ export function LayoutShell(props: LayoutShellProps) {
               transition: open ? sheet.transition : { duration: 0 },
             })}>
               <Activity mode={open ? "visible" : "hidden"}>
-                <Heading {...props}>
-                  <Button variant="borderless" aria-label={"Close " + title} onClick={() => { change(false); }}>
-                    <X size={19} aria-hidden />
-                  </Button>
-                </Heading>
-                {children}
+                {typeof children === "function" ? children(toggle, close) : <>
+                  <Heading {...props} controls={toggle}>{close}</Heading>
+                  {children}
+                </>}
               </Activity>
             </m.div>
           </dialog>

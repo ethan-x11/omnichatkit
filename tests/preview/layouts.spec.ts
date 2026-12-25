@@ -68,12 +68,13 @@ test("drawer and sheet trap focus and align with each edge", async ({ page }) =>
       expect(vertical ? box.width : box.height).toBe(vertical ? viewport.width : viewport.height);
       expect(vertical ? box.y : box.x).toBe(edge === "right" ? viewport.width - box.width :
         edge === "bottom" ? viewport.height - box.height : 0);
-      const close = panel.getByRole("button", { name: "Close Rail assistant" });
-      await close.focus();
+      // Full screen, or Close where a narrow side panel leaves that icon out.
+      const first = panel.getByRole("button").first();
+      await first.focus();
       await page.keyboard.press("Shift+Tab");
       await expect(draft).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(close).toBeFocused();
+      await expect(first).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(launch).toBeFocused();
     }

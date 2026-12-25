@@ -19,9 +19,10 @@ Import these hooks from `omnichatkit` and call them inside a component rendered 
 | `useChatStore(selector)` | The selected part of the [chat state](15-core-and-a2ui-engine.md#core). Re-renders when it changes |
 | `useSessions()` | `{ sessions, activeSessionId, activeSession, selectSession }` |
 | `useModelSelection({ switchPolicy })` | `{ models, activeModel, activeModelId, parameters, negotiating, effective, registry, switchModel, setParameters }` |
-| `useToolCalls(messageId?)` | Tool calls of the active session, or of one message |
+| `useToolCalls(messageId?)` | Tool calls of the active session, or of one message. Includes the finished calls of a reopened chat |
 | `useToolAction(definition)` | Nothing. Registers a [browser tool](#usetoolaction) |
 | `useHITL()` | `{ pendingInterrupts, approve, reject, approveWithEditedArgs }`. Pass the tool call ID |
+| `useA2UISurfaces()` | `{ surfaceId, title }[]`: the surfaces of the open chat in order, for [your own canvas](05-a2ui-surfaces.md#render-a2ui-surfaces). Each title is the surface ID |
 | `useA2UISurface(processor, surfaceId)` | `{ surface, dataModel }`, or `undefined`. Works without a provider |
 | `useA2UICatalog(registry, catalogId?)` | The registered catalog, or `undefined`. Works without a provider |
 

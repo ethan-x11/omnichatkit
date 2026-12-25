@@ -6,7 +6,7 @@ It is protocol-agnostic and enterprise-ready, featuring streaming Markdown, reas
 
 **[Try the live demo](https://omnichatkit.vercel.app)** in your browser.
 
-![Version 1.3.2](https://img.shields.io/badge/version-1.3.2-blue)
+![Version 1.4.0](https://img.shields.io/badge/version-1.4.0-blue)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)
 ![Node >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen)
 ![React ^19.2.0](https://img.shields.io/badge/react-%5E19.2.0-61dafb)
@@ -217,6 +217,7 @@ See [Add your brand and text](docs/guides/06-customization-and-headless.md#add-y
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Open chat from a floating button, drawer, or inline sheet | [`display="floating"`](docs/guides/02-layouts-and-theming.md#choose-a-layout)                                                                                                                |
 | Search, pin, tag, and reopen conversations                | [`sessionStorage`](docs/guides/03-sessions-and-models.md#save-sessions) (`memory`, `api`, or custom adapter)                                                                                 |
+| Bring forms, cards and tool results back with a chat      | [`saveSurfaces`](docs/guides/03-sessions-and-models.md#save-surfaces-and-tool-results)                                                                                                       |
 | Select a model and configure reasoning effort             | [`modelSelector` and `mapReasoning`](docs/guides/03-sessions-and-models.md#choose-a-model)                                                                                                   |
 | Receive the whole answer at once instead of streaming     | [`streaming={false}`](docs/guides/01-getting-started.md#choose-streaming-or-complete-replies)                                                                                                |
 | Attach files or dictate messages                          | [`acceptedFileTypes`](docs/guides/03-sessions-and-models.md#accept-attachments) and [`voiceInput`](docs/guides/03-sessions-and-models.md#add-voice-input)                                    |
@@ -229,26 +230,49 @@ Use [OKLCH theme tokens and accent seeds](docs/guides/02-layouts-and-theming.md#
 
 ## Compose your own chat
 
-To place chat inside an existing page shell, wrap `ChatManager` in `OmniChatProvider`. The provider owns the isolated conversation store, transport, A2UI processor, theme scope, and motion context; `ChatManager` renders the message list, pending approvals, and composer.
+To place the parts of the chat in your own page, wrap them in `OmniChatProvider`. It connects them, saves each reply, and names new chats. Every part is optional.
 
 ```tsx
 "use client";
 
-import { ChatManager, OmniChatProvider } from "omnichatkit";
+import {
+  A2UICanvas, ChatManager, OmniChatProvider, SessionControls, SessionManager, useA2UISurfaces, useOmniChat,
+} from "omnichatkit";
 import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
 import "omnichatkit/styles.css";
 
 const transport = createAGUIAdapter({ url: "/api/chat" });
+const sessionStorage = { mode: "memory" } as const;
 
-export function ChatPanel() {
+function TripCanvas() {
+  const { processor } = useOmniChat();
+  const surfaces = useA2UISurfaces();
+  return <A2UICanvas mode="tabs" processor={processor} surfaces={surfaces} />;
+}
+
+export function TripPlanner() {
   return (
-    <OmniChatProvider config={{ transport }}>
-      <h2>Ask about your trip</h2>
-      <ChatManager />
+    <OmniChatProvider config={{ transport, sessionStorage, generateTitle: true }}>
+      <header style={{ display: "flex", justifyContent: "space-between" }}>
+        <h2>Trips</h2>
+        <SessionControls />
+      </header>
+      <div style={{ display: "flex", height: "min(36rem, 80dvh)" }}>
+        <SessionManager />
+        <div style={{ flex: 2, minWidth: 0 }}><ChatManager fill showSurfaces={false} /></div>
+        <div style={{ flex: 1, minWidth: 0, overflow: "auto" }}><TripCanvas /></div>
+      </div>
     </OmniChatProvider>
   );
 }
 ```
+
+| Part | Shows |
+| --- | --- |
+| [`SessionControls`](docs/guides/10-chat-components.md#sessioncontrols) | New chat and history icons for your header |
+| [`SessionManager`](docs/guides/03-sessions-and-models.md#place-the-session-list-yourself) | The saved chats |
+| [`ChatManager`](docs/guides/10-chat-components.md#chatmanager) | Messages, approvals and the message field |
+| [`A2UICanvas`](docs/guides/05-a2ui-surfaces.md#render-a2ui-surfaces) | Cards and forms from the agent. `showSurfaces={false}` keeps them out of the conversation |
 
 Each provider creates an isolated store by default so multiple chats on one page never collide. You can also [supply an external store and read its state from your own components](docs/guides/06-customization-and-headless.md#build-a-headless-chat).
 
@@ -349,7 +373,7 @@ Every subpath ships ESM, CommonJS, and TypeScript declarations, enforced by `pub
 
 | Import                           | Runtime boundary        | Gzipped budget | Contents                                                                                       |
 | ---------------------------------- | ------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `omnichatkit`                    | `"use client"`          | `<= 216 KB`    | `<OmniChat />`, `<OmniChatProvider />`, feature managers, tool/HITL views, and React hooks     |
+| `omnichatkit`                    | `"use client"`          | `<= 221 KB`    | `<OmniChat />`, `<OmniChatProvider />`, feature managers, tool/HITL views, and React hooks     |
 | `omnichatkit/core`               | Universal (RSC / Edge)  | `<= 18 KB`     | Scoped vanilla store, branching reducers, stream router, session adapters, models, telemetry   |
 | `omnichatkit/a2ui`               | Universal (RSC / Edge)  | `<= 40 KB`     | Precompiled v1.0 Ajv validators, `A2UIMessageProcessor`, `CatalogRegistry`, `SurfaceDataModel` |
 | `omnichatkit/a2ui/catalog-basic` | `"use client"`          | `<= 88 KB`     | `basicCatalog`, `BasicCatalogContext`, and all 18 Basic Catalog React components               |
@@ -360,7 +384,7 @@ Every subpath ships ESM, CommonJS, and TypeScript declarations, enforced by `pub
 | `omnichatkit/adapters/a2a`       | Universal (RSC / Edge)  | Tree-shaken    | `createA2AAdapter` (A2A v1.0 JSON-RPC + A2UI extension)                                        |
 | `omnichatkit/adapters/mcp`       | Universal (RSC / Edge)  | Tree-shaken    | `createMCPAdapter` (MCP tools & `a2ui://` resources)                                           |
 | `omnichatkit/adapters/classic`   | Universal (RSC / Edge)  | Tree-shaken    | `createClassicAdapter` (AI SDK UI stream + `chatApiSchema`), `readJSON`, `readSSE`             |
-| `omnichatkit/styles.css`         | Stylesheet              | `<= 14 KB`     | Compiled `@layer omnichat` styles, OKLCH themes, and Culori sRGB fallbacks                     |
+| `omnichatkit/styles.css`         | Stylesheet              | `<= 15 KB`     | Compiled `@layer omnichat` styles, OKLCH themes, and Culori sRGB fallbacks                     |
 | `omnichatkit/tokens.css`         | Stylesheet              | Subset         | OKLCH CSS variables and Tailwind CSS v4 `@theme` mappings                                      |
 
 ---
@@ -383,7 +407,7 @@ Browse the [Documentation Hub](docs/README.md) or jump straight to a guide:
 
 ### Component and API reference
 
-- [Chat components](docs/guides/10-chat-components.md) — all 18 `omnichatkit` components
+- [Chat components](docs/guides/10-chat-components.md) — all 19 `omnichatkit` components
 - [React hooks](docs/guides/11-hooks.md) — all headless hooks and `useToolAction`
 - [UI primitives](docs/guides/12-ui-primitives.md) — all 29 `omnichatkit/ui` primitives, `MarkdownView`, and `VoiceInput`
 - [Motion components](docs/guides/13-motion.md) — `omnichatkit/motion` components and token helpers

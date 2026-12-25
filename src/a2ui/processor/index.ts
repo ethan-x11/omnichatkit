@@ -1,5 +1,5 @@
 import { CatalogRegistry, type CapabilityOptions } from "../catalog-registry";
-import type { DataModelLimits } from "../data-model/pointer";
+import { readDataModel, updateDataModel, type DataModel, type DataModelLimits } from "../data-model/pointer";
 import { SurfaceDataModel } from "../data-model/surface";
 import { evaluateDynamic, resolve, type Kinds } from "../expressions/evaluate";
 import { checkResult, type ValidationResult } from "../expressions/coercion";
@@ -12,6 +12,7 @@ import {
 } from "../validation";
 import { ExpressionError, FunctionRouter, type ActionMetadata, type FunctionOptions } from "./functions";
 import { reconcile, SurfaceError } from "./graph";
+import { secretPaths } from "./secrets";
 
 export interface ProcessorOptions extends DataModelLimits, FunctionOptions, CapabilityOptions {
   /** Supplying a registry restricts custom component and function lookup to its definitions. */
@@ -40,7 +41,17 @@ export interface A2UISurface {
   getComponent(id: string): Readonly<Component> | undefined;
 }
 
-type State = ReturnType<typeof reconcile> & { controller: AbortController; surface: A2UISurface };
+/** A surface as it looks now, for storage. JSON.stringify writes componentsById as an object keyed by ID. */
+export interface A2UISurfaceState {
+  surfaceId: string;
+  catalogId: string;
+  sendDataModel: boolean;
+  /** Password fields are empty. */
+  dataModel: DataModel;
+  componentsById: ReadonlyMap<string, Component>;
+}
+
+type State = ReturnType<typeof reconcile> & { controller: AbortController; surface: A2UISurface; secrets: Set<string> };
 type Subscription = { surfaceId: string; id: string | undefined; listener: () => void };
 
 export class A2UIMessageProcessor {
@@ -63,6 +74,50 @@ export class A2UIMessageProcessor {
 
   getSurface(surfaceId: string): A2UISurface | undefined {
     return this.#states.get(surfaceId)?.surface;
+  }
+
+  /** Copies a surface with everything typed into it, for `restoreSurface`. */
+  getSurfaceState(surfaceId: string): A2UISurfaceState | undefined {
+    const state = this.#states.get(surfaceId);
+    if (!state) return undefined;
+    const { nodes, surface: { catalogId, sendDataModel, model } } = state;
+    let dataModel = model.getSnapshot() as DataModel;
+    for (const path of this.#protect(state)) {
+      if (this.#read(dataModel, path) != null) dataModel = updateDataModel(dataModel, { path, value: "" }, this.#options);
+    }
+    const componentsById = new Map(Array.from(nodes, ([id, { component }]) => [id, component]));
+    // JSON.stringify would write a Map as {}.
+    Object.defineProperty(componentsById, "toJSON", { value: () => Object.fromEntries(componentsById) });
+    return { surfaceId, catalogId, sendDataModel, dataModel: structuredClone(dataModel), componentsById };
+  }
+
+  /** Draws a saved surface. Returns false if it is invalid or its ID is in use. The agent is not told. */
+  restoreSurface(state: A2UISurfaceState): boolean {
+    // Storage can return anything, such as parsed JSON with an object in place of the Map.
+    const { surfaceId, catalogId, sendDataModel, dataModel, componentsById: saved } = Object(state) as Partial<A2UISurfaceState>;
+    const components = saved && typeof saved === "object" ? saved instanceof Map ? [...saved.values()] : Object.values(saved) : null;
+    const message = { version: "1.0", createSurface: {
+      surfaceId, catalogId, sendDataModel, dataModel, ...(components?.length !== 0 && { components }) } };
+    const restored = validateAgentToRenderer(message) && this.#apply(message, true);
+    if (!restored) this.#options.telemetry?.recordMetric("a2ui.frame.dropped_count", 1);
+    return restored;
+  }
+
+  #read(model: DataModel, path: string) {
+    try {
+      return readDataModel(model, path, this.#options);
+    } catch (error) {
+      // The path does not fit the data, so the field shows no value either.
+      if (error instanceof TypeError || error instanceof RangeError) return undefined;
+      throw error;
+    }
+  }
+
+  /** Collects password paths. They stay protected after the agent replaces the fields. */
+  #protect({ nodes, secrets, surface }: State) {
+    const model = surface.model.getSnapshot() as DataModel;
+    for (const path of secretPaths(nodes, path => this.#read(model, path))) secrets.add(path);
+    return secrets;
   }
 
   getRendererCapabilities(options?: CapabilityOptions) {
@@ -259,7 +314,7 @@ export class A2UIMessageProcessor {
     return false;
   }
 
-  #apply(input: A2UIAgentToRendererMessage): boolean {
+  #apply(input: A2UIAgentToRendererMessage, quiet = false): boolean {
     if ("deleteSurface" in input) {
       this.#remove(input.deleteSurface.surfaceId);
       return true;
@@ -287,17 +342,18 @@ export class A2UIMessageProcessor {
       const model = previous?.surface.model ?? new SurfaceDataModel(create?.dataModel, this.#options);
       const catalogId = previous?.surface.catalogId ?? create?.catalogId ?? basicCatalogId;
       const graph = reconcile(previous?.nodes, "components" in payload ? payload.components : [], catalogId, this.#limit, this.#options.registry);
+      const secrets = previous ? this.#protect(previous) : new Set<string>();
       const controller = previous?.controller ?? new AbortController();
       const getComponent = (id: string) => graph.nodes.get(id)?.component;
       const surface = Object.freeze({
         model, catalogId, signal: controller.signal, size: graph.nodes.size, getComponent, root: getComponent("root"),
         sendDataModel: previous?.surface.sendDataModel ?? create?.sendDataModel ?? false,
       });
-      this.#states.set(surfaceId, { ...graph, controller, surface });
+      this.#states.set(surfaceId, { ...graph, controller, surface, secrets });
     } catch (error) {
       if (!(error instanceof SurfaceError || error instanceof TypeError || error instanceof RangeError)) throw error;
       const code = error instanceof SurfaceError ? error.code : "INVALID_DATA_MODEL";
-      this.#options.onMessage?.({ version: "1.0", error: { code, surfaceId, message: error.message } });
+      if (!quiet) this.#options.onMessage?.({ version: "1.0", error: { code, surfaceId, message: error.message } });
       return false;
     }
     this.#notify(surfaceId, this.#states.get(surfaceId)?.changed);
