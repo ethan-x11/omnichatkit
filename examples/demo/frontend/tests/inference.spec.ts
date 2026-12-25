@@ -3,7 +3,7 @@ import dashboard from "../generated/dashboard.json";
 import {InferenceError,baseUrl,chat,connect,discover,explain,readEvents,withThinking,type Piece,type Provider,type Reason} from "../lib/inference";
 import {gallery,intent} from "../lib/simulation";
 import {checkSurface,readSurface} from "../lib/surface-check";
-import {fakeModel} from "./servers";
+import {fakeModel,forTitle} from "./servers";
 
 const custom=(url:string,rest:Partial<Provider>={}):Provider=>({server:"custom",url,key:"",model:"test-model",...rest});
 const reason=async(work:Promise<unknown>)=>work.then(()=>"none",error=>error instanceof InferenceError?error.reason:String(error));
@@ -218,10 +218,10 @@ test.describe("playground",()=>{
       await expect(chatPane).toContainText("Card from the test model");
       await send(page,"Show me a broken card");
       await expect(chatPane).toContainText("Template fallback");
-      const asked=model.seen.length;
+      const chats=()=>model.seen.filter(request=>!forTitle(request)).length,asked=chats();
       await page.getByRole("button",{name:"Weather",exact:true}).click();
       await expect(chatPane).toContainText("Austin, TX");
-      expect(model.seen.length,"weather stays simulated").toBe(asked);
+      expect(chats(),"weather stays simulated").toBe(asked);
 
       await page.getByRole("button",{name:"Model settings"}).click();
       await dialog(page).getByRole("button",{name:"Disconnect"}).click();
@@ -251,7 +251,7 @@ test.describe("playground",()=>{
 
   test("switches the connected model's thinking on and off",async({page})=>{
     const model=await fakeModel();
-    const asked=()=>model.seen.filter(({body})=>body?.stream).map(({body})=>body!);
+    const asked=()=>model.seen.filter(request=>request.body?.stream&&!forTitle(request)).map(({body})=>body!);
     try{
       await page.goto("/demo");
       await page.getByRole("button",{name:"Connect model"}).click();

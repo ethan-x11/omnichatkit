@@ -2,7 +2,7 @@ import analytics from "@/generated/analytics.json";
 import components from "@/generated/catalog.json";
 import dashboard from "@/generated/dashboard.json";
 import {InferenceError,chat,explain,type ChatMessage,type Piece,type Provider} from "./inference";
-import {gallery,intent,simulate,type Message,type Turn} from "./simulation";
+import {gallery,intent,isTitle,simulate,type Message,type Turn} from "./simulation";
 import {readSurface,type Frame} from "./surface-check";
 
 /** Slow computers need minutes to write a whole interface. */
@@ -85,9 +85,11 @@ async function* run({messages,runId,threadId,forwardedProps}:Turn,provider:Provi
   const options={provider,signal,thinking:forwardedProps?.thinking};
   yield {type:"RUN_STARTED",runId,threadId};
   try{
-    const {kind}=intent(messages);
-    if(kind==="chat")yield* answer(messages,options);
-    else yield* build(kind,messages.at(-1)?.content??"",options);
+    const {kind}=intent(messages),last=messages.at(-1)?.content??"";
+    // The request brings its own instructions, and a title needs no thinking.
+    if(isTitle({threadId}))yield* speak(chat(provider,[{role:"user",content:last}],{...options,thinking:false,limit:60000}));
+    else if(kind==="chat")yield* answer(messages,options);
+    else yield* build(kind,last,options);
   }catch(error){
     if(signal.aborted)return;
     if(!(error instanceof InferenceError))throw error;
@@ -101,7 +103,7 @@ async function* run({messages,runId,threadId,forwardedProps}:Turn,provider:Provi
 export function respond(body:string,provider:Provider,signal:AbortSignal){
   const input=JSON.parse(body);
   // Scripted thoughts would pass for the model's own here, so leave them out.
-  if(input.envelope||["result","example","booking","weather"].includes(intent(input.messages).kind))return simulate(JSON.stringify({...input,forwardedProps:{}}),signal);
+  if(input.envelope||!isTitle(input)&&["result","example","booking","weather"].includes(intent(input.messages).kind))return simulate(JSON.stringify({...input,forwardedProps:{}}),signal);
   const frames=run(input,provider,signal);
   const encoder=new TextEncoder();
   return new Response(new ReadableStream<Uint8Array>({

@@ -147,6 +147,7 @@ A `TelemetrySink` receives OpenTelemetry-compatible spans, metrics and immutable
 | --- | --- |
 | `chat.stream.ttft_ms`, `chat.stream.tokens_per_sec` | Time to the first token and speed of a reply |
 | `chat.stream.cleanup_error` | Connections that failed to close |
+| `chat.session.title_error` | [Session titles](03-sessions-and-models.md#name-sessions-automatically) that could not be generated or saved |
 | `chat.session.cache_hit` | `1` when a session was still in memory, else `0` |
 | `tool.execution.duration_ms`, `tool.status.count` | Time and outcome of each tool call |
 | `a2ui.message.validate_ms`, `a2ui.message.apply_ms` | Time to check and apply each A2UI message |
@@ -181,7 +182,7 @@ export function ObservedChat() {
 
 ## Mask saved text
 
-Use `onBeforePersist` to redact sensitive data before it reaches session storage. The hook receives either `{ messages }` or `{ session }`. Mask both because a new session derives its default title from the first user prompt. If the hook throws, nothing is written and the user can retry.
+Use `onBeforePersist` to redact sensitive data before it reaches session storage. The hook receives either `{ messages }` or `{ session }`. Mask both because a new session derives its default title from the first user prompt, and a generated title can repeat parts of it. If the hook throws, nothing is written and the user can retry.
 
 ```tsx
 import { OmniChat, type OmniChatMiddleware } from "omnichatkit";

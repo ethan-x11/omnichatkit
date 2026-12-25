@@ -97,6 +97,8 @@ Local keyword retrieval works without embeddings. To enable optional semantic se
 
 With the backend running, chats are saved in `backend/data/chats.sqlite3` and listed under **Sessions** after a refresh or restart. Set `CHAT_DB` to use another file. Text, thoughts and generated interfaces are saved. Tool cards and text typed into generated forms aren't.
 
+After the first reply, the model gives the chat a short title. This is one more request to the model, without the agents. If it fails, your first message stays as the title. A title you type yourself is never replaced.
+
 **Start over** opens a new chat and keeps the saved ones. Delete a chat from its menu under **Sessions**. The file isn't encrypted, so anyone who can read your files can read the chats. Git ignores it.
 
 Without the backend, chats last until you refresh the page.

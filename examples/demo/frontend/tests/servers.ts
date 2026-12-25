@@ -81,6 +81,8 @@ function agent(system:string,messages:Turn[]){
 }
 
 type Seen={method:string;path:string;key:string;body:{model?:string;stream?:boolean;messages?:Turn[];tools?:unknown[];max_tokens?:number;reasoning_effort?:string}|null};
+/** OmniChatKit asks for the title of a new chat in a request of its own. */
+export const forTitle=({body}:Seen)=>!!body?.messages?.[0].content?.startsWith("Write a title");
 /** A small OpenAI-compatible server. The last message decides how it behaves. */
 export async function fakeModel({key="",models=["test-model","text-embedding-test"]}:{key?:string;models?:string[]}={}){
   const seen:Seen[]=[];
@@ -95,7 +97,8 @@ export async function fakeModel({key="",models=["test-model","text-embedding-tes
     if(request.method==="OPTIONS"){response.writeHead(204,cors);response.end();return}
     const given=(request.headers.authorization??"").replace("Bearer ","");
     const body=chunks.length?JSON.parse(Buffer.concat(chunks).toString()):null;
-    seen.push({method:request.method!,path:request.url!,key:given,body});
+    const asked:Seen={method:request.method!,path:request.url!,key:given,body};
+    seen.push(asked);
     // LM Studio repeats a malformed token in its reply, so this does too.
     if(key&&given!==key)return json(401,{error:{message:"Malformed API token provided: "+given,code:"invalid_api_key"}});
     if(request.url==="/v1/models")return json(200,{object:"list",data:models.map(id=>({id,object:"model"}))});
@@ -104,10 +107,11 @@ export async function fakeModel({key="",models=["test-model","text-embedding-tes
     if(!models.includes(body.model)&&body.model!=="new-style")return json(404,{error:{message:`model "${body.model}" not found`}});
     if(body.model==="fixed"&&body.reasoning_effort)return json(400,{error:{message:"Unknown field reasoning_effort."}});
     const wanted=body.messages.at(-1).content,system=body.messages[0].content;
+    if(forTitle(asked)&&wanted.includes("nameless"))return json(500,{error:{message:"Out of memory."}});
     // Gemma 4 listens to a marker, and Ollama names the field differently from LM Studio.
     const gemma=body.model.startsWith("gemma"),thinks=gemma?system.startsWith("<|think|>"):body.reasoning_effort==="high";
     const idea=thinks?{[gemma?"reasoning":"reasoning_content"]:"Weighing the options."}:{};
-    const content=!system.includes("Generate a single A2UI")?"Streaming from the test model"
+    const content=forTitle(asked)?'Title: "Named by the test model"':!system.includes("Generate a single A2UI")?"Streaming from the test model"
       :wanted.includes("broken")?"Sorry, here is your interface: {"
       :"<think>A card.</think>Sure!\n```json\n"+JSON.stringify(card("mine"))+"\n```";
     if(!body.stream)return json(200,{id:"x",object:"chat.completion",choices:[{index:0,message:{role:"assistant",content,...idea}}]});

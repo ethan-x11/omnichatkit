@@ -16,6 +16,8 @@ export const prompts=[
 export type Message={role:string;content?:string};
 export type Turn={messages:Message[];runId:string;threadId:string;forwardedProps?:{thinking?:boolean}};
 type Frame=Record<string,unknown>;
+// OmniChatKit asks for the title of a new chat on a thread of its own. Nobody sees that request.
+export const isTitle=({threadId}:Pick<Turn,"threadId">)=>threadId.startsWith("title_");
 
 // Whole words only. These also decide which messages reach a connected model, so "information" must not ask for a form.
 const topics=[
@@ -58,6 +60,16 @@ const thoughts:Record<string,string>={
   chat:"Let me work out what they need. A short answer with something to try next will help most.",
 };
 
+const aboutKit=/omnichat|hello|^hi\b|stream|markdown/;
+const titles:Record<string,string>={weather:"Sample weather forecast",form:"Sample registration form",dashboard:"Support dashboard",booking:"Two-seat reservation"};
+/** Scripted chats know their topic. The others keep their first message as the title. */
+function titleFor(messages:Message[]){
+  // Up to the last closing tag, because people can type that tag too.
+  const asked=/<conversation>\nUser: ([^]*)\n<\/conversation>/.exec(messages.at(-1)?.content??"")?.[1]??"";
+  const {kind,input,example}=intent([{role:"user",content:asked}]);
+  return example?.name??titles[kind]??(kind==="chat"&&aboutKit.test(input)?"About OmniChatKit":"");
+}
+
 function frames({messages,runId,threadId,forwardedProps}:Turn){
   const {kind,input,example}=intent(messages);
   const messageId=crypto.randomUUID(),toolCallId=crypto.randomUUID();
@@ -91,6 +103,12 @@ function frames({messages,runId,threadId,forwardedProps}:Turn){
       out.push({type:"CUSTOM",name:"a2ui",value});
     }
   }
+  if(isTitle({threadId})){
+    const title=titleFor(messages);
+    if(title)text(title);
+    out.push({type:"RUN_FINISHED",threadId,runId});
+    return out;
+  }
   if(forwardedProps?.thinking&&kind!=="result")think(thoughts[kind]??thoughts.chat);
   if(kind==="result"){
     text(JSON.parse(input).status==="reserved"?"Simulated reservation confirmed.":"Reservation cancelled.");
@@ -111,7 +129,7 @@ function frames({messages,runId,threadId,forwardedProps}:Turn){
     }
     text(weather?"Here’s a **sample forecast** for Austin.":"Try the validation rules with fictional contact details.");
     render(gallery.find(e=>e.slug===(weather?"weather-current":"advanced-form-validator"))!.messages);
-  }else if(/omnichat|hello|^hi\b|stream|markdown/.test(input)){
+  }else if(aboutKit.test(input)){
     text(`**OmniChatKit** is a React toolkit for AI chat. This response is streaming through its [AG-UI](${protocols["AG-UI"]}) adapter.\n\n- Render interactive forms with [A2UI 1.0](${protocols["A2UI"]})\n- Inspect tool calls as they run\n- Try **Reserve two seats** to approve or reject an action`);
   }else{
     text("This is a scripted demo. Try **weather in Austin**, **create a registration form**, **build a dashboard**, or choose a Basic Catalog example.");

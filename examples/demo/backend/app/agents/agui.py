@@ -6,13 +6,16 @@ from uuid import uuid4
 from ag_ui.core import (EventType, RunAgentInput, RunErrorEvent, RunFinishedEvent, RunStartedEvent,
                         TextMessageContentEvent, TextMessageEndEvent, TextMessageStartEvent)
 from ag_ui_langgraph import LangGraphAgent
+from langchain_core.messages import HumanMessage
 
-from app.agents.context import Run
+from app.agents.context import Run, ask, text_of
 from app.utils.llm_factory import Provider, chat_model
 
 logger = logging.getLogger(__name__)
 TIME_LIMIT = 300
 STEP_LIMIT = 120
+# OmniChatKit asks for the title of a new chat on a thread of its own.
+TITLE_THREAD = "title_"
 FAILED = "The agent could not finish. Check the model and retry."
 # Long results that only the model needs. The page shows that the call finished.
 QUIET = {"example_search", "catalog_search", "get_a2ui_history"}
@@ -31,6 +34,18 @@ def without_details(record):
 logging.getLogger("ag_ui_langgraph.agent").addFilter(without_details)
 
 
+async def name_chat(llm, input: RunAgentInput, ids: dict):
+    """One plain answer from the model, without agents, tools, thinking or a saved chat."""
+    yield RunStartedEvent(**ids)
+    run = Run(llm=llm, session=input.thread_id, thinking=False)
+    if title := text_of(await ask(run, [HumanMessage(input.messages[-1].content)])):
+        message_id = uuid4().hex
+        yield TextMessageStartEvent(message_id=message_id, role="assistant")
+        yield TextMessageContentEvent(message_id=message_id, delta=title)
+        yield TextMessageEndEvent(message_id=message_id)
+    yield RunFinishedEvent(**ids)
+
+
 class DemoAgent(LangGraphAgent):
     async def run(self, input: RunAgentInput):
         # The page sends the whole conversation, so every run starts clean. A kept copy would go
@@ -42,6 +57,10 @@ class DemoAgent(LangGraphAgent):
         quiet = set()
         try:
             async with asyncio.timeout(TIME_LIMIT), chat_model(Provider.default(), TIME_LIMIT) as llm:
+                if input.thread_id.startswith(TITLE_THREAD):
+                    async for event in name_chat(llm, input, ids):
+                        yield event
+                    return
                 run = await Run(llm=llm, session=input.thread_id,
                                 thinking=thinking if isinstance(thinking, bool) else None).load()
                 self.config = {"configurable": {"run": run}, "recursion_limit": STEP_LIMIT}

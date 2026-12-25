@@ -2,7 +2,7 @@ import {existsSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import {expect,test} from "@playwright/test";
-import {fakeModel,fakeWeather,freePort,startBackend,startSite} from "./servers";
+import {fakeModel,fakeWeather,forTitle,freePort,startBackend,startSite} from "./servers";
 
 const python=["Scripts/python.exe","bin/python"].map(file=>resolve("../backend/.venv",file)).find(existsSync);
 
@@ -65,7 +65,7 @@ test("a local copy finds the Python backend by itself, runs its agents and saves
     expect(model.seen.every(request=>request.key==="local-key")).toBe(true);
 
     // Health checks also reach the model server. They have no body.
-    const effort=()=>model.seen.findLast(request=>request.body)?.body?.reasoning_effort;
+    const effort=()=>model.seen.findLast(request=>request.body&&!forTitle(request))?.body?.reasoning_effort;
     const thoughts=chat.locator('[data-slot="oc-reasoning"]');
     await expect(thoughts).toHaveCount(0);
     expect(effort()).toBe("none");
@@ -83,7 +83,7 @@ test("a local copy finds the Python backend by itself, runs its agents and saves
     await page.reload();
     await expect(status).toContainText("Backend online",{timeout:15000});
     await expect(chat).not.toContainText("Card from the test model");
-    const saved=page.getByRole("group",{name:"Session list"}).getByRole("button",{name:"Build a support dashboard",exact:true});
+    const saved=page.getByRole("group",{name:"Session list"}).getByRole("button",{name:"Named by the test model",exact:true});
     if(!await saved.isVisible())await page.getByRole("button",{name:"Sessions",exact:true}).click();
     await saved.click();
     await expect(chat).toContainText("Card from the test model");

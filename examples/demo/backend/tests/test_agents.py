@@ -578,6 +578,34 @@ def test_thinking(model, run, monkeypatch):
     assert "tools" in model.seen[-1]
 
 
+def test_names_a_chat(model, run, api, caplog):
+    prompt = "Write a title.\n\n<conversation>\nUser: Build a dashboard\n</conversation>"
+
+    def ask(*replies):
+        model.seen.clear()
+        model.play(*replies)
+        return run(prompt, thread="title_1", thinking=True)
+
+    frames = ask("Support dashboard")
+    assert text(frames) == "Support dashboard"
+    assert [f["type"] for f in frames] == ["RUN_STARTED", "TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT",
+                                           "TEXT_MESSAGE_END", "RUN_FINISHED"]
+    # One question without an agent's instructions or tools. A title needs no thinking.
+    asked, = model.seen
+    assert asked["messages"] == [{"role": "user", "content": prompt}]
+    assert "tools" not in asked and asked["reasoning_effort"] == "none"
+    assert api.get("/api/sessions").json()["sessions"] == []
+
+    refused = httpx.Response(400, json={"error": {"message": "unknown field"}})
+    assert text(ask(refused, "Support dashboard")) == "Support dashboard"
+    assert "reasoning_effort" not in model.seen[-1]
+
+    assert [f["type"] for f in ask("")] == ["RUN_STARTED", "RUN_FINISHED"]
+    failed = ask(httpx.Response(401, json={"error": {"message": "sk-secret"}}))
+    assert failed[-1] == {"type": "RUN_ERROR", "code": "INFERENCE_FAILED", "message": agui.FAILED}
+    assert "sk-secret" not in "".join(r.getMessage() for r in caplog.records if r.name.startswith("app"))
+
+
 def test_plain_chat(model, api):
     model.play(sse({"reasoning": "Hm"}, {"content": "Hi there"}))
     assert api.post("/api/chat", json={"message": "Hello"}).json() == {"response": "Hi there"}

@@ -5,7 +5,7 @@ import { useState, useContext, useMemo, useEffect, useRef, useCallback, createCo
 import { OmniChat, useToolAction, useOmniChat, useChatStore } from "omnichatkit";
 import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
 import { ArrowUpRight, Brain, SlidersHorizontal, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
-import { gallery, mediaPolicy, promptFor, prompts, simulate } from "@/lib/simulation";
+import { gallery, isTitle, mediaPolicy, promptFor, prompts, simulate } from "@/lib/simulation";
 import { signal } from "@/lib/companion";
 import { analytics } from "./analytics";
 import { ProtocolLink } from "./protocol-link";
@@ -133,7 +133,7 @@ export function Playground() {
         }
         const response = direct ? respond(init.body, direct, signal) : live ? await fetch(url, { ...init, signal, body: JSON.stringify(data) }) : simulate(init.body, signal);
         if (!response.ok && url.includes("orchestrator")) throw new Error("Model unavailable");
-        if (!response.body || !url.includes("orchestrator")) return response;
+        if (!response.body || !url.includes("orchestrator") || isTitle(data)) return response;
         // Observe event names only. Forward the original bytes without buffering the reply.
         const decoder = new TextDecoder();
         let pending = "";
@@ -154,6 +154,8 @@ export function Playground() {
     });
     return {
       ...adapter, async *send(req: Parameters<typeof adapter.send>[0]) {
+        // A title arrives in the background. If it fails, the chat keeps its first message as the title.
+        if (isTitle(req)) { yield* adapter.send(req); return }
         broken.current = false; setBusy(true); setFailure("");
         const fail = (message = "The last reply was interrupted. Try again.") => { broken.current = true; setFailure(message) };
         try {
@@ -197,7 +199,7 @@ export function Playground() {
     <div className="lab">
       <section className="chat pane">
         <Attach value={chats.attach}><Inspect value={readModel}><Thinking value={mind}><Prompt value={prompt}><OmniChat key={generation} title="OmniChatKit" transport={transport} display={display as Props["display"]}
-          sessionStorage={storage} sessionVariant="inline-sheet" components={slots} a2uiCatalogs={catalogs} toolCallConfig={live ? closedTools : undefined}
+          sessionStorage={storage} generateTitle sessionVariant="inline-sheet" components={slots} a2uiCatalogs={catalogs} toolCallConfig={live ? closedTools : undefined}
           a2uiCanvasMode={canvas as Props["a2uiCanvasMode"]} motionPreset={motion as Props["motionPreset"]}
           theme={{ mode: (theme === "site" ? mode : theme) as "dark" | "light" | "high-contrast", seed: accentSeed(accent) }}
           defaultOpen urlPolicy={mediaPolicy} host={<div className="empty">Application workspace</div>} />
