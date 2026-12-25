@@ -9,6 +9,7 @@ Complete schema, dynamic binding, function, React usage, styling, and JSON examp
 - [A2UI Basic Catalog](#a2ui-basic-catalog)
   - [Common fields](#common-fields)
   - [Basic functions](#basic-functions)
+  - [Dates and time zones](#dates-and-time-zones)
   - [Use a Basic component in React](#use-a-basic-component-in-react)
   - [Style Basic components](#style-basic-components)
   - [BasicCatalogContext](#basiccatalogcontext)
@@ -58,7 +59,7 @@ In the tables below, a dynamic type such as "Dynamic string" accepts a literal J
 | `formatString` | `value` | Text with `${/path}` and `${name(arg: value)}` replaced |
 | `formatNumber` | `value`, `decimals`, `grouping` | Number in the user's locale |
 | `formatCurrency` | `value`, `currency`, `decimals`, `grouping` | Amount with an ISO currency code |
-| `formatDate` | `value`, `format` | Date with a pattern such as `EEEE, d MMMM yyyy` or `h:mm a` |
+| `formatDate` | `value`, `format` | Date with a pattern such as `EEEE, d MMMM yyyy` or `h:mm a`. [Time zones](#dates-and-time-zones) |
 | `pluralize` | `value`, `zero`, `one`, `two`, `few`, `many`, `other` | The text for a count |
 | `required` | `value` | Check: not empty |
 | `regex` | `value`, `pattern` | Check: matches. Patterns that could run too long are rejected |
@@ -69,6 +70,18 @@ In the tables below, a dynamic type such as "Dynamic string" accepts a literal J
 | `not` | `value` | Opposite condition |
 | `openUrl` | `url` | Opens an HTTP(S) page in a new tab. Only as a button's `functionCall` |
 | `@index` | `offset` | Position of the current item in a list template |
+
+### Dates and time zones
+
+`formatDate` and `DateTimeInput` show an ISO 8601 date and time exactly as the agent wrote it, like A2UI's official renderers. The same value therefore reads the same in the field and in the text, for every user.
+
+| Value | Every user sees |
+| --- | --- |
+| `2027-03-14T19:00:00Z` | 14 March, 7:00 PM |
+| `2027-03-14T19:00:00+05:30` | 14 March, 7:00 PM |
+| `2027-03-14` | 14 March |
+
+To show a moment in the user's own time, send the time with the user's UTC offset, or pass `formatDate` a number: milliseconds since 1970, such as `1805050800000`. Only numbers are converted to the time zone of the user's device.
 
 ### Use a Basic component in React
 
@@ -622,7 +635,7 @@ A date picker, time picker, or combined date-and-time input bound to ISO 8601 st
 | `max` | Dynamic string | None | Latest value, in the same formats |
 | `label` | Dynamic string | By type | `Date`, `Time` or `Date and time` |
 
-A fixed `min` or `max` with a time component requires seconds and a UTC offset; otherwise the surface rejects the component. Any UTC offset in `value` is preserved without converting to the user's local time zone. **Accessibility:** the field is labeled by `label`. Messages from `@checks` appear below it and are announced.
+A fixed `min` or `max` with a time component requires seconds and a UTC offset; otherwise the surface rejects the component. The field shows the parts of `value`, `min` and `max` that it can edit, [as written](#dates-and-time-zones). In a date-and-time field, a plain date starts at 00:00, and a plain `max` date includes the whole day. Editing a date and time keeps its UTC offset. **Accessibility:** the field is labeled by `label`. Messages from `@checks` appear below it and are announced.
 
 ```json
 {

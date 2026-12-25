@@ -2,14 +2,63 @@
 
 [OmniChatKit](../../README.md) · [Documentation](../README.md)
 
-Build a completely custom UI over the OmniChatKit store and hooks, override individual slots or classes inside the built-in components, observe requests with middleware and OpenTelemetry sinks, and redact private data before persistence.
+Add your brand and text with props, build a completely custom UI over the OmniChatKit store and hooks, override individual slots or classes inside the built-in components, observe requests with middleware and OpenTelemetry sinks, and redact private data before persistence.
 
 ## Contents
 
+- [Add your brand and text](#add-your-brand-and-text)
 - [Build a headless chat](#build-a-headless-chat)
 - [Replace parts of the chat](#replace-parts-of-the-chat)
 - [Observe and change requests](#observe-and-change-requests)
 - [Mask saved text](#mask-saved-text)
+
+## Add your brand and text
+
+Set these props on `OmniChat`. All of them are optional, and a chat that sets none keeps its default look.
+
+```tsx
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import { Avatar, AvatarFallback, Button } from "omnichatkit/ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+
+export function RailAssistant() {
+  return (
+    <OmniChat
+      transport={transport}
+      display="floating"
+      title="Rail assistant"
+      subtitle="Usually replies in seconds"
+      icon={<img src="/logo.svg" alt="" />}
+      headerActions={<Button variant="borderless" onClick={() => { location.assign("/help"); }}>Help</Button>}
+      welcome={{ title: "How can I help you?", description: "Ask about trains, seats or fares." }}
+      suggestions={["Find a train", { label: "Book a seat", prompt: "Reserve two seats for tomorrow" }]}
+      placeholder="Ask about trains…"
+      disclaimer={<>AI can make mistakes. <a href="/terms">Terms</a></>}
+      assistantName="Rail assistant"
+      assistantAvatar={<Avatar><AvatarFallback>RA</AvatarFallback></Avatar>}
+      userName="Sam"
+    />
+  );
+}
+```
+
+| Prop | What it does |
+| --- | --- |
+| `title`, `subtitle`, `headerActions` | Fill the [header](02-layouts-and-theming.md#set-up-the-header) |
+| `icon` | Your logo in the header, on the built-in open button and on the welcome screen. It is decorative, because `title` names the chat |
+| `welcome` | Replaces "Start a conversation" in an empty chat |
+| `suggestions` | Starter prompts above the message field. Selecting one sends it at once, with any attached files. They show only while the chat and the field are empty, and not for models without text input |
+| `placeholder` | Hint in the message field. Models without text input show "Attach a file" instead |
+| `disclaimer` | Small print below the message field. It can contain links |
+| `assistantName`, `userName` | Names above messages and in screen reader labels. User messages have no name line until you set `userName` or `userAvatar` |
+| `assistantAvatar`, `userAvatar` | Decorative images beside the names |
+| `a2uiSurfaceTitle` | [Names A2UI surfaces](05-a2ui-surfaces.md#render-a2ui-surfaces) in tabs and dialogs |
+
+In a layout you build yourself, pass the same props to the part that shows them. [`ChatManager`](10-chat-components.md#chatmanager) takes the welcome text, prompts, placeholder, disclaimer, names and avatars. [`LayoutShell`](10-chat-components.md#layoutshell) takes the header props for its panels.
+
+If a prop does not go far enough, [replace the part](#replace-parts-of-the-chat). `EmptyState`, `MessageAvatar`, `MessageHeader` and `ComposerInput` take precedence over the matching props.
 
 ## Build a headless chat
 
@@ -118,11 +167,11 @@ export function CustomChat() {
 | --- | --- |
 | Chat | `ChatHeader`, `EmptyState`, `MessageList`, `MessageItem` |
 | Message | `MessageAvatar`, `MessageHeader`, `MessageText`, `ReasoningBlock`, `ToolActivity`, `Attachment`, `MessageActions`, `EditButton`, `CopyButton` |
-| Composer | `Composer`, `ComposerInput`, `ComposerToolbar`, `AttachButton`, `VoiceInput`, `SendButton`, `StopButton` |
+| Composer | `Composer`, `Suggestion`, `ComposerInput`, `ComposerToolbar`, `AttachButton`, `VoiceInput`, `SendButton`, `StopButton` |
 | Sessions | `SessionToolbar`, `SessionSearch`, `SessionItem`, `SessionActions`, `SessionLoading`, `SessionEmpty`, `SessionSearchEmpty`, `SessionError` |
 | Models | `ModelSelector`, `ModelTrigger`, `ModelItem`, `ParameterControls` |
 
-`classNames` uses the same slot names in lower camel case, such as `messageText`. It also accepts `chatManager`, `attachments`, `sessionManager`, `sessionPanel`, `sessionList`, `sessionRow`, `modelPanel`, `modelSearch` and `modelSwitch`.
+`classNames` uses the same slot names in lower camel case, such as `messageText`. It also accepts `header`, `suggestions`, `disclaimer`, `chatManager`, `attachments`, `sessionManager`, `sessionPanel`, `sessionList`, `sessionRow`, `modelPanel`, `modelSearch` and `modelSwitch`.
 
 Use `a2uiClassNames` for the cards and forms that agents send. Its keys are Basic Catalog components, such as `{ Card: "trip-card", TextField: { input: "trip-input" } }`. See [Style Basic components](14-a2ui-basic-catalog.md#style-basic-components).
 

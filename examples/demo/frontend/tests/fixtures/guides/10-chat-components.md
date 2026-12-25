@@ -46,7 +46,18 @@ A complete all-in-one chat facade with layout, sessions, model selection, tools 
 | `transport` | `TransportAdapter` | Required | Connection to your agent. See [Adapters](07-adapters.md#adapters) |
 | `display` | `ChatDisplayMode` | `"embedded"` | [Layout mode](02-layouts-and-theming.md#choose-a-layout) |
 | `dockPosition` | `"left" \| "right" \| "top" \| "bottom"` | By mode | Side for panels |
-| `title` | `string` | `"Chat"` | Panel and chat title |
+| `title` | `string` | `"Chat"` | Header text and accessible name of the chat |
+| `subtitle` | `ReactNode` | None | Second line of the [header](02-layouts-and-theming.md#set-up-the-header) |
+| `icon` | `ReactNode` | None | Logo in the header, on the built-in open button and on the welcome screen |
+| `headerActions` | `ReactNode` | None | Buttons or links in the header |
+| `showHeader` | `boolean` | On with `subtitle`, `icon` or `headerActions` | Shows the header of an `embedded` chat. Panels always show theirs |
+| `welcome` | `{ title?: ReactNode; description?: ReactNode }` | "Start a conversation" | Text of an empty chat |
+| `suggestions` | `readonly (string \| { label: string; prompt: string })[]` | None | [Starter prompts](06-customization-and-headless.md#add-your-brand-and-text) while the chat and the field are empty |
+| `placeholder` | `string` | `"Write a message…"` | Hint in the empty message field |
+| `disclaimer` | `ReactNode` | None | Small print below the message field |
+| `assistantName` | `string` | `"Assistant"` | Name above replies and in screen reader labels |
+| `userName` | `string` | None | Name above user messages. Screen readers hear "You" without it |
+| `assistantAvatar`, `userAvatar` | `ReactNode` | None | Decorative images beside the names |
 | `host` | `ReactNode` | None | Content beside an inline panel |
 | `trigger` | `ReactElement` | Built-in button | Button that opens a panel. It must accept a ref and props |
 | `open` | `boolean` | Uncontrolled | Controls whether the panel is open |
@@ -75,6 +86,7 @@ A complete all-in-one chat facade with layout, sessions, model selection, tools 
 | `a2ui` | `{ toolName?: string; identifier?: string }` | None | [Tool result to render as a surface](05-a2ui-surfaces.md#display-a-tool-result-as-a2ui) |
 | `a2uiCatalogs` | `readonly CatalogDefinition[]` | None | [Custom catalogs](05-a2ui-surfaces.md#add-a-custom-catalog) |
 | `a2uiCanvasMode` | `"inline" \| "docked" \| "modal" \| "tabs"` | `"inline"` | Where surfaces appear |
+| `a2uiSurfaceTitle` | `(surfaceId: string) => string` | Surface ID in tabs, else "Canvas" | Names surfaces in tabs and dialogs and while they load |
 | `a2uiClassNames` | `A2UIClassNames` | None | [Classes for Basic Catalog components](14-a2ui-basic-catalog.md#style-basic-components) |
 | `middleware` | `readonly OmniChatMiddleware[]` | None | [Request hooks](06-customization-and-headless.md#observe-and-change-requests) |
 | `urlPolicy` | `UrlPolicy` | None | [Limits links and media](05-a2ui-surfaces.md#limit-links-and-media) in surfaces |
@@ -83,7 +95,7 @@ A complete all-in-one chat facade with layout, sessions, model selection, tools 
 | `classNames` | `Partial<OmniChatClassNames>` | None | Classes for parts |
 | `ref` | `Ref<HTMLDivElement>` | None | Root element |
 
-**Styling:** the root is `[data-slot="oc-omni-chat"]`. **Accessibility:** new replies and errors are announced, panels trap and restore focus, and all actions work from the keyboard.
+**Styling:** the root is `[data-slot="oc-omni-chat"]`. The header is `oc-layout-heading` with `oc-brand-icon`, `oc-layout-titles` and `oc-header-actions`. **Accessibility:** new replies and errors are announced, panels trap and restore focus, and all actions work from the keyboard.
 
 ```tsx
 import { useState } from "react";
@@ -153,6 +165,13 @@ The message list, pending approvals and composer combined in one component.
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `welcome` | `{ title?: ReactNode; description?: ReactNode }` | "Start a conversation" | Text of an empty chat |
+| `suggestions` | `readonly (string \| { label: string; prompt: string })[]` | None | [Starter prompts](06-customization-and-headless.md#add-your-brand-and-text) while the chat and the field are empty |
+| `placeholder` | `string` | `"Write a message…"` | Hint in the empty message field |
+| `disclaimer` | `ReactNode` | None | Small print below the message field |
+| `assistantName` | `string` | `"Assistant"` | Name above replies and in screen reader labels |
+| `userName` | `string` | None | Name above user messages. Screen readers hear "You" without it |
+| `assistantAvatar`, `userAvatar` | `ReactNode` | None | Decorative images beside the names |
 | `streaming` | `boolean` | `true` | `false` shows complete replies only |
 | `mapReasoning` | `(effort, modelId) => Record<string, JsonValue>` | None | Maps the selected effort to provider request fields |
 | `a2ui` | `{ toolName?: string; identifier?: string }` | None | [Tool result to render as a surface](05-a2ui-surfaces.md#display-a-tool-result-as-a2ui) |
@@ -168,7 +187,7 @@ The message list, pending approvals and composer combined in one component.
 | `showEditLabel` | `boolean` | `false` | Shows "Edit" beside the pencil |
 | `components`, `classNames` | See [above](#chat-components) | None | Customization |
 
-**Styling:** the root is `[data-slot="oc-chat-manager"]`. **Accessibility:** a hidden status region announces when a reply starts, finishes or fails.
+**Styling:** the root is `[data-slot="oc-chat-manager"]`, and the small print is `oc-disclaimer`. **Accessibility:** a hidden status region announces when a reply starts, finishes or fails.
 
 ```tsx
 import { ChatManager, OmniChatProvider } from "omnichatkit";
@@ -191,6 +210,10 @@ The messages of the active session, with non-fighting automatic scrolling. Lists
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `welcome` | `{ title?: ReactNode; description?: ReactNode }` | "Start a conversation" | Text of an empty chat |
+| `assistantName` | `string` | `"Assistant"` | Name above replies and in screen reader labels |
+| `userName` | `string` | None | Name above user messages. Screen readers hear "You" without it |
+| `assistantAvatar`, `userAvatar` | `ReactNode` | None | Decorative images beside the names |
 | `showJumpLabel` | `boolean` | `false` | Shows text beside the jump arrow |
 | `showReasoningAfterGeneration` | `boolean` | `true` | Keeps the reasoning block after a reply |
 | `showToolCalls` | `boolean` | `true` | Shows tool activity |
@@ -198,7 +221,7 @@ The messages of the active session, with non-fighting automatic scrolling. Lists
 | `showEditLabel` | `boolean` | `false` | Shows "Edit" beside the pencil |
 | `components`, `classNames` | See [above](#chat-components) | None | Customization |
 
-**Styling:** the root is `[data-slot="oc-auto-scroll"]`. **Accessibility:** the list is a focusable region that you can scroll with the keyboard. It follows new text only while the user is near the end.
+**Styling:** the root is `[data-slot="oc-auto-scroll"]`, and an empty chat is `oc-empty-chat`. **Accessibility:** the list is a focusable region that you can scroll with the keyboard. It follows new text only while the user is near the end.
 
 ```tsx
 import { Composer, MessageList, OmniChatProvider } from "omnichatkit";
@@ -223,6 +246,9 @@ One message with its text, reasoning, tools, surfaces and branch actions. Use it
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `messageId` | `string` | Required | Message to show |
+| `assistantName` | `string` | `"Assistant"` | Name above replies and in screen reader labels |
+| `userName` | `string` | None | Name above user messages. Screen readers hear "You" without it |
+| `assistantAvatar`, `userAvatar` | `ReactNode` | None | Decorative images beside the names |
 | `showJumpLabel` | `boolean` | `false` | Has no effect on a single message |
 | `showReasoningAfterGeneration` | `boolean` | `true` | Keeps the reasoning block after a reply |
 | `showToolCalls` | `boolean` | `true` | Shows tool activity |
@@ -230,7 +256,7 @@ One message with its text, reasoning, tools, surfaces and branch actions. Use it
 | `showEditLabel` | `boolean` | `false` | Shows "Edit" beside the pencil |
 | `components`, `classNames` | See [above](#chat-components) | None | Customization |
 
-**Styling:** the root is `[data-slot="oc-message"]` with the sender in `data-role`. The text sits in `oc-message-bubble`. **Accessibility:** each message is an `article` named "You" or "Assistant".
+**Styling:** the root is `[data-slot="oc-message"]` with the sender in `data-role`. The text sits in `oc-message-bubble`, and an avatar in `oc-message-avatar`. **Accessibility:** each message is an `article` named "You" or "Assistant", or with the name you set.
 
 ```tsx
 import { Composer, MessageItem, OmniChatProvider, useChatStore } from "omnichatkit";
@@ -286,6 +312,8 @@ The message field with send, stop, attachment, voice and model controls. Enter s
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
+| `suggestions` | `readonly (string \| { label: string; prompt: string })[]` | None | [Starter prompts](06-customization-and-headless.md#add-your-brand-and-text) while the chat and the field are empty |
+| `placeholder` | `string` | `"Write a message…"` | Hint in the empty message field |
 | `attachments` | `boolean` | On with `acceptedFileTypes` | Shows the file picker |
 | `acceptedFileTypes` | `string \| readonly string[]` | None | MIME types, wildcards or extensions. An empty list disables uploads |
 | `voiceInput` | `boolean \| ComponentType<VoiceInputProps>` | `false` | Pass `VoiceInput`, or `true` to use the `components.VoiceInput` slot |
@@ -293,7 +321,7 @@ The message field with send, stop, attachment, voice and model controls. Enter s
 | `modelSelector` | `boolean \| ModelSelectorProps` | `false` | Shows the model picker. `true` loads `/api/models` |
 | `components`, `classNames` | See [above](#chat-components) | None | Customization |
 
-**Styling:** the root is `[data-slot="oc-composer"]`. **Accessibility:** the field is labeled "Message". Send is disabled while there is nothing to send, and Stop replaces it during a reply.
+**Styling:** the root is `[data-slot="oc-composer"]`. Starter prompts sit before it in `oc-suggestions`. **Accessibility:** the field is labeled "Message". Send is disabled while there is nothing to send, and Stop replaces it during a reply.
 
 ```tsx
 import { Composer, OmniChatProvider } from "omnichatkit";
@@ -387,7 +415,11 @@ The responsive layout shell behind `OmniChat`. Coordinates the chat, session pan
 | `children` | `ReactNode` | Required | The chat |
 | `mode` | `ChatDisplayMode` | `"embedded"` | [Layout mode](02-layouts-and-theming.md#choose-a-layout) |
 | `dockPosition` | `"left" \| "right" \| "top" \| "bottom"` | `"bottom"` for drawers, else `"right"` | Side of the panel |
-| `title` | `string` | `"Chat"` | Accessible name of the panel |
+| `title` | `string` | `"Chat"` | Header text and accessible name of the panel |
+| `subtitle` | `ReactNode` | None | Second line of the panel header |
+| `icon` | `ReactNode` | None | Logo in the panel header and on the built-in open button |
+| `headerActions` | `ReactNode` | None | Buttons or links in the panel header, before Close |
+| `headerClassName` | `string` | None | Class for the panel header |
 | `host` | `ReactNode` | None | Content beside an inline panel |
 | `sessions` | `ReactNode` | None | Usually `SessionManager` |
 | `canvas` | `ReactNode` | None | Content beside the chat. Pass `null` while you wait for it |
@@ -397,7 +429,7 @@ The responsive layout shell behind `OmniChat`. Coordinates the chat, session pan
 | `onOpenChange` | `(open: boolean) => void` | None | Event. The panel opened or closed |
 | `className` | `string` | None | Class for the layout |
 
-In `embedded` mode, the chat and canvas sit side by side from 1024 px and collapse into tabs below that width. **Styling:** the root is `[data-slot="oc-layout"]` with `data-mode`. **Accessibility:** modal panels trap focus, close with Escape and return focus to the trigger.
+In `embedded` mode, the chat and canvas sit side by side from 1024 px and collapse into tabs below that width. That mode has no header of its own; `OmniChat` adds one above it. **Styling:** the root is `[data-slot="oc-layout"]` with `data-mode`. **Accessibility:** modal panels trap focus, close with Escape and return focus to the trigger.
 
 ```tsx
 import { ChatManager, LayoutShell, OmniChatProvider } from "omnichatkit";
@@ -426,6 +458,8 @@ Renders A2UI v1.0 surfaces from an `A2UIMessageProcessor`. `OmniChat` and `ChatM
 | `mode` | `"inline" \| "docked" \| "modal" \| "tabs"` | `"inline"` | How to show the surface |
 | `surfaceId` | `string` | Required, except in `tabs` | Surface to show |
 | `surfaces` | `readonly { surfaceId, title }[]` | Required in `tabs` | Surfaces to show as tabs |
+| `value` | `string` | First surface | Surface ID of the open tab in `tabs` mode. Leave it out to let the user switch freely |
+| `onValueChange` | `(surfaceId: string) => void` | None | Event. The user opened another tab |
 | `children` | `ReactNode` | Required in `docked` | Content beside the surface |
 | `title` | `string` | `"Canvas"` | Accessible name |
 | `trigger` | `ReactNode` | The title | Opens the `modal` mode |

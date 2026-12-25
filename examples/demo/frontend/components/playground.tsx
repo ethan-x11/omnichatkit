@@ -5,7 +5,7 @@ import { useState, useContext, useMemo, useEffect, useRef, useCallback, createCo
 import { OmniChat, useToolAction, useOmniChat, useChatStore } from "omnichatkit";
 import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
 import { ArrowUpRight, Brain, SlidersHorizontal, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
-import { gallery, isTitle, mediaPolicy, promptFor, prompts, simulate } from "@/lib/simulation";
+import { gallery, isTitle, mediaPolicy, promptFor, prompts, simulate, starters } from "@/lib/simulation";
 import { signal } from "@/lib/companion";
 import { analytics } from "./analytics";
 import { ProtocolLink } from "./protocol-link";
@@ -13,7 +13,7 @@ import { BrandMark, repo, useAccent, useTheme } from "./shell";
 import { accentSeed } from "@/lib/palette";
 import { useBackend } from "@/lib/backend";
 import { respond, patience } from "@/lib/direct-agent";
-import { createStorage, type Processor } from "@/lib/sessions";
+import { createStorage, type Runtime } from "@/lib/sessions";
 import { label, type Provider } from "@/lib/inference";
 import { Connect } from "./connect";
 import { Button } from "./ui/button";
@@ -43,12 +43,12 @@ function PromptInput(props: ComponentProps<"textarea">) {
       title={thinking.on ? "Thinking is on. Replies take longer." : "Let the model think before it answers"}><Brain size={16} aria-hidden /><span>Think</span></button></>;
 }
 const Inspect = createContext<(value: string) => void>(() => undefined);
-const Attach = createContext<(processor: Processor) => void>(() => undefined);
+const Attach = createContext<(runtime: Runtime) => void>(() => undefined);
 function Booking() {
   const inspect = useContext(Inspect);
   const attach = useContext(Attach);
-  const { processor } = useOmniChat();
-  useEffect(() => attach(processor), [attach, processor]);
+  const { processor, store } = useOmniChat();
+  useEffect(() => attach({ processor, store }), [attach, processor, store]);
   const surfaceId = useChatStore(state => {
     const ids = state.threadIndex[state.activeSessionId ?? ""] ?? [];
     for (let i = ids.length - 1; i >= 0; i--) {
@@ -72,10 +72,8 @@ function Booking() {
   });
   return null;
 }
-function Empty() {
-  return <div className="empty"><BrandMark /><h2>What would you like to try?</h2><p>Pick a scenario above or write a message.</p></div>;
-}
-const slots = { ChatHeader: Booking, ComposerInput: PromptInput, EmptyState: Empty };
+const slots = { ChatHeader: Booking, ComposerInput: PromptInput };
+const welcome = { title: "What would you like to try?", description: "Pick a prompt or write your own message." };
 const catalogs = [analytics];
 type Props = ComponentProps<typeof OmniChat>;
 // The agents use several tools per reply. Closed cards keep their answer in view.
@@ -198,8 +196,9 @@ export function Playground() {
       </select></div>
     <div className="lab">
       <section className="chat pane">
-        <Attach value={chats.attach}><Inspect value={readModel}><Thinking value={mind}><Prompt value={prompt}><OmniChat key={generation} title="OmniChatKit" transport={transport} display={display as Props["display"]}
+        <Attach value={chats.attach}><Inspect value={readModel}><Thinking value={mind}><Prompt value={prompt}><OmniChat key={generation} title="OmniChatKit" subtitle="Replies with text, forms and charts" icon={<BrandMark />} transport={transport} display={display as Props["display"]}
           sessionStorage={storage} generateTitle sessionVariant="inline-sheet" components={slots} a2uiCatalogs={catalogs} toolCallConfig={live ? closedTools : undefined}
+          welcome={welcome} suggestions={starters} assistantName="Omni" disclaimer="AI can make mistakes. Bookings here are simulated." a2uiSurfaceTitle={chats.surfaceTitle}
           a2uiCanvasMode={canvas as Props["a2uiCanvasMode"]} motionPreset={motion as Props["motionPreset"]}
           theme={{ mode: (theme === "site" ? mode : theme) as "dark" | "light" | "high-contrast", seed: accentSeed(accent) }}
           defaultOpen urlPolicy={mediaPolicy} host={<div className="empty">Application workspace</div>} />

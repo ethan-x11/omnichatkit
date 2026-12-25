@@ -7,6 +7,7 @@ Configure how OmniChatKit sits inside your application across six responsive lay
 ## Contents
 
 - [Choose a layout](#choose-a-layout)
+- [Set up the header](#set-up-the-header)
 - [Theming](#theming)
 
 ## Choose a layout
@@ -56,6 +57,39 @@ export function ItineraryWithChat() {
   );
 }
 ```
+
+## Set up the header
+
+`title`, `subtitle`, `icon` and `headerActions` fill one header in every layout.
+
+| Layout | Header |
+| --- | --- |
+| `embedded` | Hidden by default. Appears when you set `subtitle`, `icon` or `headerActions`. Set `showHeader` to turn it on or off yourself |
+| All panels | Always visible, because it holds the Close button. `showHeader` has no effect |
+
+```tsx
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+import { Button } from "omnichatkit/ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+
+export function ChatWithHeader() {
+  return (
+    <div style={{ height: "min(36rem, 80dvh)" }}>
+      <OmniChat
+        transport={transport}
+        title="Travel guide"
+        subtitle="Online"
+        icon={<img src="/logo.svg" alt="" />}
+        headerActions={<Button variant="borderless" onClick={() => { location.assign("/help"); }}>Help</Button>}
+      />
+    </div>
+  );
+}
+```
+
+`icon` also appears on the built-in open button and the welcome screen. An `<img>` or `<svg>` scales to fit each place. If your own CSS sets its size, that size applies up to the space available. A custom `trigger` replaces the open button and its icon. Long titles and sub-headers are cut off with "…".
 
 ## Theming
 

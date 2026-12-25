@@ -12,6 +12,13 @@ export const prompts=[
   ["Dashboard","Build a support dashboard"],
   ["Approval","Reserve two seats"],
 ];
+/** Starters for an empty chat. They read like real requests, because a connected model answers them itself. */
+export const starters:{label:string;prompt:string;slug?:string}[]=[
+  {label:"What can you do?",prompt:"What can you do?"},
+  {label:"Track a flight",prompt:"Show a flight status card",slug:"flight-status"},
+  {label:"Find a recipe",prompt:"Show a recipe card for dinner",slug:"recipe-card"},
+  {label:"Plan my day",prompt:"Make a schedule card for a busy workday",slug:"calendar-day"},
+];
 
 export type Message={role:string;content?:string};
 export type Turn={messages:Message[];runId:string;threadId:string;forwardedProps?:{thinking?:boolean}};
@@ -33,6 +40,12 @@ export function intent(messages:Message[]){
   const example=gallery.find(e=>input===promptFor(e.slug).toLowerCase() || input===e.name.toLowerCase());
   const kind=last?.role==="tool"?"result":example?"example":topics.find(([,pattern])=>pattern.test(input))?.[0]??"chat";
   return {kind,input,example};
+}
+/** Scripted replies draw the catalog example that fits a starter. */
+function scripted(messages:Message[]){
+  const asked=intent(messages),starter=starters.find(({prompt})=>prompt.toLowerCase()===asked.input);
+  const example=gallery.find(({slug})=>slug===starter?.slug);
+  return example?{...asked,kind:"example" as const,example}:asked;
 }
 
 export function confirmation(action?:{name:string;surfaceId:string;sourceComponentId?:string}){
@@ -66,12 +79,12 @@ const titles:Record<string,string>={weather:"Sample weather forecast",form:"Samp
 function titleFor(messages:Message[]){
   // Up to the last closing tag, because people can type that tag too.
   const asked=/<conversation>\nUser: ([^]*)\n<\/conversation>/.exec(messages.at(-1)?.content??"")?.[1]??"";
-  const {kind,input,example}=intent([{role:"user",content:asked}]);
+  const {kind,input,example}=scripted([{role:"user",content:asked}]);
   return example?.name??titles[kind]??(kind==="chat"&&aboutKit.test(input)?"About OmniChatKit":"");
 }
 
 function frames({messages,runId,threadId,forwardedProps}:Turn){
-  const {kind,input,example}=intent(messages);
+  const {kind,input,example}=scripted(messages);
   const messageId=crypto.randomUUID(),toolCallId=crypto.randomUUID();
   const out:Frame[]=[{type:"RUN_STARTED",runId,threadId}];
   function think(body:string){
