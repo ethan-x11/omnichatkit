@@ -10,9 +10,6 @@ import { JSX } from 'react';
 import { LucideIcon } from 'lucide-react';
 import { ReactNode } from 'react';
 
-// @internal
-export const __entry = "omnichatkit/a2ui/catalog-basic";
-
 // @public
 export interface A2UIClassNames {
     // (undocumented)

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import pkg from "../../package.json" with { type: "json" };
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
@@ -6,7 +7,7 @@ test.describe("without JavaScript", () => {
   test("the server renders the universal imports", async ({ page }) => {
     const response = await page.goto("/v1-smoke");
     expect(response?.status()).toBe(200);
-    await expect(page.getByText("v1.0.0", { exact: true })).toBeVisible();
+    await expect(page.getByText("v" + pkg.version, { exact: true })).toBeVisible();
     const server = page.getByRole("region", { name: "Server component" });
     await expect(server.locator("code")).toHaveText([
       "omnichatkit/core", "omnichatkit/a2ui", "omnichatkit/server",

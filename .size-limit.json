@@ -5,7 +5,7 @@
   {
     "name": "omnichatkit/ui",
     "path": "dist/ui/index.js",
-    "import": "{ Alert, Avatar, AvatarFallback, AvatarImage, Badge, Button, Card, Checkbox, Collapsible, Command, Dialog, Drawer, DropdownMenu, Input, Popover, ScrollArea, Select, Separator, Sheet, Skeleton, Slider, Switch, Tabs, Textarea, ThemeScope, Toast, Tooltip, VoiceInput, __entry, accentSeedStyle }",
+    "import": "{ Alert, Avatar, AvatarFallback, AvatarImage, Badge, Button, Card, Checkbox, Collapsible, Command, Dialog, Drawer, DropdownMenu, Input, Popover, ScrollArea, Select, Separator, Sheet, Skeleton, Slider, Switch, Tabs, Textarea, ThemeScope, Toast, Tooltip, VoiceInput, accentSeedStyle }",
     "limit": "22 KB",
     "gzip": true
   },

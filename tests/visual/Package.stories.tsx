@@ -1,13 +1,25 @@
 import { useState } from "react";
-import { __entry as a2ui } from "../../src/a2ui";
-import { __entry as catalog } from "../../src/a2ui/catalog-basic";
-import { __entry as ui } from "../../src/ui";
+import { SurfaceDataModel } from "../../src/a2ui";
+import { basicCatalog } from "../../src/a2ui/catalog-basic";
+import { createOmniChatStore } from "../../src/core";
+import { Button } from "../../src/ui";
 import "./package.css";
 
-const entries = { Core: "omnichatkit/core", A2UI: a2ui, UI: ui, Catalog: catalog };
+/** Shows a path only when one of its real exports loaded. */
+function loaded(path: string, value: unknown) {
+  if (!value) throw new Error(`${path} did not load`);
+  return path;
+}
+
+const entries = {
+  Core: loaded("omnichatkit/core", createOmniChatStore),
+  A2UI: loaded("omnichatkit/a2ui", SurfaceDataModel),
+  UI: loaded("omnichatkit/ui", Button),
+  Catalog: loaded("omnichatkit/a2ui/catalog-basic", basicCatalog),
+};
 
 function PackageProbe() {
-  const [path, setPath] = useState<string>(entries.Core);
+  const [path, setPath] = useState(entries.Core);
   return (
     <section className="package-probe">
       <h1>OmniChatKit</h1>

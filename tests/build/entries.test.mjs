@@ -14,6 +14,24 @@ const root = new URL("../../", import.meta.url);
 const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
 const require = createRequire(import.meta.url);
 
+/** Every file with code of its own ships a source map. A file that only re-exports chunks has none, so check the chunks. */
+async function assertMapped(url) {
+  const output = await readFile(url, "utf8");
+  if (!output.includes("sourceMappingURL=")) {
+    const chunks = [...output.matchAll(/["'](\.{1,2}\/[^"']+\.c?js)["']/gu)].map(([, path]) => path);
+    assert.ok(chunks.length > 0, `${url} has neither a source map nor a chunk`);
+    assert.doesNotMatch(output, /\bfunction\b|\bclass\b|=>/u, `${url} has code without a source map`);
+    for (const path of chunks) await assertMapped(new URL(path, url));
+    return;
+  }
+  const file = basename(fileURLToPath(url));
+  assert.ok(output.includes(`sourceMappingURL=${file}.map`), url.href);
+  const map = JSON.parse(await readFile(new URL(`${url.href}.map`), "utf8"));
+  assert.equal(map.version, 3, url.href);
+  assert.equal(map.file, file);
+  assert.ok(map.sources.length > 0 && map.mappings.length > 0, url.href);
+}
+
 for (const [subpath, targets] of Object.entries(pkg.exports)) {
   const specifier = pkg.name + subpath.slice(1);
   if (subpath.endsWith(".css")) {
@@ -35,12 +53,7 @@ for (const [subpath, targets] of Object.entries(pkg.exports)) {
     assert.ok(targets.types.import.endsWith(".d.ts"));
     assert.ok(targets.types.require.endsWith(".d.cts"));
     for (const path of [targets.import, targets.require, targets.types.import, targets.types.require]) {
-      const output = await readFile(new URL(path, root), "utf8");
-      assert.ok(output.includes(`sourceMappingURL=${basename(path)}.map`), path);
-      const map = JSON.parse(await readFile(new URL(`${path}.map`, root), "utf8"));
-      assert.equal(map.version, 3, path);
-      assert.equal(map.file, basename(path));
-      assert.ok(map.sources.length > 0 && map.mappings.length > 0, path);
+      await assertMapped(new URL(path, root));
     }
   });
 }

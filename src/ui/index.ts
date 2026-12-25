@@ -22,6 +22,3 @@ export {
 export { ThemeScope, type Theme, type ThemeScopeProps } from "./theme-scope";
 export { Toast, type ToastProps } from "./toast";
 export { VoiceInput, type VoiceInputProps } from "./voice-input";
-
-/** @internal Entry name used by the package preview. */
-export const __entry = "omnichatkit/ui";

@@ -15,9 +15,6 @@ import { ReactNode } from 'react';
 import { Ref } from 'react';
 import { StandardSchemaV1 } from '@standard-schema/spec';
 
-// @internal
-export const __entry = "omnichatkit";
-
 // @public (undocumented)
 type A2UIAgentToRendererMessage = Envelope<"createSurface" | "updateComponents" | "updateDataModel" | "deleteSurface" | "callRendererFunction" | "agentFunctionResponse">;
 

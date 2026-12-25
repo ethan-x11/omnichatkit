@@ -7,9 +7,6 @@
 import { MiddlewareHandler } from 'hono';
 import { SignatureAlgorithm } from 'hono/utils/jwt/jwa';
 
-// @internal
-export const __entry = "omnichatkit/server";
-
 // @public (undocumented)
 type A2UIAgentToRendererMessage = Envelope<{
     createSurface: {

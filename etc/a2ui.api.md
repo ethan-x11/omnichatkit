@@ -4,9 +4,6 @@
 
 ```ts
 
-// @internal
-export const __entry = "omnichatkit/a2ui";
-
 // @public (undocumented)
 export type A2UIAgentToRendererMessage = Envelope<{
     createSurface: {

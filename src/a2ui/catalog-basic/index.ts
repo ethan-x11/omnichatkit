@@ -14,6 +14,3 @@ export {
   Button, CheckBox, ChoicePicker, DateTimeInput, Slider, TextField,
   type ButtonProps, type CheckBoxProps, type ChoicePickerProps, type DateTimeInputProps, type SliderProps, type TextFieldProps,
 } from "./controls";
-
-/** @internal Entry identifier used by import smoke tests. */
-export const __entry = "omnichatkit/a2ui/catalog-basic";

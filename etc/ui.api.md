@@ -16,9 +16,6 @@ import { Separator as Separator_2 } from '@radix-ui/react-separator';
 import { Slot } from '@radix-ui/react-slot';
 import { VariantProps } from 'class-variance-authority';
 
-// @internal
-export const __entry = "omnichatkit/ui";
-
 // @public (undocumented)
 export interface AccentSeed {
     accentChroma: number;

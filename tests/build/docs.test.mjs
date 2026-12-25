@@ -68,7 +68,7 @@ const checker = program.getTypeChecker();
 /** Public exports of one entry, resolved to their declarations. */
 function publicApi(entry) {
   const file = program.getSourceFile(base + pkg.exports[entry].types.import.slice(2));
-  return checker.getExportsOfModule(checker.getSymbolAtLocation(file)).filter(symbol => symbol.name !== "__entry").map(symbol => ({
+  return checker.getExportsOfModule(checker.getSymbolAtLocation(file)).map(symbol => ({
     name: symbol.name,
     target: symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol,
   }));

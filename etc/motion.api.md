@@ -9,9 +9,6 @@ import { JSX } from 'react';
 import { ReactNode } from 'react';
 import { RefObject } from 'react';
 
-// @internal
-export const __entry = "omnichatkit/motion";
-
 // @public
 export function AutoScroll(input: AutoScrollProps): JSX.Element;
 
