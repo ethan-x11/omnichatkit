@@ -1075,6 +1075,8 @@
   }
 
   [data-omnichat-root] [data-slot="oc-json-toggle"] svg {
+    /* Tailwind's reset makes icons blocks, which would put the arrow above its label. */
+    display: inline;
     vertical-align: middle;
     margin-inline-end: .25rem;
   }

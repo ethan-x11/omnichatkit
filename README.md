@@ -4,7 +4,7 @@ A plug and play React 19 chat for AI agents. One component gives you the chat, s
 
 It is protocol-agnostic and enterprise-ready, featuring streaming Markdown, reasoning blocks, conversation branching, Human-in-the-Loop tool approvals, a complete A2UI v1.0 runtime, OKLCH theming inside `@layer omnichat`, and an Edge-compatible server proxy.
 
-![Version 1.3.1](https://img.shields.io/badge/version-1.3.1-blue)
+![Version 1.3.2](https://img.shields.io/badge/version-1.3.2-blue)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)
 ![Node >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen)
 ![React ^19.2.0](https://img.shields.io/badge/react-%5E19.2.0-61dafb)

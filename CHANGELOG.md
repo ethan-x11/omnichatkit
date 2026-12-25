@@ -1,5 +1,11 @@
 # omnichatkit
 
+## 1.3.2
+
+### Patch Changes
+
+- Fixed the arrows in JSON trees, which sat above their labels in apps that use Tailwind CSS. This affects tool arguments and results. Apps without Tailwind look the same as before.
+
 ## 1.3.1
 
 ### Patch Changes
