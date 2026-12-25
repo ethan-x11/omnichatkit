@@ -30,21 +30,23 @@ test("Image reserves space, fades in and resets for each URL including failed lo
   const skeleton = () => container.querySelector('[data-slot="oc-skeleton"]');
   const img = screen.getByRole("img", { name: "Trip" });
   expect(img.getAttribute("src")).toBe("/trip.jpg");
-  expect(img.style.objectFit).toBe("scale-down");
-  expect(img.style.opacity).toBe("0");
+  const frame = () => container.querySelector<HTMLElement>('[data-a2ui="Image"]')?.dataset;
+  expect(img.dataset.fit).toBe("scaleDown");
+  expect(frame()).toMatchObject({ variant: "avatar", state: "loading" });
   expect(skeleton()).toBeTruthy();
   fireEvent.load(img);
   expect(skeleton()).toBeNull();
-  expect(img.style.opacity).toBe("1");
+  expect(frame()?.state).toBe("ready");
   rerender(<Image url="/other.jpg" />);
   const other = screen.getByAltText("");
-  expect(other.style.objectFit).toBe("fill");
+  expect(other.dataset.fit).toBe("fill");
+  expect(frame()).toMatchObject({ variant: "mediumFeature", state: "loading" });
   expect(skeleton()).toBeTruthy();
   fireEvent.error(other);
   expect(skeleton()).toBeNull();
   expect(container.querySelector("img")).toBeNull();
   rerender(<Image url="/retry.jpg" fit="cover" />);
-  expect(screen.getByAltText("").style.objectFit).toBe("cover");
+  expect(screen.getByAltText("").dataset.fit).toBe("cover");
 });
 
 test.each([0, 768])("hydration detects an already completed image with natural width %i", width => {
@@ -53,7 +55,7 @@ test.each([0, 768])("hydration detects an already completed image with natural w
   try {
     const { container } = render(<Image url="/cached.png" />);
     expect(container.querySelector('[data-slot="oc-skeleton"]')).toBeNull();
-    expect(container.querySelector("img")?.style.opacity).toBe(width ? "1" : undefined);
+    expect(container.querySelector<HTMLElement>('[data-a2ui="Image"]')?.dataset.state).toBe(width ? "ready" : undefined);
   } finally {
     complete.mockRestore();
     naturalWidth.mockRestore();
@@ -86,11 +88,13 @@ test("Video and AudioPlayer keep native controls, accessible names and independe
   for (const player of [video, audio]) {
     expect(player.controls).toBe(true);
     expect(player.autoplay).toBe(false);
-    expect(player.style.width).toBe("100%");
   }
   expect(video.getAttribute("src")).toBe("/trip.webm");
   expect(video.hasAttribute("poster")).toBe(false);
   expect(video.querySelector('track[kind="captions"][srclang="en"]')?.getAttribute("src")).toBe("/trip.vtt");
+  rerender(<AudioPlayer url="/gate.wav" description="Boarding call" />);
+  expect(screen.getByText("Boarding call").dataset.slot).toBe("oc-audio-title");
+  expect(screen.getByLabelText("Boarding call").tagName).toBe("AUDIO");
   rerender(<Video url="/trip.webm" posterUrl=" /gate.jpg " captions={{ url: "file:///bad", language: "en", label: "English" }} />);
   expect(container.querySelector("video")?.getAttribute("poster")).toBe("/gate.jpg");
   expect(container.querySelector("track")).toBeNull();

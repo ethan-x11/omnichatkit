@@ -1,20 +1,24 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
-from fastapi import FastAPI, Request
+from ag_ui_langgraph import add_langgraph_fastapi_endpoint
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.routes.chat import router
+from app.agents.orchestrator import orchestrator_agent
+from app.routes import chat, sessions
 from app.services.example_indexer import init_index
+from app.services.session_service import store
 from app.utils.llm_factory import Provider
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Stop here if .env holds an unusable address. Every request would fail on it later.
+    # Stop here if .env holds an unusable provider or file. Every request would fail on it later.
     Provider.default()
+    store()
     index = asyncio.create_task(init_index())
     try:
         yield
@@ -26,7 +30,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="OmniChatKit demo", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
-app.include_router(router)
+app.include_router(chat.router)
+app.include_router(sessions.router)
+add_langgraph_fastapi_endpoint(app, agent=orchestrator_agent, path="/api/agent/orchestrator",
+                               dependencies=[Depends(chat.check_turn)])
 
 
 @app.middleware("http")

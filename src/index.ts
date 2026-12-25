@@ -28,6 +28,7 @@ export { MessageErrorBoundary, ToolCallErrorBoundary,
   type MessageErrorBoundaryProps, type ToolCallErrorBoundaryProps } from "./components/provider/boundaries";
 export { OmniChatContext, useOmniChat, useChatStore, useSessions, useModelSelection, type OmniChatRuntime } from "./hooks";
 export { A2UICanvas, type A2UICanvasProps, type CanvasSurface } from "./components/a2ui-canvas";
+export type { A2UIClassNames } from "./a2ui/catalog-basic/class-names";
 export { SurfaceErrorBoundary, type SurfaceErrorBoundaryProps } from "./components/a2ui-canvas/recovery";
 export { useA2UISurface } from "./hooks/use-a2ui-surface";
 export { useA2UICatalog } from "./hooks/use-a2ui-catalog";

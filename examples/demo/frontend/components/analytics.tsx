@@ -11,8 +11,9 @@ function Analytics({item}:{item:Readonly<Component>}){
   const color=(i:number)=>`oklch(70% .14 calc(var(--oc-seed-h) + ${i*65}))`;
   const gauge=item.component==="RiskGauge";
   const table=item.component==="DataTable";
-  const waterfall=item.component==="WaterfallChart";
-  const levels=data.map((_,i)=>data.slice(0,i+1).reduce((n,x)=>n+x.value,0));
+  const bars=item.component==="BarChart",waterfall=bars||item.component==="WaterfallChart";
+  // Every bar starts at zero. A waterfall step starts where the one before it ended.
+  const levels=data.map((x,i)=>bars?x.value:data.slice(0,i+1).reduce((n,x)=>n+x.value,0));
   const min=Math.min(0,...levels),range=Math.max(0,...levels)-min||1;
   const stops=data.map((x,i)=>color(i)+" 0 "+100*data.slice(0,i+1).reduce((n,row)=>n+Math.abs(row.value),0)/total+"%");
   const score=Math.max(0,Math.min(data[0].value,100));

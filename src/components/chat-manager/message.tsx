@@ -141,7 +141,9 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
           case "error": return <div key={part.id} role="alert">{part.message}</div>;
         }
       })}
-      {!parts.length && assistant && (pending ? <TypingIndicator /> : <div>No response</div>)}
+      {/* A reply can pause between its parts, for example while a tool runs. An approval waits for the user instead. */}
+      {assistant && (pending ? !callsByIndex.some(call => call?.status === "awaiting-approval") && <TypingIndicator /> :
+        !parts.length && <div>No response</div>)}
     </>}
   </div>;
   return <article className={names.messageItem} data-slot="oc-message" data-role={role} aria-label={label}>

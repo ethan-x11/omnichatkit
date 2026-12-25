@@ -1,3 +1,4 @@
+import {Suspense} from "react";
 import Link from "next/link";
 import {notFound} from "next/navigation";
 import Markdown from "react-markdown";
@@ -6,6 +7,7 @@ import {createHighlighter} from "shiki";
 import type {Element} from "hast";
 import guides from "@/generated/guides.json";
 import {CopyButton} from "@/components/copy";
+import {GuideWaiting} from "@/components/guide-waiting";
 import {anchor} from "@/lib/guides";
 
 export const metadata={title:"Developer guides"};
@@ -18,9 +20,11 @@ function href(url=""){
   if(url.startsWith("../../"))return "https://github.com/ethan-x11/omnichatkit/blob/main/"+url.slice(6);
   return url.replace(/^(?:\.\/)?([\w-]+)\.md/,"/docs/$1");
 }
-export default async function Doc({params}:{params:Promise<{slug:string}>}){
-  const {slug}=await params;
-  return <Guide slug={slug}/>;
+export default function Doc({params}:{params:Promise<{slug:string}>}){
+  // Every guide shares this placeholder, so it is ready before a link is clicked.
+  return <Suspense fallback={<GuideWaiting/>}>
+    {params.then(({slug})=><Guide slug={slug}/>)}
+  </Suspense>;
 }
 async function Guide({slug}:{slug:string}){
   "use cache";

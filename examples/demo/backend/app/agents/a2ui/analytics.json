@@ -38,6 +38,43 @@
         "data"
       ]
     },
+    "BarChart": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "BarChart"
+        },
+        "title": {
+          "type": "string"
+        },
+        "data": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "label",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "component",
+        "title",
+        "data"
+      ]
+    },
     "WaterfallChart": {
       "type": "object",
       "properties": {

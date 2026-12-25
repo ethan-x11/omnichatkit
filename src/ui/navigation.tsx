@@ -51,8 +51,8 @@ export function Tabs(props: TabsProps) {
 /** Keep both children mounted when a responsive workspace switches between tabs and columns. */
 export function TabPanels({
   label, items, value, defaultValue, onValueChange, orientation = "horizontal",
-  asChild, children, className, split = false, ...props
-}: TabsProps & { split?: boolean }) {
+  asChild, children, className, split = false, parts = {}, ...props
+}: TabsProps & { split?: boolean; parts?: { list?: string; tab?: string; panel?: string } }) {
   const id = useId();
   const enabled = enabledItems(items);
   const [local, setLocal] = useState(defaultValue);
@@ -66,9 +66,10 @@ export function TabPanels({
   return (
     <Root {...props} data-slot="oc-tabs" data-orientation={orientation} className={twMerge(className)}>
       {asChild && <Slottable>{children}</Slottable>}
-      {!split && <div role="tablist" aria-label={label} aria-orientation={orientation} data-slot="oc-tab-list">
+      {!split && <div role="tablist" aria-label={label} aria-orientation={orientation} data-slot="oc-tab-list"
+        className={parts.list}>
         {items.map((item, index) => (
-          <button key={item.value} type="button" role="tab" data-slot="oc-tab" disabled={item.disabled}
+          <button key={item.value} type="button" role="tab" data-slot="oc-tab" className={parts.tab} disabled={item.disabled}
             id={id + "-tab-" + String(index)} aria-controls={id + "-panel-" + String(index)}
             tabIndex={active === item ? 0 : -1} aria-selected={active === item}
             onClick={() => { select(item); }}
@@ -84,7 +85,7 @@ export function TabPanels({
         ))}
       </div>}
       {items.map((item, index) => (
-        <div key={item.value} id={id + "-panel-" + String(index)} data-slot="oc-tab-panel"
+        <div key={item.value} id={id + "-panel-" + String(index)} data-slot="oc-tab-panel" className={parts.panel}
           {...(!split && { role: "tabpanel", "aria-labelledby": id + "-tab-" + String(index), hidden: active !== item, tabIndex: 0 })}>
           {item.content}
         </div>

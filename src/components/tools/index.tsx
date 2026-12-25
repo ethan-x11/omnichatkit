@@ -23,11 +23,19 @@ const states = {
   "output-error": ["Failed", CircleAlert],
 } as const;
 
+/** A row in the list of a group has a fixed height, so its name stays on one line. */
+type Grouped = boolean | "list";
+
+/** Names such as get_weather_data have no spaces, so let a line end between their words. */
+function breakable(name: string) {
+  return name.replace(/[_.:]|[a-z](?=[A-Z])/g, "$&\n").split("\n").flatMap((word, i) => i ? [<wbr key={i} />, word] : word);
+}
+
 function ToolCallPanel({
   call, title, defaultExpanded = true, grouped, slots, showRawArguments = true,
   showExecutionDuration = true, maxPreviewBytes = 32 * 1024, ...options
 }: ToolCallViewProps & {
-  grouped?: boolean;
+  grouped?: Grouped;
   slots?: ToolCallCustomizationConfig["slots"];
 }) {
   const [open, setOpen] = useState(defaultExpanded);
@@ -41,10 +49,14 @@ function ToolCallPanel({
   const header = (
     <button type="button" data-slot="oc-tool-header" aria-expanded={open} aria-controls={id} onClick={toggle}>
       {Icon ? <Icon size={18} aria-hidden /> : <span data-slot="oc-action-spinner" aria-hidden />}
-      <strong title={grouped ? props.title : undefined}>{props.title}</strong>
-      <span aria-live="polite">{StatusBadge ? <StatusBadge {...props} label={status} /> : status}</span>
-      {showExecutionDuration && call.durationMs !== undefined &&
-        <span data-slot="oc-tool-duration">{Math.round(call.durationMs)}ms</span>}
+      <span data-slot="oc-tool-title">
+        <strong title={grouped ? props.title : undefined}>{grouped === "list" ? props.title : breakable(props.title)}</strong>
+        <span data-slot="oc-tool-status">
+          <span aria-live="polite">{StatusBadge ? <StatusBadge {...props} label={status} /> : status}</span>
+          {showExecutionDuration && call.durationMs !== undefined &&
+            <span data-slot="oc-tool-duration">{Math.round(call.durationMs)}ms</span>}
+        </span>
+      </span>
       <ChevronDown size={16} aria-hidden />
     </button>
   );
@@ -86,16 +98,16 @@ export function ToolCallContainer(props: ToolCallContainerProps) {
   return <ResolvedCall {...props} />;
 }
 
-export function ResolvedCall({ config = {}, grouped, ...props }: ToolCallContainerProps & { grouped?: boolean }) {
+export function ResolvedCall({ config = {}, grouped, ...props }: ToolCallContainerProps & { grouped?: Grouped }) {
   const { call, title } = props;
   const Renderer = resolveRenderer(call.toolName, config);
   const view = { defaultExpanded: !grouped, ...config.defaults, ...props };
-  const fallback = grouped ? <ToolCallPanel key={call.id} {...view} grouped /> : <ToolCallView {...view} />;
+  const fallback = grouped ? <ToolCallPanel key={call.id} {...view} grouped={grouped} /> : <ToolCallView {...view} />;
   if (!Renderer && !config.slots) return fallback;
   return (
     <ToolCallErrorBoundary key={call.id} fallback={fallback}>
       {Renderer ? <Renderer {...rendererProps(call, title)} />
-        : <ToolCallPanel {...view} grouped={!!grouped} slots={config.slots} />}
+        : <ToolCallPanel {...view} grouped={grouped ?? false} slots={config.slots} />}
     </ToolCallErrorBoundary>
   );
 }

@@ -400,7 +400,7 @@ test.describe("playground",()=>{
 
       Object.assign(health,{online:true,ready:false,model:""});
       await page.getByRole("button",{name:"Check again"}).click();
-      await expect(status(page)).toContainText("Add OPENAI_MODEL to backend/.env");
+      await expect(status(page)).toContainText("Add INFERENCE_MODEL to backend/.env");
       await page.getByRole("button",{name:"Streaming",exact:true}).click();
       await expect(page.locator(".chat")).toContainText("This response is streaming through its AG-UI adapter");
 

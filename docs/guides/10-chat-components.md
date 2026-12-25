@@ -74,6 +74,7 @@ A complete all-in-one chat facade with layout, sessions, model selection, tools 
 | `a2ui` | `{ toolName?: string; identifier?: string }` | None | [Tool result to render as a surface](05-a2ui-surfaces.md#display-a-tool-result-as-a2ui) |
 | `a2uiCatalogs` | `readonly CatalogDefinition[]` | None | [Custom catalogs](05-a2ui-surfaces.md#add-a-custom-catalog) |
 | `a2uiCanvasMode` | `"inline" \| "docked" \| "modal" \| "tabs"` | `"inline"` | Where surfaces appear |
+| `a2uiClassNames` | `A2UIClassNames` | None | [Classes for Basic Catalog components](14-a2ui-basic-catalog.md#style-basic-components) |
 | `middleware` | `readonly OmniChatMiddleware[]` | None | [Request hooks](06-customization-and-headless.md#observe-and-change-requests) |
 | `urlPolicy` | `UrlPolicy` | None | [Limits links and media](05-a2ui-surfaces.md#limit-links-and-media) in surfaces |
 | `telemetry` | `TelemetrySink` | None | Spans, metrics and audit records |
@@ -119,6 +120,7 @@ Owns one isolated chat runtime: its store, transport, A2UI processor, client too
 | `theme`, `seed` | See [`ThemeScope`](12-ui-primitives.md#themescope) | `"light"` | Theme and accent |
 | `motionPreset` | `MotionPreset` | `"fluid"` | Animation style |
 | `a2uiCatalogs` | `readonly CatalogDefinition[]` | None | Custom catalogs |
+| `a2uiClassNames` | `A2UIClassNames` | None | [Classes for Basic Catalog components](14-a2ui-basic-catalog.md#style-basic-components) |
 | `middleware` | `readonly OmniChatMiddleware[]` | None | Request hooks |
 | `urlPolicy` | `UrlPolicy` | None | [Limits links and media](05-a2ui-surfaces.md#limit-links-and-media) in surfaces |
 
@@ -429,6 +431,7 @@ Renders A2UI v1.0 surfaces from an `A2UIMessageProcessor`. `OmniChat` and `ChatM
 | `open` | `boolean` | Uncontrolled | Controls the `modal` mode |
 | `defaultOpen` | `boolean` | `false` | Initial state of the `modal` mode |
 | `onOpenChange` | `(open: boolean) => void` | None | Event. The modal opened or closed |
+| `a2uiClassNames` | `A2UIClassNames` | From the provider | [Classes for Basic Catalog components](14-a2ui-basic-catalog.md#style-basic-components). An entry replaces the provider's entry for that component |
 | `onReloadSurface` | `(surfaceId: string) => void \| Promise<void>` | None | Event. The user pressed Reload after a surface failed |
 
 An unknown surface renders nothing. A surface waiting for its `root` component renders a skeleton placeholder. **Styling:** the root is `[data-slot="oc-canvas-inline"]`, or `oc-canvas-dock` in `docked` mode. **Accessibility:** the resize divider in `docked` mode is a keyboard-accessible slider from 25% to 75%.
@@ -470,7 +473,7 @@ The default view for one tool call: status icon, streaming partial-JSON argument
 | `processor` | `A2UIMessageProcessor` | From the provider | Renders surfaces in results |
 | `resolveSurfaceId` | `(resourceUri: string) => string \| undefined` | None | Maps an MCP resource to a surface |
 
-The output view adapts automatically to the result shape: text renders with basic Markdown formatting, an array of homogeneous flat objects renders as a table, `{ kind: "diff", diff }` renders as a diff, A2UI messages render as a surface, and everything else renders as a JSON tree. **Styling:** the root is `[data-slot="oc-tool"]` with the status in `data-state`. **Accessibility:** status changes are announced politely and errors as alerts.
+The output view adapts automatically to the result shape: text renders with basic Markdown formatting, an array of homogeneous flat objects renders as a table, `{ kind: "diff", diff }` renders as a diff, A2UI messages render as a surface, and everything else renders as a JSON tree. **Styling:** the root is `[data-slot="oc-tool"]` with the status in `data-state`. The header holds the name in `oc-tool-title` and the status and duration in `oc-tool-status`, which moves below a long name. **Accessibility:** status changes are announced politely and errors as alerts.
 
 ```tsx
 import { ToolCallView } from "omnichatkit";

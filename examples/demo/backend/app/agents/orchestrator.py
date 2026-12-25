@@ -1,83 +1,62 @@
-import json
-from typing import Any, TypedDict
-from uuid import uuid4
+import logging
 
-import httpx
-from langgraph.config import get_stream_writer
-from langgraph.graph import END, START, StateGraph
+from langchain_core.messages import AIMessage
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, StateGraph
+from langgraph.prebuilt import ToolNode
 
+from app.agents.agui import DemoAgent
+from app.agents.context import AGENTS, GENUI, MANAGER, WEATHER, OrchestratorState
 from app.agents.genui_agent import genui_agent
-from app.agents.manager_agent import manager_agent
-from app.agents.weather_agent import get_weather
+from app.agents.manager_agent import all_tools, manager_agent
+from app.agents.weather_agent import weather_agent
+
+logger = logging.getLogger(__name__)
 
 
-class State(TypedDict, total=False):
-    api: Any
-    model: str
-    surface: str
-    messages: list[dict]
-    prompt: str
-    route: str
-    thinking: bool | None
+def explain_error(error: Exception) -> str:
+    """The model reads this and can try again. Never repeat an unexpected error."""
+    logger.warning("Tool call failed (%s)", type(error).__name__)
+    return "The tool call failed. Send all arguments as valid JSON and try again."
 
 
-def tool(name, args):
-    emit = get_stream_writer()
-    call = uuid4().hex
-    emit(dict(type="TOOL_CALL_START", toolCallId=call, toolCallName=name))
-    emit(dict(type="TOOL_CALL_ARGS", toolCallId=call, delta=json.dumps(args)))
-    emit(dict(type="TOOL_CALL_END", toolCallId=call))
-    return call
+def after_manager(state: OrchestratorState):
+    """Our tools run here. A browser tool ends the run, and its result starts the next one."""
+    calls = state["messages"][-1].tool_calls
+    return "tools" if any(item["name"] == "agent_router" for item in calls) else END
 
 
-async def weather(state):
-    emit = get_stream_writer()
-    call = tool("get_weather", {})
-    try:
-        result = await get_weather(state["prompt"])
-    except (httpx.HTTPError, KeyError, ValueError):
-        result = None
-    emit(dict(type="TOOL_CALL_RESULT", toolCallId=call, content=json.dumps(result or {"error": "Unavailable"})))
-    if result:
-        emit("**{city}** · {temperature} °C\n\nHumidity {humidity}% · Wind {wind} km/h\n\nSource: Open-Meteo".format(**result))
-    else:
-        emit("Weather unavailable. Check the city name or try again later.")
-    return {}
+def after_tools(state: OrchestratorState):
+    """The manager's hand-over starts the first agent. Every other result goes back to its caller."""
+    if state["sender"] == MANAGER and state["queue"] and state["queue"][0] in AGENTS:
+        return state["queue"][0]
+    return state["sender"]
 
 
-async def interface(state):
-    emit = get_stream_writer()
-    label, frames = await genui_agent(state)
-    emit(label)
-    for frame in frames:
-        emit(dict(type="CUSTOM", name="a2ui", value=frame))
-    return {}
+def after_agent(state: OrchestratorState):
+    last = state["messages"][-1]
+    if isinstance(last, AIMessage) and last.tool_calls:
+        return "tools"
+    return state["queue"][0] if state["queue"] and state["queue"][0] in AGENTS else MANAGER
 
 
-def booking(state):
-    tool("reserveSeats", {"seats": 2})
-    return {}
+def create_orchestrator_workflow(checkpointer=None):
+    builder = StateGraph(OrchestratorState)
+    builder.add_node(MANAGER, manager_agent)
+    builder.add_node("tools", ToolNode(all_tools, handle_tool_errors=explain_error))
+    builder.set_entry_point(MANAGER)
+    builder.add_conditional_edges(MANAGER, after_manager, ["tools", END])
+    builder.add_conditional_edges("tools", after_tools, [MANAGER, *AGENTS])
+    for name, agent in {WEATHER: weather_agent, GENUI: genui_agent}.items():
+        builder.add_node(name, agent)
+        builder.add_conditional_edges(name, after_agent, ["tools", MANAGER, *AGENTS])
+    return builder.compile(checkpointer=checkpointer)
 
 
-def result(state):
-    confirmed = json.loads(state["prompt"]).get("status") == "reserved"
-    get_stream_writer()("Simulated reservation confirmed." if confirmed else "Reservation cancelled.")
-    return {}
-
-
-def create_workflow():
-    graph = StateGraph(State)
-    graph.add_node("manager", manager_agent)
-    graph.add_edge(START, "manager")
-    for name, node in {"weather": weather, "ui": interface,
-                       "booking": booking, "result": result}.items():
-        graph.add_node(name, node)
-        graph.add_edge(name, END)
-    graph.add_conditional_edges("manager", lambda s: s["route"], {
-        "example": "ui", "ui": "ui", "weather": "weather", "booking": "booking",
-        "result": "result", "done": END,
-    })
-    return graph.compile()
-
-
-workflow = create_workflow()
+workflow = create_orchestrator_workflow()
+orchestrator_agent = DemoAgent(
+    name="orchestrator_agent",
+    graph=create_orchestrator_workflow(InMemorySaver()),
+    description="Main Orchestrator Workflow Agent",
+    emit_raw_events=False,
+)

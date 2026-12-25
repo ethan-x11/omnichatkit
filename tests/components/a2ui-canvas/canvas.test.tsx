@@ -146,7 +146,7 @@ test("dynamic tab titles and options update without changing choice values or th
   const model = processor.getSurface(surfaceId)?.model;
   act(() => { model?.update({ path: "/name", value: "Jordan" }); });
   expect(screen.getByRole("tab").textContent).toBe("Jordan");
-  fireEvent.click(screen.getByRole("checkbox", { name: "Jordan" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Jordan" }));
   expect(model?.read("/choice")).toEqual(["a"]);
   expect(processor.getSurface(surfaceId)?.root?.tabs).toEqual([{ title: label, child: "choices" }]);
 });

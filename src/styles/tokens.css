@@ -85,8 +85,24 @@
     --oc-bubble-assistant-bg: var(--oc-surface);
     --oc-tool-surface: var(--oc-surface-raised);
     --oc-reasoning-surface: var(--oc-surface);
-    --oc-a2ui-card-bg: var(--oc-surface);
-    --oc-a2ui-card-nested-bg: var(--oc-surface-raised);
+
+    /* A2UI surfaces. Lines and fills are translucent so they follow a host's own background. */
+    --oc-a2ui-card-bg: var(--oc-surface-raised);
+    --oc-a2ui-card-nested-bg: var(--oc-surface);
+    --oc-a2ui-border: oklch(0.18 0.010 260 / 0.13);
+    --oc-a2ui-fill: oklch(0.18 0.010 260 / 0.06);
+    --oc-a2ui-card-radius: 1rem;
+    --oc-a2ui-card-padding: 1.25rem;
+    --oc-a2ui-card-shadow: 0 1px 2px rgb(15 20 35 / .05), 0 .5rem 1.5rem -.5rem rgb(15 20 35 / .14);
+    --oc-a2ui-gap: .75rem;
+    --oc-a2ui-control-height: 2.5rem;
+    --oc-a2ui-control-radius: .625rem;
+    --oc-a2ui-icon-size: 1.25rem;
+    --oc-a2ui-title-weight: 600;
+    --oc-a2ui-text-width: 65ch;
+    --oc-a2ui-list-height: 20rem;
+    --oc-a2ui-min-width: 20rem;
+    --oc-a2ui-max-width: 100%;
   }
 
   [data-omnichat-root][data-theme="dark"] {
@@ -105,6 +121,9 @@
     --oc-success: var(--oc-success-400);
     --oc-ring: oklch(0.72 0.170 255 / 0.7);
     --oc-bubble-user-bg: var(--oc-accent-900);
+    --oc-a2ui-border: oklch(0.99 0.002 260 / 0.14);
+    --oc-a2ui-fill: oklch(0.99 0.002 260 / 0.09);
+    --oc-a2ui-card-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 .5rem 1.5rem -.5rem rgb(0 0 0 / .5);
   }
 
   [data-omnichat-root][data-theme="high-contrast"] {
@@ -123,6 +142,9 @@
     --oc-success: oklch(0.82 0.170 145);
     --oc-ring: oklch(0.95 0.180 95);
     --oc-bubble-user-bg: var(--oc-surface-raised);
+    --oc-a2ui-border: var(--oc-border);
+    --oc-a2ui-fill: oklch(1 0 0 / 0.12);
+    --oc-a2ui-card-shadow: none;
   }
 
   /* Resolve utilities at the point of use so nested chat roots can supply their own values. */
@@ -148,5 +170,7 @@
     --color-oc-reasoning-surface: var(--oc-reasoning-surface);
     --color-oc-a2ui-card-bg: var(--oc-a2ui-card-bg);
     --color-oc-a2ui-card-nested-bg: var(--oc-a2ui-card-nested-bg);
+    --color-oc-a2ui-border: var(--oc-a2ui-border);
+    --color-oc-a2ui-fill: var(--oc-a2ui-fill);
   }
 }

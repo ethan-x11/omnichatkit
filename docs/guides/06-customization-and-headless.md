@@ -124,6 +124,8 @@ export function CustomChat() {
 
 `classNames` uses the same slot names in lower camel case, such as `messageText`. It also accepts `chatManager`, `attachments`, `sessionManager`, `sessionPanel`, `sessionList`, `sessionRow`, `modelPanel`, `modelSearch` and `modelSwitch`.
 
+Use `a2uiClassNames` for the cards and forms that agents send. Its keys are Basic Catalog components, such as `{ Card: "trip-card", TextField: { input: "trip-input" } }`. See [Style Basic components](14-a2ui-basic-catalog.md#style-basic-components).
+
 Forward `className` and any interactive props your control receives (`onClick`, `disabled`, etc.), and keep either visible text or an `aria-label` on buttons.
 
 ## Observe and change requests

@@ -41,6 +41,46 @@ export type A2UICanvasProps = Common & ({
     surfaces: readonly CanvasSurface[];
 });
 
+// @public
+export interface A2UIClassNames {
+    // (undocumented)
+    readonly AudioPlayer?: Parts<"title" | "player">;
+    // (undocumented)
+    readonly Button?: Parts<"spinner">;
+    // (undocumented)
+    readonly Card?: Parts;
+    // (undocumented)
+    readonly CheckBox?: Field;
+    // (undocumented)
+    readonly ChoicePicker?: Parts<"label" | "filter" | "options" | "option" | "input">;
+    // (undocumented)
+    readonly Column?: Parts<"item">;
+    // (undocumented)
+    readonly DateTimeInput?: Field;
+    // (undocumented)
+    readonly Divider?: Parts;
+    // (undocumented)
+    readonly Icon?: Parts;
+    // (undocumented)
+    readonly Image?: Parts<"image">;
+    // (undocumented)
+    readonly List?: Parts<"list" | "item">;
+    // (undocumented)
+    readonly Modal?: Parts<"content">;
+    // (undocumented)
+    readonly Row?: Parts<"item">;
+    // (undocumented)
+    readonly Slider?: Field;
+    // (undocumented)
+    readonly Tabs?: Parts<"list" | "tab" | "indicator" | "panel">;
+    // (undocumented)
+    readonly Text?: Parts;
+    // (undocumented)
+    readonly TextField?: Field;
+    // (undocumented)
+    readonly Video?: Parts;
+}
+
 // @public (undocumented)
 type A2UIComponentRenderer = (component: Readonly<Component>) => unknown;
 
@@ -356,6 +396,7 @@ type CheckRule = {
 
 // @public (undocumented)
 interface Common {
+    a2uiClassNames?: A2UIClassNames;
     onReloadSurface?: (surfaceId: string) => void | Promise<void>;
     processor: CanvasProcessor;
     // (undocumented)
@@ -462,6 +503,9 @@ type Failure = {
     code: string;
     message: string;
 };
+
+// @public (undocumented)
+type Field = Parts<"label" | "input">;
 
 // @public (undocumented)
 type FieldProps<Tag extends "input" | "textarea" | "select"> = ComponentPropsWithRef<Tag> & {
@@ -887,6 +931,7 @@ export type OmniChatClassNames = Record<Uncapitalize<keyof OmniChatSlotComponent
 export interface OmniChatConfig extends Partial<OmniChatStoreConfig>, Pick<ThemeScopeProps, "theme" | "seed"> {
     // (undocumented)
     a2uiCatalogs?: readonly CatalogDefinition[];
+    a2uiClassNames?: A2UIClassNames;
     // (undocumented)
     middleware?: readonly OmniChatMiddleware[];
     // (undocumented)
@@ -924,7 +969,7 @@ export interface OmniChatMiddleware {
 }
 
 // @public (undocumented)
-export interface OmniChatProps extends ChatManagerProps, Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">, Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "open" | "defaultOpen" | "onOpenChange"> {
+export interface OmniChatProps extends ChatManagerProps, Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "a2uiClassNames" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">, Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "open" | "defaultOpen" | "onOpenChange"> {
     // (undocumented)
     a2uiCanvasMode?: NonNullable<ChatOptions["canvasMode"]>;
     // (undocumented)
@@ -1177,6 +1222,9 @@ interface ParsedToolCall extends ToolCallBase {
     // (undocumented)
     args: Record<string, JsonValue>;
 }
+
+// @public
+type Parts<Name extends string = never> = string | { readonly [Part in "root" | "error" | Name]?: string; };
 
 // @public (undocumented)
 interface PendingFunctionCall {

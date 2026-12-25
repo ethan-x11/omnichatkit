@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { ChatManager, Composer, MessageItem, OmniChatProvider, useChatStore, type ChatManagerProps } from "../../../src";
+import { ChatManager, Composer, MessageItem, OmniChatProvider, useChatStore, useToolAction, type ChatManagerProps } from "../../../src";
 import { createOmniChatStore, getActiveThread, type ModelDefinition, type TransportAdapter, type TransportSendRequest } from "../../../src/core";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -318,6 +318,50 @@ test("a pending stream can be stopped without submitting twice", async () => {
   expect(screen.getByText("No response")).toBeTruthy();
   expect(aborted).toHaveBeenCalledOnce();
   expect(store.getState().stream.status).toBe("idle");
+});
+
+test.each([true, false])("the typing dots stay until the reply ends with streaming %s", async streaming => {
+  const steps: (() => void)[] = [];
+  const pause = () => new Promise<void>(resolve => { steps.push(resolve); });
+  const { customize } = setup(async function* () {
+    yield { type: "tool-call", payload: { type: "input-available", toolCallId: "a", toolName: "lookup", input: {} } };
+    await pause();
+    yield { type: "tool-call", payload: { type: "output-available", toolCallId: "a", output: "Platform six" } };
+    yield { type: "text-delta", partId: "t", delta: "Looking further" };
+    await pause();
+    yield { type: "run-finished" };
+  });
+  customize({ streaming });
+  const dots = () => screen.queryAllByRole("status", { name: "Assistant is typing" });
+  submit("Trains");
+  await screen.findByText("lookup");
+  expect(dots()).toHaveLength(1);
+  const [first] = dots();
+  act(() => { steps[0]?.(); });
+  await screen.findByText("Platform six");
+  if (streaming) await screen.findByText("Looking further");
+  // The same element stays, so a screen reader hears it once.
+  expect(dots()).toEqual([first]);
+  act(() => { steps[1]?.(); });
+  await screen.findByText("Looking further");
+  await waitFor(() => { expect(dots()).toHaveLength(0); });
+});
+
+test("the typing dots pause while a tool waits for the user", async () => {
+  function Booking() {
+    useToolAction({ name: "book", parameters: { type: "object" }, requiresApproval: true, execute: () => "Booked" });
+    return null;
+  }
+  const transport: TransportAdapter = { protocol: "custom", async *send() {
+    yield { type: "tool-call", payload: { type: "input-available", toolCallId: "b", toolName: "book", input: {} } };
+    yield await new Promise<never>(() => undefined);
+  } };
+  render(<OmniChatProvider config={{ transport }}><Booking /><ChatManager /></OmniChatProvider>);
+  submit("Book it");
+  await screen.findByText("Needs approval");
+  expect(screen.queryByRole("status", { name: "Assistant is typing" })).toBeNull();
+  fireEvent.click(button("Approve"));
+  await screen.findByRole("status", { name: "Assistant is typing" });
 });
 
 test("attachment, voice and model controls opt in independently and preserve the draft", () => {

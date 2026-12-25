@@ -33,7 +33,7 @@ const transport: TransportAdapter = {
   },
 };
 
-interface ChatArgs { display: ChatDisplayMode; theme: Theme; motionPreset: MotionPreset }
+interface ChatArgs { display: ChatDisplayMode; theme: Theme; motionPreset: MotionPreset; a2uiCanvasMode: "inline" | "docked" }
 
 function Trip() {
   return <div className="trip">
@@ -53,11 +53,12 @@ function Chat({ display, ...props }: ChatArgs) {
 export default {
   title: "Chat/OmniChat",
   parameters: { layout: "fullscreen" },
-  args: { display: "embedded", theme: "light", motionPreset: "fluid" } satisfies ChatArgs,
+  args: { display: "embedded", theme: "light", motionPreset: "fluid", a2uiCanvasMode: "inline" } satisfies ChatArgs,
   argTypes: {
     display: { control: "select", options: ["embedded", "floating", "drawer", "sheet", "inline-drawer", "inline-sheet"] },
     theme: { control: "select", options: ["light", "dark", "high-contrast"] },
     motionPreset: { control: "select", options: ["fluid", "snappy", "minimal", "none"] },
+    a2uiCanvasMode: { control: "select", options: ["inline", "docked"] },
   },
 };
 

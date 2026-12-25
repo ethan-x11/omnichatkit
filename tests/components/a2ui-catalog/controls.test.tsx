@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { A2UIMessageProcessor, type A2UIRendererToAgentMessage } from "../../../src/a2ui";
 import { Button, CheckBox, ChoicePicker, DateTimeInput, Modal, Slider, TextField } from "../../../src/a2ui/catalog-basic";
@@ -59,7 +60,7 @@ test("CheckBox scopes relative paths and applies agent changes to the same item"
   expect(input.checked).toBe(true);
 });
 
-test("choice filters retain hidden choices, prevent duplicate values and allow single selection", () => {
+test("choice filters retain hidden choices and prevent duplicate values", () => {
   const { props, model } = setup();
   const base = { ...props, label: "Meals", value: path("/meals"), options: [
     { value: "vegan", label: "Vegan" }, { value: "fish", label: "Fresh Fish" },
@@ -76,9 +77,30 @@ test("choice filters retain hidden choices, prevent duplicate values and allow s
   expect(model.read("/meals")).toEqual(["vegan"]);
   fireEvent.change(filter, { target: { value: "missing" } });
   expect(screen.getByText("No matches")).toBeTruthy();
-  rerender(<ChoicePicker {...base} />);
+  fireEvent.change(filter, { target: { value: "" } });
+  rerender(<ChoicePicker {...base} variant="multipleSelection" />);
   fireEvent.click(screen.getByRole("checkbox", { name: "Fresh Fish" }));
+  expect(model.read("/meals")).toEqual(["vegan", "fish"]);
+});
+
+test.each(["checkbox", "chips"] as const)("a single choice shown as %s is a radio group that moves with arrow keys and cannot be cleared", async displayStyle => {
+  const user = userEvent.setup();
+  const { props, model } = setup();
+  render(<ChoicePicker {...props} label="Meals" value={path("/meals")} displayStyle={displayStyle} options={[
+    { value: "vegan", label: "Vegan" }, { value: "fish", label: "Fresh Fish" },
+  ]} />);
+  const group = screen.getByRole("radiogroup", { name: "Meals" });
+  const [vegan, fish] = within(group).getAllByRole<HTMLInputElement>("radio");
+  if (!vegan || !fish) throw new Error("Missing choices");
+  expect([vegan.checked, fish.checked]).toEqual([true, false]);
+  await user.click(screen.getByText("Vegan"));
+  expect(model.read("/meals")).toEqual(["vegan"]);
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(fish);
   expect(model.read("/meals")).toEqual(["fish"]);
+  // An agent can send several values. A radio group shows the first.
+  act(() => { model.update({ path: "/meals", value: ["vegan", "fish"] }); });
+  expect([vegan.checked, fish.checked]).toEqual([true, false]);
 });
 
 test("slider maps divisions to native step and stores numbers", () => {

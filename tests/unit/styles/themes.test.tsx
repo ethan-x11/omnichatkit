@@ -67,7 +67,7 @@ test.each(["light", "dark", "high-contrast"])("%s maps all component surfaces to
     expect(alias, name).toMatch(/^var\(--oc-[\w-]+\)$/);
     expect(colors.has((alias ?? "").slice(4, -1))).toBe(true);
   }
-  expect(colors.get("--oc-a2ui-card-bg")).toBe("var(--oc-surface)");
-  expect(colors.get("--oc-a2ui-card-nested-bg")).toBe("var(--oc-surface-raised)");
+  expect(colors.get("--oc-a2ui-card-bg")).toBe("var(--oc-surface-raised)");
+  expect(colors.get("--oc-a2ui-card-nested-bg")).toBe("var(--oc-surface)");
   if (theme !== "light") expect(colors.get("--oc-bg")).not.toBe(light.get("--oc-bg"));
 });

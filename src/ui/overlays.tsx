@@ -56,11 +56,11 @@ export function useOverlay({ open, defaultOpen = false, onOpenChange }: Pick<Ove
 
 type OverlayState = ReturnType<typeof useOverlay>;
 
-function Trigger({ state, kind, props }: { state: OverlayState; kind: string; props: OverlayProps }) {
+function Trigger({ state, kind, props, catalog }: { state: OverlayState; kind: string; props: OverlayProps; catalog?: string | undefined }) {
   const Root = props.asChild ? Slot : "button";
   return (
     <Root {...(props.asChild ? {} : { type: "button" })} ref={state.trigger}
-      data-slot={"oc-" + kind + "-trigger"} aria-haspopup="dialog" aria-expanded={state.visible}
+      data-slot={"oc-" + kind + "-trigger"} data-a2ui={catalog && "ModalTrigger"} aria-haspopup="dialog" aria-expanded={state.visible}
       aria-controls={state.visible ? state.id : undefined}
       onClick={event => { if (!event.defaultPrevented) state.change(!state.visible); }}>
       {props.trigger}
@@ -122,7 +122,10 @@ function DrawerHandle({ state }: { state: OverlayState }) {
   );
 }
 
-function Modal({ kind, ...props }: SheetProps & { kind: "dialog" | "sheet" | "drawer" }) {
+/** JSX allows data attributes on Dialog without declaring them. Forward the one that marks a catalog Modal. */
+type ModalProps = SheetProps & { kind: "dialog" | "sheet" | "drawer"; "data-a2ui"?: string };
+
+function Modal({ kind, "data-a2ui": catalog, ...props }: ModalProps) {
   const state = useOverlay(props);
   const { id, trigger, visible } = state;
   const panel = useRef<HTMLDialogElement>(null);
@@ -141,11 +144,11 @@ function Modal({ kind, ...props }: SheetProps & { kind: "dialog" | "sheet" | "dr
 
   return (
     <>
-      <Trigger state={state} kind={kind} props={props} />
+      <Trigger state={state} kind={kind} props={props} catalog={catalog} />
       {visible && (
         <dialog ref={panel} id={id} aria-modal="true" aria-labelledby={id + "-title"}
           aria-describedby={props.description ? id + "-description" : undefined}
-          data-slot={"oc-" + kind} data-side={kind === "sheet" ? props.side ?? "right" : undefined}
+          data-slot={"oc-" + kind} data-a2ui={catalog} data-side={kind === "sheet" ? props.side ?? "right" : undefined}
           className={twMerge(props.className)} style={props.style}
           onKeyDown={event => { modalKeys(event, state); }}
           onCancel={event => { event.preventDefault(); state.change(false); }}

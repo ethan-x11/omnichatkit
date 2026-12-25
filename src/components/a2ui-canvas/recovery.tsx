@@ -6,11 +6,7 @@ import { Skeleton } from "../../ui/skeleton";
 export function SurfaceSkeleton({ title }: { title: string }) {
   return (
     <div data-slot="oc-surface-loading" role="status" aria-busy="true" aria-label={"Loading " + title}>
-      <Skeleton style={{ width: "60%", height: "1.5rem" }} />
-      <Skeleton style={{ width: "40%" }} />
-      <Skeleton style={{ height: "2.75rem" }} />
-      <Skeleton style={{ width: "75%" }} />
-      <Skeleton style={{ width: "35%", height: "2.5rem" }} />
+      <Skeleton /><Skeleton /><Skeleton /><Skeleton /><Skeleton />
     </div>
   );
 }

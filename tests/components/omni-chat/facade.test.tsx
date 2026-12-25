@@ -199,6 +199,30 @@ test.each(["inline", "docked", "modal", "tabs"] as const)("renders streamed %s s
   if (mode === "tabs") expect(text.closest("[role=tabpanel]")).toBeTruthy();
 });
 
+test("the docked pane keeps earlier surfaces above a new one", async () => {
+  let turn = 0;
+  const surface = (surfaceId: string, label: string) => ({ version: "1.0", createSurface: { surfaceId, components: [
+    { component: "TextField", id: "root", label, value: { "@path": "/value" } }] } });
+  render(<OmniChat a2uiCanvasMode="docked" transport={{ protocol: "custom", async *send() {
+    turn++;
+    if (turn < 3) yield { type: "a2ui", payload: surface("s" + String(turn), turn === 1 ? "Name" : "Seat") };
+    else yield { type: "a2ui", payload: { version: "1.0", deleteSurface: { surfaceId: "s2" } } };
+    yield await Promise.resolve({ type: "run-finished" as const });
+  } }} />);
+  send("Form");
+  const name = await screen.findByLabelText<HTMLInputElement>("Name");
+  fireEvent.change(name, { target: { value: "Alex" } });
+  send("Another");
+  const seat = await screen.findByLabelText("Seat");
+  const pane = screen.getByRole("region", { name: "Canvas" });
+  expect(within(pane).getAllByRole("textbox")).toEqual([name, seat]);
+  expect(name.value).toBe("Alex");
+  await waitFor(() => { expect(screen.queryByRole("button", { name: "Stop" })).toBeNull(); });
+  send("Remove it");
+  await waitFor(() => { expect(screen.queryByLabelText("Seat")).toBeNull(); });
+  expect(screen.getByLabelText("Name")).toBe(name);
+});
+
 test("a chat masks saved text while the open conversation keeps it", async () => {
   const storage = createMemorySessionAdapter();
   const mask = (text: string) => text.replaceAll("Secret", "[hidden]");

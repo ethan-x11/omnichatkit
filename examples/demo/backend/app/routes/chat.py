@@ -1,17 +1,21 @@
 import asyncio
 import json
 import logging
+import re
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
+from ag_ui.core import EventType, RunAgentInput, UserMessage
+from fastapi import APIRouter, HTTPException, Request
 from openai import OpenAIError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.agents.a2ui.catalog import OUTBOUND, action_response
-from app.agents.orchestrator import workflow
-from app.utils.llm_factory import Provider, client, discover
+from app.agents.a2ui.surfaces import apply
+from app.agents.actions import respond
+from app.agents.orchestrator import orchestrator_agent
+from app.services.session_service import store
+from app.utils.llm_factory import Provider, discover
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -22,20 +26,35 @@ class Message(BaseModel):
     content: str | None = Field(default=None, max_length=64000)
 
 
-class Preferences(BaseModel):
-    thinking: bool | None = None
-
-
 class Turn(BaseModel):
+    """The limits of this demo. The AG-UI endpoint checks the rest of the request."""
     runId: str = Field(min_length=1, max_length=256)
     threadId: str = Field(min_length=1, max_length=256)
     messages: list[Message] = Field(min_length=1, max_length=300)
-    forwardedProps: Preferences = Preferences()
 
 
 class Action(BaseModel):
     envelope: dict
     metadata: dict | None = None
+
+
+class Prompt(BaseModel):
+    message: str = Field(min_length=1, max_length=64000, pattern=r"\S")
+
+
+async def check_turn(request: Request):
+    try:
+        turn = Turn.model_validate(await request.json())
+    except (ValidationError, ValueError):
+        raise HTTPException(422, "Invalid request fields") from None
+    if not turn.messages[-1].content or turn.messages[-1].role == "assistant":
+        raise HTTPException(422, "Expected a user prompt or tool result")
+    check_model()
+
+
+def check_model():
+    if not Provider.default().model:
+        raise HTTPException(503, "No model configured")
 
 
 @router.get("/health")
@@ -47,56 +66,45 @@ async def health():
             ready = provider.model in await discover(provider)
         except OpenAIError:
             logger.info("Model discovery unavailable")
-    return {"status": "ok", "ready": ready, "model": provider.model}
+    return {"status": "ok", "ready": ready, "model": provider.model, "provider": provider.label}
 
 
 @router.post("/a2ui/action")
 async def handle_action(request: Action):
-    if not OUTBOUND.is_valid(request.envelope):
+    if not OUTBOUND.is_valid(request.envelope) or len(json.dumps(request.envelope)) > 64000:
         raise HTTPException(422, "Invalid A2UI 1.0 envelope")
     action = request.envelope.get("action")
-    return action_response(action) if action else []
+    if not action:
+        return []
+    id = action["surfaceId"]
+    # The agent answers for interfaces it made itself. Samples and unsaved chats get a simulated answer.
+    if id.startswith("ui-") and Provider.default().model and (session := await asyncio.to_thread(store().owner, id)):
+        return await respond(action, session, await asyncio.to_thread(store().surface, id))
+    return await asyncio.to_thread(simulate, action)
 
 
-def sse(frame):
-    return "data: " + json.dumps(frame, allow_nan=False) + "\n\n"
+def simulate(action):
+    replies = action_response(action)
+    # Keep a saved chat in step with what the page shows.
+    if surface := store().surface(action["surfaceId"]):
+        for reply in replies:
+            surface = apply(surface, reply)
+        store().replace_surface(surface)
+    return replies
 
 
-@router.post("/agent/orchestrator")
-async def orchestrator(turn: Turn):
-    provider = Provider.default()
-    if not provider.model:
-        raise HTTPException(503, "No model configured")
-    if not turn.messages[-1].content or turn.messages[-1].role == "assistant":
-        raise HTTPException(422, "Expected a user prompt or tool result")
-
-    async def events():
-        ids = {"threadId": turn.threadId, "runId": turn.runId}
-        yield sse(dict(type="RUN_STARTED", **ids))
-        message = None
-        try:
-            async with asyncio.timeout(300), client(provider, 300) as api:
-                state = {"api": api, "model": provider.model, "surface": "ui-"+uuid4().hex,
-                         "thinking": turn.forwardedProps.thinking,
-                         "messages": [m.model_dump() for m in turn.messages]}
-                async for item in workflow.astream(state, stream_mode="custom"):
-                    if isinstance(item, str):
-                        if not message:
-                            message = uuid4().hex
-                            yield sse(dict(type="TEXT_MESSAGE_START", role="assistant", messageId=message))
-                        yield sse(dict(type="TEXT_MESSAGE_CONTENT", messageId=message, delta=item))
-                    else:
-                        if message:
-                            yield sse(dict(type="TEXT_MESSAGE_END", messageId=message))
-                            message = None
-                        yield sse(item)
-                if message:
-                    yield sse(dict(type="TEXT_MESSAGE_END", messageId=message))
-            yield sse(dict(type="RUN_FINISHED", **ids))
-        except Exception as exc:
-            logger.error("Agent run failed (%s)", type(exc).__name__)
-            yield sse(dict(type="RUN_ERROR", code="INFERENCE_FAILED",
-                           message="The agent could not finish. Check the model and retry."))
-
-    return StreamingResponse(events(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+@router.post("/chat")
+async def chat(prompt: Prompt):
+    """One plain answer from the same agents, without streaming or a saved chat."""
+    check_model()
+    turn = RunAgentInput(thread_id=uuid4().hex, run_id=uuid4().hex,
+                         messages=[UserMessage(id=uuid4().hex, content=prompt.message)])
+    text = ""
+    async for event in orchestrator_agent.clone().run(turn):
+        if event.type == EventType.RUN_ERROR:
+            raise HTTPException(502, event.message)
+        if event.type == EventType.TEXT_MESSAGE_START and text:
+            text += "\n\n"
+        if event.type == EventType.TEXT_MESSAGE_CONTENT:
+            text += event.delta
+    return {"response": re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()}

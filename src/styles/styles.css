@@ -279,12 +279,6 @@
   }
 
   @media (forced-colors: none) {
-    [data-omnichat-root] [data-slot="oc-check"] input:checked {
-      appearance: none;
-      border-radius: .2rem;
-      background: var(--oc-accent);
-    }
-
     [data-omnichat-root] [data-slot="oc-check"] input:checked+svg {
       display: block;
       position: absolute;
@@ -943,8 +937,25 @@
 
   [data-omnichat-root] [data-slot="oc-tool-header"] strong {
     color: var(--oc-fg);
-    flex: 1 1 5rem;
+    flex: auto;
     font-size: .9375rem;
+  }
+
+  /* A name that leaves no room moves the status and duration below it, so neither breaks inside a word. */
+  [data-omnichat-root] :is([data-slot="oc-tool-title"], [data-slot="oc-tool-status"]) {
+    display: flex;
+    align-items: center;
+    column-gap: .5rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-tool-title"] {
+    flex: 1;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  [data-omnichat-root] [data-slot="oc-tool-status"] {
+    overflow-wrap: normal;
   }
 
   [data-omnichat-root] [data-slot="oc-tool-header"] svg {
@@ -2543,6 +2554,716 @@
 
   [data-omnichat-root] [data-slot="oc-running"][data-motion="none"]::before {
     animation: none;
+  }
+
+  /* A2UI surfaces. Everything here is scoped to data-a2ui, so the chat's own controls keep their look.
+     Set each property that a host reset such as Tailwind's touches, instead of relying on browser defaults. */
+  [data-omnichat-root] [data-slot="oc-canvas-inline"] {
+    min-width: 0;
+    max-width: var(--oc-a2ui-max-width);
+    contain-intrinsic-inline-size: 16rem;
+  }
+
+  /* Surfaces adapt to the space they get, since a chat panel is narrow in a wide window. */
+  [data-omnichat-root] :is([data-slot="oc-canvas-inline"], [data-slot="oc-canvas-pane"], [data-slot-canvas="tabs"], [data-slot="oc-dialog"][data-a2ui="Modal"]) {
+    container: oc-surface / inline-size;
+  }
+
+  /* A pane beside the chat has no message bubble to keep the surface off its edges. */
+  [data-omnichat-root] :is([data-slot="oc-tab-panel"]>[data-slot="oc-canvas-inline"], [data-slot-canvas="tabs"]>[data-slot="oc-tab-panel"]) {
+    padding: 1rem;
+  }
+
+  [data-omnichat-root] [data-slot-canvas="docked"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 1rem;
+    height: 100%;
+    padding: 1rem;
+  }
+
+  [data-omnichat-root] :is([data-slot="oc-canvas-inline"], [data-slot-canvas="tabs"]>[data-slot="oc-tab-panel"])>[data-a2ui="Card"] {
+    width: fit-content;
+    min-width: min(100%, var(--oc-a2ui-min-width));
+    max-width: 100%;
+  }
+
+  [data-omnichat-root] [data-a2ui="Card"] {
+    padding: var(--oc-a2ui-card-padding);
+    border: 1px solid var(--oc-a2ui-border);
+    border-radius: var(--oc-a2ui-card-radius);
+    background: var(--oc-a2ui-card-bg);
+    box-shadow: var(--oc-a2ui-card-shadow);
+  }
+
+  [data-omnichat-root] [data-a2ui="Card"][data-elevation="raised"] {
+    background: var(--oc-a2ui-card-nested-bg);
+  }
+
+  [data-omnichat-root] :is([data-a2ui="Card"], [data-a2ui="List"]) [data-a2ui="Card"] {
+    padding: .875rem;
+    border-radius: .75rem;
+    box-shadow: none;
+  }
+
+  /* The dialog already draws a panel. */
+  [data-omnichat-root] [data-slot="oc-modal-content"]>[data-a2ui="Card"] {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  [data-omnichat-root] :is([data-a2ui="Row"], [data-a2ui="Column"], [data-slot="oc-list"]) {
+    display: flex;
+    min-width: 0;
+    gap: var(--oc-layout-gap, var(--oc-a2ui-gap));
+    align-items: stretch;
+  }
+
+  [data-omnichat-root] :is([data-a2ui="Column"], [data-slot="oc-list"]) {
+    flex-direction: column;
+  }
+
+  [data-omnichat-root] [data-orientation="horizontal"]>[data-slot="oc-list"] {
+    flex-direction: row;
+  }
+
+  [data-omnichat-root] :is([data-a2ui], [data-slot="oc-list"])[data-align="start"] {
+    align-items: flex-start;
+  }
+
+  [data-omnichat-root] :is([data-a2ui], [data-slot="oc-list"])[data-align="center"] {
+    align-items: center;
+  }
+
+  [data-omnichat-root] :is([data-a2ui], [data-slot="oc-list"])[data-align="end"] {
+    align-items: flex-end;
+  }
+
+  [data-omnichat-root] [data-a2ui][data-justify="center"] {
+    justify-content: center;
+  }
+
+  [data-omnichat-root] [data-a2ui][data-justify="end"] {
+    justify-content: flex-end;
+  }
+
+  [data-omnichat-root] [data-a2ui][data-justify="spaceBetween"] {
+    justify-content: space-between;
+  }
+
+  [data-omnichat-root] [data-a2ui][data-justify="spaceAround"] {
+    justify-content: space-around;
+  }
+
+  [data-omnichat-root] [data-a2ui][data-justify="spaceEvenly"] {
+    justify-content: space-evenly;
+  }
+
+  [data-omnichat-root] [data-slot="oc-item"] {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 0;
+    flex-grow: var(--oc-weight, 0);
+  }
+
+  /* In a tight row, pictures give way before words break. Icons and avatars keep their size. */
+  [data-omnichat-root] [data-a2ui="Row"]>[data-slot="oc-item"]:has(>[data-a2ui="Image"]) {
+    min-width: min(6rem, 100%);
+    flex-shrink: 9;
+  }
+
+  [data-omnichat-root] [data-a2ui="Row"]>[data-slot="oc-item"]:has(>:is([data-a2ui="Icon"], [data-a2ui="Image"]:is([data-variant="icon"], [data-variant="avatar"]))) {
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  [data-omnichat-root] [data-a2ui="Row"]:has(>*>[data-a2ui="Button"]):not(:has(>*>:not([data-a2ui="Button"]))) {
+    flex-wrap: wrap;
+  }
+
+  /* Keep words whole. Narrow surfaces and crowded rows still break longer ones, since overflowing the card is worse. */
+  [data-omnichat-root] [data-a2ui="Row"]:not(:has(>*>:is([data-wrap="word"], [data-wrap="anywhere"])))>[data-slot="oc-item"]:has(>[data-wrap="short"]) {
+    min-width: auto;
+  }
+
+  [data-omnichat-root] [data-a2ui="Text"][data-wrap="short"] {
+    overflow-wrap: break-word;
+  }
+
+  @container oc-surface (min-width: 30rem) {
+    [data-omnichat-root] [data-a2ui="Row"]:is(:has(>*>[data-a2ui="Image"]), :not(:has(>:nth-child(4))))>[data-slot="oc-item"]:has(>:is([data-wrap="short"], [data-wrap="word"])) {
+      min-width: auto;
+    }
+
+    [data-omnichat-root] [data-a2ui="Text"][data-wrap="word"] {
+      overflow-wrap: break-word;
+    }
+  }
+
+  /* Line up text of different sizes. Stretching text has no visible effect of its own. */
+  [data-omnichat-root] [data-a2ui="Row"][data-align="stretch"]>[data-slot="oc-item"]:has(>:is([data-a2ui="Text"], [data-a2ui="Button"])) {
+    align-self: baseline;
+  }
+
+  /* These have no useful width of their own. Without this a divider in a centered column is 0px wide. */
+  [data-omnichat-root] [data-a2ui="Column"]>[data-slot="oc-item"]:has(>:is([data-a2ui="Divider"], [data-slot="oc-field"]:not([data-a2ui="CheckBox"]),
+    [data-a2ui="List"], [data-a2ui="Tabs"], [data-a2ui="Video"], [data-a2ui="AudioPlayer"],
+    [data-a2ui="Image"]:not([data-variant="icon"], [data-variant="avatar"], [data-variant="smallFeature"]),
+    [data-a2ui="Row"]:is([data-justify^="space"], [data-justify="stretch"]))),
+  [data-omnichat-root] [data-a2ui="Row"]>[data-slot="oc-item"]:has(>[data-a2ui="Divider"]) {
+    align-self: stretch;
+  }
+
+  [data-omnichat-root] [data-a2ui="Column"][data-align="center"]>[data-slot="oc-item"]>[data-a2ui="Text"] {
+    text-align: center;
+  }
+
+  [data-omnichat-root] [data-a2ui="Column"][data-align="center"]>[data-slot="oc-item"]>[data-a2ui="Image"] {
+    margin-inline: auto;
+  }
+
+  [data-omnichat-root] [data-a2ui="Column"][data-align="end"]>[data-slot="oc-item"]>[data-a2ui="Text"] {
+    text-align: end;
+  }
+
+  [data-omnichat-root] [data-a2ui="Text"] {
+    max-width: var(--oc-a2ui-text-width);
+    font-size: .9375rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+  }
+
+  [data-omnichat-root] [data-a2ui="Text"][data-variant="caption"] {
+    font-size: .8125rem;
+    line-height: 1.4;
+    color: var(--oc-fg-muted);
+  }
+
+  [data-omnichat-root] [data-a2ui="Text"] :is(h1, h2, h3, h4, h5) {
+    margin: 0;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -.02em;
+    text-wrap: balance;
+  }
+
+  [data-omnichat-root] [data-a2ui="Text"] h1 {
+    font-size: 1.75rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Text"] h2 {
+    font-size: 1.375rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Text"] h3 {
+    font-size: 1.1875rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Text"] h4 {
+    font-size: 1.0625rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Text"] h5 {
+    font-size: .9375rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Text"] code {
+    background: var(--oc-a2ui-fill);
+    font: .9em ui-monospace, Consolas, monospace;
+  }
+
+  /* A2UI has no title variant. Infer one for text directly above a caption, and for the first text in a card
+     that has no heading. Set --oc-a2ui-title-weight to inherit to turn this off. */
+  [data-omnichat-root] [data-a2ui="Column"]>[data-slot="oc-item"]:has(+[data-slot="oc-item"]>[data-a2ui="Text"][data-variant="caption"])>[data-a2ui="Text"][data-variant="body"],
+  [data-omnichat-root] [data-a2ui="Card"]:not(:has(h1, h2, h3, h4, h5))>[data-a2ui="Column"]>[data-slot="oc-item"]:not(:only-child, :has([data-a2ui="Text"])~*)>[data-a2ui="Text"][data-variant="body"] {
+    font-weight: var(--oc-a2ui-title-weight);
+  }
+
+  /* Keep a caption close to the text it describes, whichever comes first. */
+  [data-omnichat-root] [data-a2ui="Column"]>[data-slot="oc-item"]:has(>[data-a2ui="Text"][data-variant="body"])+[data-slot="oc-item"]:has(>[data-a2ui="Text"][data-variant="caption"]),
+  [data-omnichat-root] [data-a2ui="Column"]>[data-slot="oc-item"]:first-child:has(>[data-a2ui="Text"][data-variant="caption"])+[data-slot="oc-item"]:last-child:has(>[data-a2ui="Text"]) {
+    margin-top: calc(var(--oc-layout-gap, var(--oc-a2ui-gap)) * -.75);
+  }
+
+  [data-omnichat-root] [data-a2ui="Icon"] {
+    display: block;
+    flex: none;
+    width: var(--oc-a2ui-icon-size);
+    height: var(--oc-a2ui-icon-size);
+    color: var(--oc-fg-muted);
+  }
+
+  [data-omnichat-root] [data-a2ui="Divider"] {
+    background: var(--oc-a2ui-border);
+  }
+
+  [data-omnichat-root] [data-a2ui="Image"] {
+    position: relative;
+    width: 100%;
+    max-width: 20rem;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: .75rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Image"]:is([data-variant="icon"], [data-variant="avatar"]) {
+    width: 1.5rem;
+    aspect-ratio: 1;
+    border-radius: .375rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Image"][data-variant="avatar"] {
+    width: 3rem;
+    border-radius: 50%;
+  }
+
+  [data-omnichat-root] [data-a2ui="Image"][data-variant="smallFeature"] {
+    width: 8rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Image"]:is([data-variant="largeFeature"], [data-variant="header"]) {
+    max-width: none;
+    aspect-ratio: 16 / 9;
+  }
+
+  [data-omnichat-root] [data-a2ui="Image"][data-variant="header"] {
+    aspect-ratio: 3;
+  }
+
+  /* Give feature images a modest natural width. The file's own size must not decide how wide a card gets. */
+  [data-omnichat-root] [data-a2ui="Image"]:is([data-variant="mediumFeature"], [data-variant="largeFeature"], [data-variant="header"])::before {
+    content: "";
+    display: block;
+    width: 16rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Image"]>:is([data-slot="oc-catalog-image"], [data-slot="oc-skeleton"]) {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    border-radius: 0;
+  }
+
+  [data-omnichat-root] [data-slot="oc-catalog-image"] {
+    object-fit: fill;
+  }
+
+  [data-omnichat-root] [data-slot="oc-catalog-image"][data-fit="contain"] {
+    object-fit: contain;
+  }
+
+  [data-omnichat-root] [data-slot="oc-catalog-image"][data-fit="cover"] {
+    object-fit: cover;
+  }
+
+  [data-omnichat-root] [data-slot="oc-catalog-image"][data-fit="none"] {
+    object-fit: none;
+  }
+
+  [data-omnichat-root] [data-slot="oc-catalog-image"][data-fit="scaleDown"] {
+    object-fit: scale-down;
+  }
+
+  [data-omnichat-root] [data-state="loading"]>[data-slot="oc-catalog-image"] {
+    opacity: 0;
+  }
+
+  /* Size containment stops the card from jumping to the video's own width once it loads. */
+  [data-omnichat-root] [data-a2ui="Video"] {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    contain: size;
+    contain-intrinsic-size: 20rem 11.25rem;
+    border-radius: .75rem;
+    background: #000;
+  }
+
+  [data-omnichat-root] [data-a2ui="AudioPlayer"] {
+    display: grid;
+    gap: .5rem;
+    padding: .75rem;
+    border: 1px solid var(--oc-a2ui-border);
+    border-radius: .75rem;
+    background: var(--oc-a2ui-fill);
+  }
+
+  [data-omnichat-root] [data-slot="oc-audio-title"] {
+    font-size: .875rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  [data-omnichat-root] [data-slot="oc-audio-player"] {
+    display: block;
+    width: 100%;
+    height: 2.5rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Button"] {
+    min-height: var(--oc-a2ui-control-height);
+    border-radius: var(--oc-a2ui-control-radius);
+    font-size: .9375rem;
+    line-height: 1.25;
+  }
+
+  [data-omnichat-root] [data-a2ui="Button"].oc-outline {
+    border-color: var(--oc-a2ui-border);
+    background: var(--oc-a2ui-fill);
+  }
+
+  [data-omnichat-root] [data-a2ui="Button"] :is([data-a2ui="Text"], [data-a2ui="Icon"]) {
+    font: inherit;
+    color: inherit;
+  }
+
+  [data-omnichat-root] [data-a2ui="Button"] [data-a2ui="Row"] {
+    align-items: center;
+    gap: .5rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="ModalTrigger"] {
+    max-width: 100%;
+    min-height: var(--oc-a2ui-control-height);
+    padding: .5rem 1rem;
+    border: 1px solid var(--oc-a2ui-border);
+    border-radius: var(--oc-a2ui-control-radius);
+    background: var(--oc-a2ui-fill);
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  [data-omnichat-root] [data-a2ui="ModalTrigger"]:hover {
+    background: var(--oc-accent-subtle);
+  }
+
+  /* A card or picture used as a trigger is its own button face. */
+  [data-omnichat-root] [data-a2ui="ModalTrigger"]:has(>:is([data-a2ui="Card"], [data-a2ui="Image"])) {
+    padding: 0;
+    border: 0;
+    border-radius: var(--oc-a2ui-card-radius);
+    background: none;
+    font-weight: inherit;
+  }
+
+  [data-omnichat-root] [data-a2ui="Modal"] {
+    border-color: var(--oc-a2ui-border);
+  }
+
+  [data-omnichat-root] [data-a2ui="Modal"]>[data-slot="oc-overlay-heading"] h2 {
+    font-weight: 650;
+  }
+
+  [data-omnichat-root] [data-a2ui="Tabs"] [data-slot="oc-tab-list"] {
+    padding: 0;
+    border-bottom: 1px solid var(--oc-a2ui-border);
+    border-radius: 0;
+    background: none;
+    scrollbar-width: none;
+  }
+
+  [data-omnichat-root] [data-a2ui="Tabs"] [data-slot="oc-tab"] {
+    flex: none;
+    padding: .5rem .875rem;
+    border-radius: .5rem .5rem 0 0;
+    font-size: .9375rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="Tabs"] [data-slot="oc-tab"][aria-selected="true"] {
+    background: none;
+    box-shadow: none;
+  }
+
+  [data-omnichat-root] [data-a2ui="Tabs"] [data-slot="oc-tab"]:hover {
+    background: var(--oc-a2ui-fill);
+  }
+
+  [data-omnichat-root] [data-a2ui="Tabs"]>[data-slot="oc-tab-panel"] {
+    padding-top: 1rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="List"] {
+    max-height: var(--oc-a2ui-list-height);
+  }
+
+  [data-omnichat-root] [data-slot="oc-list-item"] {
+    flex-shrink: 0;
+    min-width: 0;
+  }
+
+  [data-omnichat-root] [data-orientation="vertical"]>[data-windowed] {
+    display: block;
+    position: relative;
+  }
+
+  [data-omnichat-root] [data-orientation="horizontal"]>[data-windowed] {
+    gap: 0;
+  }
+
+  [data-omnichat-root] [data-orientation="vertical"]>[data-windowed]>[data-slot="oc-list-item"] {
+    display: grid;
+    position: absolute;
+    top: 0;
+    width: 100%;
+  }
+
+  [data-omnichat-root] [data-orientation="vertical"]>[data-windowed][data-align="start"]>[data-slot="oc-list-item"] {
+    justify-items: start;
+  }
+
+  [data-omnichat-root] [data-orientation="vertical"]>[data-windowed][data-align="center"]>[data-slot="oc-list-item"] {
+    justify-items: center;
+  }
+
+  [data-omnichat-root] [data-orientation="vertical"]>[data-windowed][data-align="end"]>[data-slot="oc-list-item"] {
+    justify-items: end;
+  }
+
+  [data-omnichat-root] [data-a2ui] [data-slot="oc-field-label"] {
+    padding: 0;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  [data-omnichat-root] fieldset[data-a2ui] legend[data-slot="oc-field-label"] {
+    margin-bottom: .5rem;
+  }
+
+  [data-omnichat-root] [data-a2ui] :is([data-slot="oc-input"], [data-slot="oc-textarea"]) {
+    min-height: var(--oc-a2ui-control-height);
+    border-radius: var(--oc-a2ui-control-radius);
+    line-height: 1.5;
+  }
+
+  [data-omnichat-root] [data-a2ui] [data-slot="oc-textarea"] {
+    min-height: calc(var(--oc-a2ui-control-height) * 2.25);
+  }
+
+  [data-omnichat-root] [data-a2ui] :is([data-slot="oc-input"], [data-slot="oc-textarea"]):hover:not(:disabled, [aria-invalid="true"]) {
+    border-color: var(--oc-fg-muted);
+  }
+
+  [data-omnichat-root] [data-a2ui] :is([data-slot="oc-input"], [data-slot="oc-textarea"], [data-slot="oc-checkbox"], [data-slot="oc-radio"]):focus-visible {
+    outline-width: 2px;
+    outline-offset: 1px;
+  }
+
+  [data-omnichat-root] [data-a2ui] [data-slot="oc-field-error"] {
+    margin-top: .375rem;
+    font-size: .8125rem;
+    line-height: 1.4;
+  }
+
+  [data-omnichat-root] [data-slot="oc-field"]>[data-slot="oc-field-error"] {
+    margin-top: 0;
+  }
+
+  [data-omnichat-root] [data-a2ui] [data-slot="oc-choice"] {
+    flex-wrap: nowrap;
+    min-height: 2rem;
+    font-size: .9375rem;
+    line-height: 1.4;
+  }
+
+  [data-omnichat-root] [data-slot="oc-choice-label"] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-omnichat-root] [data-a2ui="ChoicePicker"] [data-slot="oc-options"] {
+    gap: .375rem 1.25rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="ChoicePicker"] [data-slot="oc-options"]:has(>:is([data-slot="oc-chip"], [aria-pressed])) {
+    gap: .5rem;
+  }
+
+  [data-omnichat-root] [data-a2ui="ChoicePicker"] [data-slot="oc-input"] {
+    margin-bottom: .5rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-radio"] {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    accent-color: var(--oc-accent);
+    cursor: pointer;
+  }
+
+  [data-omnichat-root] [data-slot="oc-radio"]:focus-visible {
+    outline: 2px solid var(--oc-ring);
+  }
+
+  /* A chip is a button for several choices and a radio for one. Both look the same. */
+  [data-omnichat-root] [data-a2ui="ChoicePicker"] :is([data-slot="oc-chip"], [aria-pressed]) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.25rem;
+    padding: .375rem .875rem;
+    border: 1px solid var(--oc-border);
+    border-radius: 2rem;
+    background: transparent;
+    color: var(--oc-fg);
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+  }
+
+  [data-omnichat-root] [data-a2ui="ChoicePicker"] :is([data-slot="oc-chip"], [aria-pressed]):hover {
+    background: var(--oc-accent-subtle);
+  }
+
+  [data-omnichat-root] [data-a2ui="ChoicePicker"] :is([data-slot="oc-chip"]:has(:checked), [aria-pressed="true"]) {
+    border-color: var(--oc-accent);
+    background: var(--oc-accent);
+    color: var(--oc-accent-fg);
+  }
+
+  /* The radio covers its chip, so clicks, focus and screen readers all reach the real control. */
+  [data-omnichat-root] [data-slot="oc-chip"]>[data-slot="oc-radio"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+
+  [data-omnichat-root] [data-slot="oc-chip"]:has(:focus-visible) {
+    outline: 2px solid var(--oc-ring);
+    outline-offset: 2px;
+  }
+
+  [data-omnichat-root] [data-a2ui]:disabled [data-slot="oc-chip"],
+  [data-omnichat-root] [data-a2ui]:disabled [data-slot="oc-choice"] {
+    cursor: not-allowed;
+    opacity: .55;
+  }
+
+  /* Forced colors keep the native controls, which already follow the user's palette. */
+  @media (forced-colors: none) {
+    [data-omnichat-root] [data-slot="oc-choice"] :is([data-slot="oc-checkbox"], [data-slot="oc-radio"]) {
+      appearance: none;
+      display: grid;
+      place-content: center;
+      flex: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      border: 1.5px solid var(--oc-border);
+      border-radius: .375rem;
+      background: var(--oc-surface-raised);
+    }
+
+    [data-omnichat-root] [data-slot="oc-choice"] [data-slot="oc-radio"] {
+      border-radius: 50%;
+    }
+
+    [data-omnichat-root] [data-slot="oc-choice"] :is([data-slot="oc-checkbox"], [data-slot="oc-radio"]):checked {
+      border-color: var(--oc-accent);
+      background: var(--oc-accent);
+    }
+
+    [data-omnichat-root] [data-slot="oc-choice"]>:is([data-slot="oc-checkbox"], [data-slot="oc-radio"]):checked::before {
+      content: "";
+      width: .5rem;
+      height: .5rem;
+      border-radius: 50%;
+      background: var(--oc-accent-fg);
+    }
+
+    [data-omnichat-root] [data-slot="oc-choice"]>[data-slot="oc-checkbox"]:checked::before {
+      width: .75rem;
+      height: .75rem;
+      border-radius: 0;
+      clip-path: polygon(14% 46%, 0 62%, 40% 100%, 100% 22%, 84% 8%, 38% 70%);
+    }
+
+    [data-omnichat-root] [data-a2ui="Slider"] [data-slot="oc-slider"] {
+      appearance: none;
+      --oc-slider-track: linear-gradient(to right, var(--oc-accent) var(--oc-slider-fill, 0%), var(--oc-a2ui-fill) 0);
+      background: transparent;
+    }
+
+    [data-omnichat-root] [data-a2ui="Slider"] [data-slot="oc-slider"]:dir(rtl) {
+      --oc-slider-track: linear-gradient(to left, var(--oc-accent) var(--oc-slider-fill, 0%), var(--oc-a2ui-fill) 0);
+    }
+
+    [data-omnichat-root] [data-a2ui="Slider"] [data-slot="oc-slider"]::-webkit-slider-runnable-track {
+      height: .375rem;
+      border-radius: 1rem;
+      box-shadow: inset 0 0 0 1px var(--oc-a2ui-border);
+      background: var(--oc-slider-track);
+    }
+
+    [data-omnichat-root] [data-a2ui="Slider"] [data-slot="oc-slider"]::-moz-range-track {
+      height: .375rem;
+      border-radius: 1rem;
+      box-shadow: inset 0 0 0 1px var(--oc-a2ui-border);
+      background: var(--oc-slider-track);
+    }
+
+    [data-omnichat-root] [data-a2ui="Slider"] [data-slot="oc-slider"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      margin-top: -.4375rem;
+      border: 3px solid var(--oc-surface-raised);
+      border-radius: 50%;
+      background: var(--oc-accent);
+      box-shadow: 0 0 0 1px var(--oc-border);
+    }
+
+    [data-omnichat-root] [data-a2ui="Slider"] [data-slot="oc-slider"]::-moz-range-thumb {
+      width: 1.25rem;
+      height: 1.25rem;
+      border: 3px solid var(--oc-surface-raised);
+      border-radius: 50%;
+      background: var(--oc-accent);
+      box-shadow: 0 0 0 1px var(--oc-border);
+    }
+  }
+
+  [data-omnichat-root] [data-slot="oc-surface-loading"] {
+    width: 28rem;
+    max-width: 100%;
+    padding: var(--oc-a2ui-card-padding);
+    border: 1px solid var(--oc-a2ui-border);
+    border-radius: var(--oc-a2ui-card-radius);
+    background: var(--oc-a2ui-card-bg);
+  }
+
+  [data-omnichat-root] [data-slot="oc-surface-loading"]>:nth-child(1) {
+    width: 60%;
+    height: 1.5rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-surface-loading"]>:nth-child(2) {
+    width: 40%;
+  }
+
+  [data-omnichat-root] [data-slot="oc-surface-loading"]>:nth-child(3) {
+    height: 2.75rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-surface-loading"]>:nth-child(4) {
+    width: 75%;
+  }
+
+  [data-omnichat-root] [data-slot="oc-surface-loading"]>:nth-child(5) {
+    width: 35%;
+    height: 2.5rem;
   }
 
   @keyframes oc-running-spin {

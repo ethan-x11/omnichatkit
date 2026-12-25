@@ -10,6 +10,7 @@ const colors = [
   "accent", "accent-fg", "destructive", "warning", "success", "ring",
   "accent-hover", "accent-active", "accent-subtle",
   "bubble-user-bg", "bubble-assistant-bg", "tool-surface", "reasoning-surface", "a2ui-card-bg", "a2ui-card-nested-bg",
+  "a2ui-border", "a2ui-fill",
 ];
 
 test.each([["tokens.css", tokens], ["styles.css", styles]])("%s keeps every selector inside the library layer and root", (filename, css) => {

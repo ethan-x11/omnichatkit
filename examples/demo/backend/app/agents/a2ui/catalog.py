@@ -3,7 +3,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from referencing import Registry, Resource
 
 HERE = Path(__file__).resolve().parent
@@ -37,6 +37,14 @@ BASIC_TYPES = {name: validator.evolve(schema=schema) for name, schema in BASIC["
 EXTRA_TYPES = {name: Draft202012Validator(schema) for name, schema in CUSTOM["components"].items()}
 
 
+class MissingComponents(ValueError):
+    """Everything so far is valid, but the surface names components that nobody has sent yet."""
+
+    def __init__(self, ids):
+        self.ids = [str(id)[:80] for id in dict.fromkeys(ids)]
+        super().__init__("These components are missing: " + ", ".join(self.ids[:20]))
+
+
 def validate(messages):
     if not messages or len(messages) > 32 or "createSurface" not in messages[0]:
         raise ValueError("Expected one surface")
@@ -47,20 +55,30 @@ def validate(messages):
         payload = msg[op]
         if payload.get("catalogId", BASIC["catalogId"]) != BASIC["catalogId"]:
             raise ValueError("Unknown catalog")
+        ids = [item["id"] for item in payload.get("components", [])]
+        if len(set(ids)) < len(ids):
+            raise ValueError("Use each component id once per message")
         for item in payload.get("components", []):
             custom = item.get("@catalogId", BASIC["catalogId"])
             if custom not in (CUSTOM["catalogId"], BASIC["catalogId"]):
                 raise ValueError("Unknown component catalog")
             types = EXTRA_TYPES if custom == CUSTOM["catalogId"] else BASIC_TYPES
-            types[item["component"]].validate(item)
+            try:
+                types[item["component"]].validate(item)
+            except ValidationError as exc:
+                exc.relative_path.appendleft(item["id"])  # So that the message says which component it is.
+                raise
             definitions[item["id"]] = item
-    if "root" not in definitions or len(definitions) > 256:
-        raise ValueError("Root missing or component limit exceeded")
-    active, done = set(), set()
+    if len(definitions) > 256:
+        raise ValueError("Component limit exceeded")
+    active, done, missing = set(), set(), []
 
     def visit(key):
-        if key in active or key not in definitions:
-            raise ValueError("Cyclic or missing reference")
+        if key not in definitions:
+            missing.append(key)
+            return
+        if key in active:
+            raise ValueError(f"The component {key[:80]} contains itself")
         if key in done:
             return
         active.add(key)
@@ -74,6 +92,8 @@ def validate(messages):
         active.remove(key)
         done.add(key)
     visit("root")
+    if missing:
+        raise MissingComponents(missing)
 
 
 def replay(messages, surface_id):

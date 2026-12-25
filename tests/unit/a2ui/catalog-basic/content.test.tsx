@@ -41,12 +41,12 @@ test("image sizes, object fit and accessible fallbacks survive server rendering"
   const variants: NonNullable<ImageProps["variant"]>[] = ["icon", "avatar", "smallFeature", "mediumFeature", "largeFeature", "header"];
   for (const variant of variants) {
     const image = html(<Image variant={variant} url="/cover.jpg" fit="scaleDown" description="Sunrise" />);
-    expect(image).toContain("object-fit:scale-down");
-    expect(image).toContain("aspect-ratio:");
+    expect(image).toContain('data-fit="scaleDown"');
+    expect(image).toContain(`data-variant="${variant}"`);
     expect(image).toContain('alt="Sunrise"');
     expect(image).toContain("oc-skeleton");
   }
   const image = html(<Image url="/cover.jpg" description="Sunrise" {...{ "@accessibility": { label: "Dawn" } }} />);
   expect(image).toContain('alt="Dawn"');
-  expect(image).toContain("object-fit:fill");
+  expect(image).toContain('data-fit="fill"');
 });

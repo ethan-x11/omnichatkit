@@ -1,5 +1,6 @@
 export { basicCatalog } from "./catalog";
 export { BasicCatalogContext } from "./context";
+export type { A2UIClassNames } from "./class-names";
 export { AudioPlayer, Image, Text, Video, type AudioPlayerProps, type ImageProps, type TextProps, type VideoProps } from "./content";
 export { Icon, type IconName, type IconProps } from "./icon";
 export type { LayoutProps } from "./children";

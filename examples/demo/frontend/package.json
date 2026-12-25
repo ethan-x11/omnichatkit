@@ -21,7 +21,7 @@
     "clsx": "^2",
     "lucide-react": "^1",
     "motion": "^12",
-    "omnichatkit": "1.0.0",
+    "omnichatkit": "file:.yalc/omnichatkit",
     "react-markdown": "^10",
     "remark-gfm": "^4",
     "shiki": "^4",

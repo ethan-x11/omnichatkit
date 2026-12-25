@@ -13,7 +13,7 @@ test("server ChildList snapshots render static duplicates, templates and empty p
   expect(row).toContain("stop/1");
   expect(row).toContain("--oc-layout-gap:4px");
   const contents = html(<Column renderChild={renderChild} justify="spaceEvenly">{["a", "b", "a"]}</Column>);
-  expect(contents).toContain("space-evenly");
+  expect(contents).toContain('data-justify="spaceEvenly"');
   expect(contents.match(/a\//gu)).toHaveLength(2);
   const nested = { template: { path: "/", index: 0 }, surface, renderChild };
   expect(html(<List {...nested}>{{ ...template, path: "" }}</List>)).not.toContain("listitem");

@@ -13,6 +13,46 @@ import { ReactNode } from 'react';
 // @internal
 export const __entry = "omnichatkit/a2ui/catalog-basic";
 
+// @public
+export interface A2UIClassNames {
+    // (undocumented)
+    readonly AudioPlayer?: Parts<"title" | "player">;
+    // (undocumented)
+    readonly Button?: Parts<"spinner">;
+    // (undocumented)
+    readonly Card?: Parts;
+    // (undocumented)
+    readonly CheckBox?: Field;
+    // (undocumented)
+    readonly ChoicePicker?: Parts<"label" | "filter" | "options" | "option" | "input">;
+    // (undocumented)
+    readonly Column?: Parts<"item">;
+    // (undocumented)
+    readonly DateTimeInput?: Field;
+    // (undocumented)
+    readonly Divider?: Parts;
+    // (undocumented)
+    readonly Icon?: Parts;
+    // (undocumented)
+    readonly Image?: Parts<"image">;
+    // (undocumented)
+    readonly List?: Parts<"list" | "item">;
+    // (undocumented)
+    readonly Modal?: Parts<"content">;
+    // (undocumented)
+    readonly Row?: Parts<"item">;
+    // (undocumented)
+    readonly Slider?: Field;
+    // (undocumented)
+    readonly Tabs?: Parts<"list" | "tab" | "indicator" | "panel">;
+    // (undocumented)
+    readonly Text?: Parts;
+    // (undocumented)
+    readonly TextField?: Field;
+    // (undocumented)
+    readonly Video?: Parts;
+}
+
 // @public (undocumented)
 type A2UIComponentRenderer = (component: Readonly<Component>) => unknown;
 
@@ -140,7 +180,7 @@ export interface AudioPlayerProps extends MediaProps {
 export const basicCatalog: CatalogDefinition;
 
 // @public
-export const BasicCatalogContext: Context<(Pick<ControlProps, "template" | "processor" | "surfaceId"> & Pick<LayoutProps, "surface" | "renderChild">) | null>;
+export const BasicCatalogContext: Context<(Pick<ControlProps, "processor" | "surfaceId" | "template"> & Pick<LayoutProps, "surface" | "renderChild">) | null>;
 
 // @public
 interface BasicNavigation {
@@ -393,6 +433,9 @@ type Failure = {
 };
 
 // @public (undocumented)
+type Field = Parts<"label" | "input">;
+
+// @public (undocumented)
 export interface FieldProps<T extends Value> extends ControlProps {
     // (undocumented)
     label?: string;
@@ -407,7 +450,7 @@ type Fields = Record<string, A2UIValue>;
 export interface FlexProps extends ChildrenProps {
     gap?: number;
     // (undocumented)
-    justify?: keyof typeof justification;
+    justify?: "start" | "center" | "end" | "stretch" | "spaceBetween" | "spaceAround" | "spaceEvenly";
 }
 
 // @public (undocumented)
@@ -533,19 +576,8 @@ export interface ImageProps extends MediaProps {
     // (undocumented)
     fit?: "contain" | "cover" | "fill" | "none" | "scaleDown";
     // (undocumented)
-    variant?: keyof typeof sizes;
+    variant?: "icon" | "avatar" | "smallFeature" | "mediumFeature" | "largeFeature" | "header";
 }
-
-// @public (undocumented)
-const justification: {
-    start: string;
-    center: string;
-    end: string;
-    stretch: string;
-    spaceBetween: string;
-    spaceAround: string;
-    spaceEvenly: string;
-};
 
 // @public (undocumented)
 type Kinds = {
@@ -607,6 +639,9 @@ export interface ModalProps extends LayoutProps {
 // @public (undocumented)
 type Model = Pick<SurfaceDataModel, "read" | "subscribe" | "update">;
 
+// @public
+type Parts<Name extends string = never> = string | { readonly [Part in "root" | "error" | Name]?: string; };
+
 // @public (undocumented)
 type Processor = Pick<A2UIMessageProcessor, "bind" | "check" | "dispatchAction"> & {
     getSurface(surfaceId: string): {
@@ -655,16 +690,6 @@ interface RendererFunction {
 
 // @public (undocumented)
 export function Row(props: FlexProps): JSX.Element;
-
-// @public (undocumented)
-const sizes: {
-    readonly icon: readonly ["1.5rem", "1"];
-    readonly avatar: readonly ["3rem", "1"];
-    readonly smallFeature: readonly ["8rem", "4 / 3"];
-    readonly mediumFeature: readonly ["16rem", "4 / 3"];
-    readonly largeFeature: readonly ["100%", "16 / 9"];
-    readonly header: readonly ["100%", "3 / 1"];
-};
 
 // @public (undocumented)
 export function Slider(props: SliderProps): JSX.Element;

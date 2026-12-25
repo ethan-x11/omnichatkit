@@ -1,6 +1,7 @@
 import { domAnimation, LazyMotion } from "motion/react";
 import * as m from "motion/react-m";
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ClassNamesContext, type A2UIClassNames } from "../../a2ui/catalog-basic/class-names";
 import { useLayoutTokens } from "../../motion/provider";
 import { Tabs } from "../../ui/navigation";
 import { Dialog, type DialogProps } from "../../ui/overlays";
@@ -13,6 +14,8 @@ interface Common {
   /** Register basicCatalog and any custom catalogs with the processor before rendering. */
   processor: CanvasProcessor;
   title?: string;
+  /** Extra classes per Basic Catalog component. An entry here replaces the provider's entry for that component. */
+  a2uiClassNames?: A2UIClassNames;
   /** Restore host-owned renderer state before a manual retry. */
   onReloadSurface?: (surfaceId: string) => void | Promise<void>;
 }
@@ -95,6 +98,7 @@ export function A2UICanvas(props: A2UICanvasProps) {
   const id = props.mode === "tabs" ? "" : props.surfaceId;
   const surfaces = useMemo(() => tabs ?? [{ surfaceId: id, title }], [tabs, id, title]);
   const snapshots = useWorkspace(processor, surfaces);
+  const classNames = { ...useContext(ClassNamesContext), ...props.a2uiClassNames };
   const items = surfaces.flatMap(({ surfaceId, title: name }, index) => {
     const surface = snapshots[index];
     if (!surface) return [];
@@ -103,9 +107,11 @@ export function A2UICanvas(props: A2UICanvasProps) {
       content: (
         <SurfaceErrorBoundary key={surfaceId} title={name} resetKey={surface}
             onReload={() => props.onReloadSurface?.(surfaceId)}>
-          {surface.getComponent("root")
-            ? <SurfaceView processor={processor} surfaceId={surfaceId} surface={surface} />
-            : <SurfaceSkeleton title={name} />}
+          <ClassNamesContext value={classNames}>
+            {surface.getComponent("root")
+              ? <SurfaceView processor={processor} surfaceId={surfaceId} surface={surface} />
+              : <SurfaceSkeleton title={name} />}
+          </ClassNamesContext>
         </SurfaceErrorBoundary>
       ),
     }];
@@ -117,7 +123,7 @@ export function A2UICanvas(props: A2UICanvasProps) {
     case "tabs":
       return <Tabs label={title} items={items} data-slot-canvas="tabs" />;
     case "modal":
-      return <Dialog title={title} trigger={props.trigger ?? title}
+      return <Dialog data-a2ui="Modal" title={title} trigger={props.trigger ?? title}
         {...(props.open !== undefined && { open: props.open })}
         {...(props.defaultOpen !== undefined && { defaultOpen: props.defaultOpen })}
         {...(props.onOpenChange && { onOpenChange: props.onOpenChange })}>

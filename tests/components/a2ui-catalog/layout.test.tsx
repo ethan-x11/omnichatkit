@@ -25,12 +25,10 @@ test("rows and columns resolve static references, inherit gaps and use direct ch
     <Column justify="stretch" renderChild={renderChild}>{["first", "second"]}</Column>
   </OmniMotionProvider>);
   const row = container.querySelector<HTMLElement>('[data-slot="oc-row"]');
-  expect(row?.style.justifyContent).toBe("space-between");
-  expect(row?.style.alignItems).toBe("center");
+  expect(row?.dataset).toMatchObject({ a2ui: "Row", justify: "spaceBetween", align: "center" });
   expect(row?.style.getPropertyValue("--oc-layout-gap")).toBe("12px");
-  expect(screen.getByText("name").parentElement?.style.flexGrow).toBe("2");
-  expect(screen.getByText("count").parentElement?.style.flexGrow).toBe("1");
-  expect(screen.getByText("first").parentElement?.style.flexGrow).toBe("1");
+  const weight = (text: string) => screen.getByText(text).parentElement?.style.getPropertyValue("--oc-weight");
+  expect(["name", "count", "first"].map(weight)).toEqual(["2", "1", "1"]);
   expect(screen.getByText("first").closest('[data-slot="oc-column"]')).toBeTruthy();
 });
 

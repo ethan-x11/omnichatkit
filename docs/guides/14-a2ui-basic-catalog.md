@@ -94,22 +94,83 @@ export function BasicComponentsInReact() {
 
 ### Style Basic components
 
-Surfaces inherit the active chat theme automatically. Target component `data-slot` attributes to customize styles; agents cannot send arbitrary CSS over A2UI.
+Surfaces follow the active chat theme. Your app can restyle every part with CSS variables, class names or CSS selectors. Agents cannot send classes or styles.
 
-| Component | Slot |
-| --- | --- |
-| `Text` | `oc-markdown-view` |
-| `Image` | `oc-catalog-image` |
-| `Row`, `Column` | `oc-row`, `oc-column` |
-| `List` | `oc-scroll-area` |
-| `Card` | `oc-card` |
-| `Tabs` | `oc-tabs` |
-| `Modal` | `oc-dialog` |
-| `Divider` | `oc-separator` |
-| `Button` | `oc-button` |
-| `TextField`, `CheckBox`, `ChoicePicker`, `Slider`, `DateTimeInput` | `oc-field`, with `oc-field-error` for a failed check |
+**CSS variables** change all surfaces at once. Set them on `[data-omnichat-root]` in your own stylesheet:
 
-`Icon`, `Video` and `AudioPlayer` render native `svg`, `video` and `audio` elements.
+```css
+[data-omnichat-root] {
+  --oc-a2ui-card-radius: 0.5rem;
+  --oc-a2ui-card-shadow: none;
+}
+```
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `--oc-a2ui-card-bg`, `--oc-a2ui-card-nested-bg` | Raised surface, surface | Background of a card, and of a card inside a card |
+| `--oc-a2ui-border` | By theme | Card, divider, tab and player lines |
+| `--oc-a2ui-fill` | By theme | Default button, player and slider track background |
+| `--oc-a2ui-card-radius`, `--oc-a2ui-card-padding`, `--oc-a2ui-card-shadow` | `1rem`, `1.25rem`, by theme | Card shape. Nested cards are more compact and have no shadow |
+| `--oc-a2ui-gap` | `.75rem` | Space between items in a `Row`, `Column` or `List` |
+| `--oc-a2ui-control-height`, `--oc-a2ui-control-radius` | `2.5rem`, `.625rem` | Buttons and inputs |
+| `--oc-a2ui-icon-size` | `1.25rem` | `Icon` |
+| `--oc-a2ui-title-weight` | `600` | Weight of [inferred titles](#inferred-titles) |
+| `--oc-a2ui-text-width` | `65ch` | Longest line of text |
+| `--oc-a2ui-list-height` | `20rem` | Height at which a `List` starts to scroll |
+| `--oc-a2ui-min-width`, `--oc-a2ui-max-width` | `20rem`, `100%` | A card is as wide as its content, between these limits |
+
+**Class names** suit Tailwind CSS and CSS modules. Pass `a2uiClassNames` to `OmniChat`, `A2UICanvas` or the `OmniChatProvider` config. A string styles the root, and an object reaches parts. On `A2UICanvas`, an entry replaces the provider's entry for the same component.
+
+```tsx
+import { OmniChat, type A2UIClassNames } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const a2uiClassNames: A2UIClassNames = {
+  Card: "rounded-none shadow-none",
+  TextField: { root: "gap-1", label: "text-xs", input: "h-12", error: "italic" },
+};
+
+export function BrandedSurfaces() {
+  return <OmniChat transport={transport} a2uiClassNames={a2uiClassNames} />;
+}
+```
+
+> [!IMPORTANT]
+> Tailwind utilities only win when their layer comes after `omnichat`. See [Tailwind CSS](02-layouts-and-theming.md#theming) for the order.
+
+**Selectors** match `data-a2ui`, which holds the component name, or a part's `data-slot`. The library's rules are in a cascade layer, so your unlayered rules win without `!important`.
+
+```css
+[data-a2ui="Card"] { border-radius: 0; }
+[data-a2ui="ChoicePicker"] [data-slot="oc-chip"] { text-transform: uppercase; }
+```
+
+| Component | Root slot | Class name parts, besides `root` and `error` |
+| --- | --- | --- |
+| `Text` | `oc-markdown-view` | None |
+| `Image` | `oc-image` | `image`: `oc-catalog-image` |
+| `Icon` | `oc-icon` | None |
+| `Video` | `oc-video` | None |
+| `AudioPlayer` | `oc-audio` | `title`: `oc-audio-title`, `player`: `oc-audio-player` |
+| `Row`, `Column` | `oc-row`, `oc-column` | `item`: `oc-item`, the box around each child |
+| `List` | `oc-scroll-area` | `list`: `oc-list`, `item`: `oc-list-item` |
+| `Card` | `oc-card` | None |
+| `Tabs` | `oc-tabs` | `list`: `oc-tab-list`, `tab`: `oc-tab`, `indicator`: `oc-tab-indicator`, `panel`: `oc-tab-panel` |
+| `Modal` | `oc-dialog` | `content`: `oc-modal-content` |
+| `Divider` | `oc-separator` | None |
+| `Button` | `oc-button` | `spinner`, shown while its action runs |
+| `TextField`, `Slider`, `DateTimeInput` | `oc-field` | `label`: `oc-field-label`, `input`: `oc-input`, `oc-textarea` or `oc-slider` |
+| `CheckBox` | `oc-field` | `label`: `oc-choice-label`, `input`: `oc-checkbox` |
+| `ChoicePicker` | `oc-field` | `label`: `oc-field-label`, `filter`: `oc-input`, `options`: `oc-options`, `option`: `oc-choice` or `oc-chip`, `input`: `oc-checkbox` or `oc-radio` |
+
+`error` is the `oc-field-error` message of a failed check. Style the button that opens a `Modal` through the component used as its trigger. When that is not a `Button`, the wrapper matches `[data-a2ui="ModalTrigger"]`.
+
+A few values stay inline because they change with the data or are animated. These are the item positions of a list with over 100 items, the opacity and movement of panels, and `--oc-*` properties that hold a weight, gap, card depth or slider position. The browser draws the controls inside `Video` and `AudioPlayer`, so only their frame can be styled.
+
+#### Inferred titles
+
+A2UI text is either `body` or `caption`, so agents often send a name and its details with nothing to tell them apart. The stylesheet makes body text semibold in two places: directly above a caption in a `Column`, and as the first text in a card that has no heading. Set `--oc-a2ui-title-weight: inherit` to turn this off.
 
 ### BasicCatalogContext
 
@@ -223,7 +284,7 @@ An audio player with native controls.
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `url` | Dynamic string | Required | HTTP(S), relative or `data:audio` address |
-| `description` | Dynamic string | None | Title or summary, used as the accessible name |
+| `description` | Dynamic string | None | Title or summary, shown above the player and used as its accessible name |
 
 ```json
 {
@@ -247,7 +308,7 @@ Places children horizontally side by side.
 | `justify` | `"start" \| "center" \| "end" \| "stretch" \| "spaceBetween" \| "spaceAround" \| "spaceEvenly"` | `"start"` | Horizontal distribution |
 | `align` | `"start" \| "center" \| "end" \| "stretch"` | `"stretch"` | Vertical alignment |
 
-A row does not wrap. Set `weight` on a child to let it grow. **Accessibility:** a `group`. Name it with `@accessibility.label` when it needs one.
+A row does not wrap, unless it only holds buttons. Set `weight` on a child to let it grow. **Accessibility:** a `group`. Name it with `@accessibility.label` when it needs one.
 
 ```json
 {
@@ -299,7 +360,7 @@ A scrollable list for data-bound or static collections. Automatically virtualize
 | `direction` | `"vertical" \| "horizontal"` | `"vertical"` | Scroll direction |
 | `align` | `"start" \| "center" \| "end" \| "stretch"` | `"stretch"` | Alignment across the list |
 
-The list is capped at 20 rem high and virtualizes above 100 items. **Accessibility:** a `list` named "List", unless `@accessibility.label` is set.
+The list is capped at 20 rem high, or `--oc-a2ui-list-height`, and virtualizes above 100 items. **Accessibility:** a `list` named "List", unless `@accessibility.label` is set.
 
 ```json
 {
@@ -493,7 +554,7 @@ A two-way bound boolean checkbox.
 
 ### ChoicePicker (A2UI)
 
-Single- or multi-choice selector displayed as checkboxes or interactive chips with optional substring filtering.
+Single- or multi-choice selector displayed as radio buttons, checkboxes or chips with optional substring filtering.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -501,10 +562,10 @@ Single- or multi-choice selector displayed as checkboxes or interactive chips wi
 | `value` | Dynamic string list | Required | Selected values. Always an array, also for a single choice |
 | `label` | Dynamic string | `"Choices"` | Name of the group |
 | `variant` | `"mutuallyExclusive" \| "multipleSelection"` | `"mutuallyExclusive"` | One choice or several |
-| `displayStyle` | `"checkbox" \| "chips"` | `"checkbox"` | Appearance |
+| `displayStyle` | `"checkbox" \| "chips"` | `"checkbox"` | Appearance. `checkbox` shows radio buttons for a single choice |
 | `filterable` | `boolean` | `false` | Adds a search field |
 
-**Accessibility:** the group is labeled by `label`. Messages from `@checks` appear below it and are announced.
+A single choice uses native radio buttons, also when shown as chips. Arrow keys move the selection, and the user can change it but not clear it. **Accessibility:** the group is labeled by `label`. Messages from `@checks` appear below it and are announced.
 
 ```json
 {

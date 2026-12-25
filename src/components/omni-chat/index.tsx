@@ -12,6 +12,7 @@ import { LayoutShell, type ChatDisplayMode, type LayoutShellProps } from "../lay
 import { OmniChatProvider, type OmniChatConfig } from "../provider";
 import { SessionManager, type SessionManagerProps } from "../session-manager";
 import type { ToolRendererRegistry } from "../tools/customization";
+import { DockedSurfaces } from "./docked-surfaces";
 
 export interface ThemeConfig {
   mode?: Theme;
@@ -19,7 +20,7 @@ export interface ThemeConfig {
 }
 
 export interface OmniChatProps extends ChatManagerProps,
-  Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">,
+  Pick<OmniChatConfig, "transport" | "models" | "a2uiCatalogs" | "a2uiClassNames" | "motionPreset" | "telemetry" | "middleware" | "urlPolicy">,
   Pick<LayoutShellProps, "dockPosition" | "host" | "trigger" | "title" | "open" | "defaultOpen" | "onOpenChange"> {
   ref?: Ref<HTMLDivElement>;
   display?: ChatDisplayMode;
@@ -43,10 +44,10 @@ function useCanvas(mode: ChatOptions["canvasMode"]) {
   const surfaces = useMemo(() => Array.from(new Set(ids), surfaceId => ({ surfaceId, title: surfaceId })), [ids]);
   const snapshots = useWorkspace(processor, surfaces);
   if (mode === "inline" || mode === "modal") return undefined;
-  const last = surfaces.filter((_, index) => snapshots[index]).at(-1);
-  if (!last) return null;
+  const live = surfaces.filter((_, index) => snapshots[index]);
+  if (!live.length) return null;
   return mode === "tabs" ? <A2UICanvas mode="tabs" surfaces={surfaces} processor={processor} /> :
-    <A2UICanvas processor={processor} surfaceId={last.surfaceId} />;
+    <DockedSurfaces processor={processor} surfaces={live} />;
 }
 
 function Workspace({ source, config }: { source: SessionStorageAdapter | undefined; config: OmniChatProps }) {

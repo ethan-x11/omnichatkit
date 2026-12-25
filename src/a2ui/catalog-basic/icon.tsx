@@ -7,6 +7,7 @@ import {
   Upload, User, Volume, Volume1, Volume2, VolumeX, X,
 } from "lucide-react";
 import { useControl, type ContentProps } from "./binding";
+import { useParts } from "./class-names";
 import { Feedback } from "./feedback";
 
 const icons = {
@@ -32,16 +33,18 @@ export interface IconProps extends ContentProps {
 export function Icon(props: IconProps) {
   const { name } = props;
   const control = useControl(props);
+  const parts = useParts("Icon");
   const { inert: hidden, ...attributes } = control.aria;
-  const aria = attributes["aria-label"] || control.error
-    ? { ...attributes, role: "img", "aria-hidden": hidden ?? false } : { ...attributes, "aria-hidden": true };
+  const labeled = attributes["aria-label"] || control.error;
+  const aria = { ...attributes, ...(labeled && { role: "img" }), "aria-hidden": labeled ? hidden ?? false : true,
+    "data-slot": "oc-icon", "data-a2ui": "Icon", className: parts.root };
+  const feedback = <Feedback {...control} className={parts.error} />;
   if (typeof name !== "string") {
     const path = name.svgPath;
     if (typeof path !== "string" || !/^[Mm][MmZzLlHhVvCcSsQqTtAaEe0-9.,+\s-]+$/u.test(path)) return null;
-    return <><svg {...aria} viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d={path} /></svg>
-      <Feedback {...control} /></>;
+    return <><svg {...aria} viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d={path} /></svg>{feedback}</>;
   }
   if (!Object.hasOwn(icons, name)) return null;
   const Glyph = icons[name];
-  return <><Glyph {...aria} /><Feedback {...control} /></>;
+  return <><Glyph {...aria} />{feedback}</>;
 }

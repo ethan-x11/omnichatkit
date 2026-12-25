@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useState} from "react";
 
-export type Health={local:boolean;online:boolean;ready:boolean;model:string;url:string;problem:string};
+export type Health={local:boolean;online:boolean;ready:boolean;model:string;provider:string;url:string;problem:string};
 export type Backend=Health&{checked:boolean};
-const unknown:Backend={checked:false,local:false,online:false,ready:false,model:"",url:"",problem:""};
+const unknown:Backend={checked:false,local:false,online:false,ready:false,model:"",provider:"",url:"",problem:""};
 const hosted:Backend={...unknown,checked:true};
 
 async function read(signal:AbortSignal):Promise<Backend|null>{

@@ -47,7 +47,8 @@ test("server buttons are blocked during checks and choice variants reflect their
   expect(html(<Button {...button} variant="borderless" {...{ "@checks": [rule] }} />)).toContain("disabled");
   const options = [{ value: "a", label: "A" }, { value: "b", label: "B" }];
   expect(html(<ChoicePicker {...props} options={options} value={["a"]} />)).toContain("checked");
-  expect(html(<ChoicePicker {...props} options={options} value={["a"]} displayStyle="chips" filterable />))
+  expect(html(<ChoicePicker {...props} options={options} value={["a"]} displayStyle="chips" filterable />)).toMatch(/type="radio"[^>]*checked/u);
+  expect(html(<ChoicePicker {...props} options={options} value={["a"]} displayStyle="chips" variant="multipleSelection" />))
     .toContain('aria-pressed="true"');
   expect(html(<ChoicePicker {...props} options={[]} value={name} />)).toContain("No matches");
 });

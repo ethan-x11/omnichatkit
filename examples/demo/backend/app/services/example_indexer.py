@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import re
+from collections import Counter
 
 from app.agents.a2ui.catalog import EXAMPLES
 from app.core.config import get_settings
@@ -9,6 +10,14 @@ from app.utils.llm_factory import Provider, client
 logger = logging.getLogger(__name__)
 collection = None
 descriptions = {k: f"{item['name']} {item['description']}" for k, item in EXAMPLES.items()}
+
+
+def words(text):
+    return set(re.findall(r"[a-z]{3,}", text.lower()))
+
+
+# How many examples use a word. "weather" says more about a request than "card".
+common = Counter(word for text in descriptions.values() for word in words(text))
 
 
 async def embed(texts):
@@ -42,5 +51,5 @@ async def search(query):
             return results["ids"][0][0]
         except Exception as exc:
             logger.warning("Vector query failed (%s), using keyword search", type(exc).__name__)
-    words = set(re.findall(r"[a-z]{3,}", query.lower()))
-    return max(descriptions, key=lambda k: len(words.intersection(descriptions[k].lower().split())))
+    wanted = words(query)
+    return max(descriptions, key=lambda k: sum(1 / common[word] for word in wanted & words(descriptions[k])))

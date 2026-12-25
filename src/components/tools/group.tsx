@@ -66,7 +66,7 @@ function Group({ calls, ...options }: ToolCallGroupProps) {
       </button>
       <MotionAccordion open={open} id={id + "-calls"} role="group" aria-labelledby={id}>
         <div data-slot="oc-tool-list">
-          {calls.map(call => <ResolvedCall key={call.id} call={call} grouped {...options} />)}
+          {calls.map(call => <ResolvedCall key={call.id} call={call} grouped="list" {...options} />)}
         </div>
       </MotionAccordion>
     </div>

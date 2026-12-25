@@ -63,7 +63,7 @@ An A2UI surface arrives as a sequence of A2UI v1.0 messages: `createSurface`, fo
 
 When the user presses the button, the adapter sends the `savePassenger` action envelope to your agent. The AG-UI adapter posts `{ envelope, metadata }` to `envelopeUrl`, or falls back to `url`. Return a JSON array of A2UI messages to update the surface, or an empty response.
 
-`a2uiCanvasMode` controls where surfaces render: `inline` is the default, `docked` opens the latest surface in a resizable pane beside the chat, `tabs` shows all active surfaces in a tabbed side canvas, and `modal` renders a button that opens the surface in a dialog.
+`a2uiCanvasMode` controls where surfaces render: `inline` is the default, `docked` stacks every surface of the chat in a pane beside it, or in a **Canvas** tab on narrow layouts, and scrolls to the newest, `tabs` shows all active surfaces in a tabbed side canvas, and `modal` renders a button that opens the surface in a dialog.
 
 ```tsx
 import { OmniChat } from "omnichatkit";

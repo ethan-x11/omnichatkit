@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { basicCatalog } from "../../a2ui/catalog-basic/catalog";
+import { ClassNamesContext, type A2UIClassNames } from "../../a2ui/catalog-basic/class-names";
 import { CatalogRegistry, type CatalogDefinition } from "../../a2ui/catalog-registry";
 import type { UrlPolicy } from "../../a2ui/functions/navigation";
 import { createOmniChatStore, type OmniChatStore, type OmniChatStoreConfig } from "../../core/store/create-store";
@@ -21,6 +22,8 @@ export interface OmniChatConfig extends Partial<OmniChatStoreConfig>, Pick<Theme
   transport: TransportAdapter;
   motionPreset?: OmniMotionProviderProps["preset"];
   a2uiCatalogs?: readonly CatalogDefinition[];
+  /** Extra classes per Basic Catalog component, e.g. { Card: "ticket", TextField: { input: "tall" } }. */
+  a2uiClassNames?: A2UIClassNames;
   middleware?: readonly OmniChatMiddleware[];
   /** Return false to block a link or media address in a surface. Unsafe addresses are always blocked. */
   urlPolicy?: UrlPolicy;
@@ -110,7 +113,9 @@ export function OmniChatProvider({ config, store, children }: OmniChatProviderPr
     <ThemeScope theme={config.theme ?? "light"} {...(config.seed && { seed: config.seed })}>
       <OmniMotionProvider instanceId={instanceId} preset={config.motionPreset ?? "fluid"}>
         <RenderTelemetry value={config.telemetry}>
-          <CatalogRegistryProvider store={store} config={config}>{children}</CatalogRegistryProvider>
+          <ClassNamesContext value={config.a2uiClassNames ?? {}}>
+            <CatalogRegistryProvider store={store} config={config}>{children}</CatalogRegistryProvider>
+          </ClassNamesContext>
         </RenderTelemetry>
       </OmniMotionProvider>
     </ThemeScope>
