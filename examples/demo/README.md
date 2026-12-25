@@ -1,6 +1,6 @@
 # Run the OmniChatKit demo
 
-The hosted playground uses simulated streams and interactive [A2UI](https://a2ui.org/) surfaces until you [connect a model](#connect-a-model). Fork [OmniChatKit](https://github.com/ethan-x11/omnichatkit/fork) to run the Python agents. The frontend is a project of its own. It installs the published package and includes the examples it shows. The documentation pages load the guides from the `main` branch on GitHub in the visitor's browser.
+The [hosted playground](https://omnichatkit.vercel.app/demo) uses simulated streams and interactive [A2UI](https://a2ui.org/) surfaces until you [connect a model](#connect-a-model). Fork [OmniChatKit](https://github.com/ethan-x11/omnichatkit/fork) to run the Python agents. The frontend is a project of its own. It installs the published package and includes the examples it shows. The documentation pages load the guides from the `main` branch on GitHub in the visitor's browser.
 
 ## Start the website
 
