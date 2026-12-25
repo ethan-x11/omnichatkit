@@ -4639,10 +4639,10 @@ object.values@^1.1.6, object.values@^1.2.1:
     define-properties "^1.2.1"
     es-object-atoms "^1.0.0"
 
-omnichatkit@1.0.0:
-  version "1.0.0"
-  resolved "https://registry.npmjs.org/omnichatkit/-/omnichatkit-1.0.0.tgz#ed890216f0aae11f6478d9a01a0e2a10ac86db42"
-  integrity sha512-50k+K48P/CYLKGdNjL0FgoKCXCazqP9RIbKMALegjIu5j370d1BOX9cmXYdbi8xUyUxmTGK0c/P19dZ9U7vZEQ==
+omnichatkit@^1.1.0:
+  version "1.1.0"
+  resolved "https://registry.yarnpkg.com/omnichatkit/-/omnichatkit-1.1.0.tgz#c94ddf2a2ca0d0733f60c99581e3290a31292da3"
+  integrity sha512-/5OJyHWRjmgoGBDINbZ/1aWwcWWny6dTc2UlJVV6zuaManyXL9zS9DaB4KOtVMQin0skkdD5JuyNV5F8lG3HPA==
   dependencies:
     "@radix-ui/react-avatar" "^1.3.5"
     "@radix-ui/react-checkbox" "^1.4.6"
