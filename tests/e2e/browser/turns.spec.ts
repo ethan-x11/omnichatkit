@@ -36,6 +36,21 @@ for (const protocol of protocols) {
   });
 }
 
+test("a JSON result from an AG-UI server tool is a table that scrolls inside its card on a phone", async ({ page, backend }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await backend.open();
+  await send(page, "Timetable");
+  const reply = replies(page).last();
+  await expect(reply).toContainText("Two trains leave soon.");
+  const table = reply.getByRole("group", { name: "Table results" });
+  await expect(table.getByRole("columnheader")).toHaveText(["train", "departure", "arrival", "platform", "destination", "operator"]);
+  await expect(table.getByRole("row").nth(1).getByRole("cell")).toHaveText(
+    ["Hikari 503", "08:10", "10:30", "11", "Shin-Osaka", "JR Central"]);
+  expect(await table.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 for (const protocol of ["ag-ui", "a2a", "classic"]) {
   test(`${protocol} keeps the partial reply and reports a connection dropped mid-turn`, async ({ page, backend }) => {
     await backend.open({ protocol });

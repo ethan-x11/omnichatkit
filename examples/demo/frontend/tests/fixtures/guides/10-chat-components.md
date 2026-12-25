@@ -508,7 +508,7 @@ The default view for one tool call: status icon, streaming partial-JSON argument
 | `processor` | `A2UIMessageProcessor` | From the provider | Renders surfaces in results |
 | `resolveSurfaceId` | `(resourceUri: string) => string \| undefined` | None | Maps an MCP resource to a surface |
 
-The output view adapts automatically to the result shape: text renders with basic Markdown formatting, an array of homogeneous flat objects renders as a table, `{ kind: "diff", diff }` renders as a diff, A2UI messages render as a surface, and everything else renders as a JSON tree. **Styling:** the root is `[data-slot="oc-tool"]` with the status in `data-state`. The header holds the name in `oc-tool-title` and the status and duration in `oc-tool-status`, which moves below a long name. **Accessibility:** status changes are announced politely and errors as alerts.
+The output view adapts automatically to the result shape: text renders with basic Markdown formatting, an array of homogeneous flat objects renders as a table, `{ kind: "diff", diff }` renders as a diff, A2UI messages render as a surface, and everything else renders as a JSON tree. A string that holds a JSON list or object, as AG-UI sends it, gets the same views, except that A2UI messages in it stay a JSON tree. **Styling:** the root is `[data-slot="oc-tool"]` with the status in `data-state`. The header holds the name in `oc-tool-title` and the status and duration in `oc-tool-status`, which moves below a long name. **Accessibility:** status changes are announced politely and errors as alerts.
 
 ```tsx
 import { ToolCallView } from "omnichatkit";

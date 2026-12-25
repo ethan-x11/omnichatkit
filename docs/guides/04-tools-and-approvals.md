@@ -50,6 +50,17 @@ export function BookingChat() {
 
 Tools that run on your server stream into the conversation alongside their arguments and results. Send a result for each server tool call; without one, the call stays in the "Running" state.
 
+The tool card picks a view that fits the result:
+
+| Result | Shown as |
+| --- | --- |
+| A list of flat objects with the same fields | Table |
+| `{ "kind": "diff", "diff": "…" }` | Diff |
+| Any other list or object | Collapsible JSON tree |
+| Other text | Text with basic Markdown formatting |
+
+AG-UI sends every result as a string, so the card also reads JSON lists and objects from strings. A string stays text if it holds a number that JavaScript would round, such as a 19-digit ID, so send long IDs as strings to get a table. To show A2UI messages from a result as a surface, set the [`a2ui` prop](05-a2ui-surfaces.md#display-a-tool-result-as-a2ui).
+
 Hide tool call cards with `showToolCalls={false}`—client tools, approvals and A2UI tool-result surfaces continue to operate normally. To replace the visual presentation of specific tools, register renderers by tool name with `toolRenderers` (or use `toolCallConfig` on [`ToolCallContainer`](10-chat-components.md#toolcallcontainer) for full 4-level customization including slot overrides and `renderToolCall`).
 
 ```tsx
@@ -68,7 +79,7 @@ export function ChatWithToolRenderer() {
 }
 ```
 
-A renderer key can be an exact tool name, a namespace prefix such as `calendar:*`, or `*` as a fallback for all other tools. Every custom renderer is isolated inside `ToolCallErrorBoundary`, so if it throws at runtime, the standard tool view renders instead.
+A renderer key can be an exact tool name, a namespace prefix such as `calendar:*`, or `*` as a fallback for all other tools. Every custom renderer is isolated inside `ToolCallErrorBoundary`, so if it throws at runtime, the standard tool view renders instead. A renderer receives `output` exactly as the server sent it. With AG-UI that is a string, so call `JSON.parse` on it if your tool returns JSON.
 
 ## Related guides
 

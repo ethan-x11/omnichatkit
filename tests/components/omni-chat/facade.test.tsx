@@ -156,6 +156,35 @@ test("an AG-UI tool result renders in the facade alongside native custom events"
   await screen.findByText("From custom");
 });
 
+test("AG-UI JSON results show as a table, and a surface among them appears once", async () => {
+  const card = { version: "1.0", createSurface: {
+    surfaceId: "trip", components: [{ id: "root", component: "Text", text: "Platform nine" }],
+  } };
+  const call = (toolCallId: string, toolCallName: string, value: unknown) => [
+    { type: "TOOL_CALL_START", toolCallId, toolCallName },
+    { type: "TOOL_CALL_END", toolCallId },
+    { type: "TOOL_CALL_RESULT", toolCallId, content: JSON.stringify(value) },
+  ];
+  const frames = [
+    { type: "RUN_STARTED" },
+    ...call("t", "findTrains", [{ train: "Express", seats: 4 }, { train: "Local", seats: 9 }]),
+    ...call("d", "display", card),
+    { type: "TEXT_MESSAGE_CONTENT", messageId: "m", delta: "All done" },
+    { type: "RUN_FINISHED" },
+  ];
+  const adapter = createAGUIAdapter({ url: "/agent", fetch: () => Promise.resolve(new Response(
+    frames.map(frame => "data: " + JSON.stringify(frame) + "\n\n").join(""),
+    { headers: { "content-type": "text/event-stream" } },
+  )) });
+  render(<OmniChatProvider config={{ transport: adapter }}>
+    <ChatManager a2ui={{ toolName: "display" }} toolCallConfig={{ defaults: { defaultExpanded: true } }} />
+  </OmniChatProvider>);
+  send("Find a train");
+  await screen.findByText("All done");
+  expect(screen.getAllByRole("cell").map(cell => cell.textContent)).toEqual(["Express", "4", "Local", "9"]);
+  expect(await screen.findAllByText("Platform nine")).toHaveLength(1);
+});
+
 test("AG-UI server tools finish with their results while a browser tool keeps its own", async () => {
   const call = (toolCallId: string, toolCallName: string, args = "") => [
     { type: "TOOL_CALL_START", toolCallId, toolCallName },

@@ -41,7 +41,7 @@ Each turn sends a JSON `POST` body containing `threadId`, `runId`, `messages`, `
 | `RUN_ERROR` | Shows `message` as an error |
 | `TEXT_MESSAGE_CONTENT` | Adds `delta` to the reply |
 | `TOOL_CALL_START`, `TOOL_CALL_ARGS`, `TOOL_CALL_END` | A tool call and its streamed arguments |
-| `TOOL_CALL_RESULT` | Result of a server tool. Send it after `TOOL_CALL_END`, in the same run |
+| `TOOL_CALL_RESULT` | Result of a server tool, as a string in `content`. Send it after `TOOL_CALL_END`, in the same run. [JSON shows as a table or tree](04-tools-and-approvals.md#run-tools-and-ask-for-approval) |
 | `STATE_DELTA` | Sent to middleware as a `state-delta` event |
 | `CUSTOM` with `name: "a2ui"` | One A2UI message, or an array of them, in `value` |
 

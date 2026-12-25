@@ -61,6 +61,11 @@ function answer(message) {
   return [];
 }
 
+/** Wider than a phone, so the table has to scroll inside its own card. */
+const departures = ["Hikari 503", "Nozomi 17"].map((train, index) => ({
+  train, departure: `08:1${index}`, arrival: `10:3${index}`, platform: index + 11, destination: "Shin-Osaka", operator: "JR Central",
+}));
+
 /** Protocol-neutral turns. A null step waits until the test releases it. */
 function* turn(prompt, macro) {
   if (prompt === "Trains" || prompt === "Sold out") {
@@ -70,6 +75,9 @@ function* turn(prompt, macro) {
     yield { text: " Found one." };
   } else if (prompt === "Reserve") {
     yield { tool: { toolCallId: "reserve-1", toolName: "reserveSeats", input: { seats: 2 } } };
+  } else if (prompt === "Timetable") {
+    yield { tool: { toolCallId: "timetable-1", toolName: "findDepartures", input: { from: "Kyoto" }, result: departures } };
+    yield { text: "Two trains leave soon." };
   } else if (prompt === "Drop") {
     yield { text: "Checking the timetable" };
     yield null;
@@ -130,6 +138,7 @@ async function agUI(state, response, body) {
       emit({ type: "TOOL_CALL_START", toolCallId, toolCallName: tool.toolName });
       for (const delta of JSON.stringify(tool.input).match(/.{1,5}/gu)) emit({ type: "TOOL_CALL_ARGS", toolCallId, delta });
       emit({ type: "TOOL_CALL_END", toolCallId });
+      if (tool.result) emit({ type: "TOOL_CALL_RESULT", messageId: toolCallId + "-result", toolCallId, content: JSON.stringify(tool.result) });
     }
   });
   if (!done) return;

@@ -90,6 +90,60 @@ test("Markdown is sanitized, unified diffs remain literal, malformed diffs fall 
   expect(output().textContent).toContain('"diff"');
 });
 
+test.each([
+  ["compact", (value: JsonValue) => JSON.stringify(value)],
+  ["indented", (value: JsonValue) => "\n" + JSON.stringify(value, null, 2) + "\n"],
+])("a string holding %s JSON renders like the value itself, without Markdown", (_, encode) => {
+  const note = "*sold out* [x](javascript:bad) <script>bad</script>";
+  const view = render(<ToolCallView call={result(encode([{ train: "Express_1", note }, { note: null, train: "Local" }]))} />);
+  expect(within(output()).getAllByRole("cell").map(cell => cell.textContent)).toEqual(["Express_1", note, "Local", "null"]);
+  expect(output().querySelector("em, a, script")).toBeNull();
+  view.rerender(<ToolCallView call={result(encode({ kind: "diff", diff: "-old\n+new" }))} />);
+  expect(within(output()).getByText("+new").getAttribute("data-line")).toBe("add");
+  view.rerender(<ToolCallView call={result(encode({ temperature: 21, days: [{ note }] }))} />);
+  expect(within(output()).getByText("21").getAttribute("data-token")).toBe("number");
+  fireEvent.click(within(output()).getByRole("button", { name: /days/ }));
+  expect(output().querySelector("em, a, script")).toBeNull();
+  // Only the a2ui option turns a string result into a surface.
+  view.rerender(<ToolCallView call={result(encode([create, update]))} />);
+  expect(within(output()).getByRole("button", { name: /2 items/, expanded: true })).toBeTruthy();
+  expect(output().textContent).not.toContain("Platform nine");
+});
+
+test("an unchanged result is not drawn again while the rest of the reply streams", () => {
+  let reads = 0;
+  const row = new Proxy({ train: "Express" }, { get(target, key) { reads++; return Reflect.get(target, key) as unknown; } });
+  const call = result([row]);
+  const view = render(<ToolCallView call={call} />);
+  const drawn = reads;
+  expect(drawn).toBeGreaterThan(0);
+  view.rerender(<ToolCallView call={call} title="Find trains" />);
+  expect(button(/Find trains/)).toBeTruthy();
+  expect(reads).toBe(drawn);
+  view.rerender(<ToolCallView call={result([{ train: "Local" }])} />);
+  expect(within(output()).getByRole("cell").textContent).toBe("Local");
+});
+
+test("strings that are not a JSON list or object, or would lose digits, stay text", () => {
+  const view = render(<ToolCallView call={result("Platform six")} />);
+  for (const text of ["21", "true", "null", '"Express"', "[1, 2", "{city}", "[Not JSON] yet", '{"a":1} and more', "",
+    '[{"order":1234567890123456789}]', '{"balance":-9007199254740993}', '{"total":1e400}']) {
+    view.rerender(<ToolCallView call={result(text)} />);
+    expect(output().querySelector('[data-a2ui="Text"]')?.textContent, text).toBe(text);
+  }
+  for (const text of ['[{"order":"1234567890123456789"}]', '[{"order":9007199254740991}]', '[{"order":-0.25}]']) {
+    view.rerender(<ToolCallView call={result(text)} />);
+    expect(within(output()).getByRole("table"), text).toBeTruthy();
+  }
+});
+
+test("JSON nested too deeply to read does not break the tool card", () => {
+  const depth = 100_000;
+  render(<ToolCallView call={result("[".repeat(depth) + "]".repeat(depth))} />);
+  expect(button(/lookup/).textContent).toContain("Complete");
+  expect(output().textContent).toBeTruthy();
+});
+
 const create = { version: "1.0", createSurface: { surfaceId: "trip" } };
 const update = { version: "1.0", updateComponents: {
   surfaceId: "trip", components: [{ id: "root", component: "Text", text: "Platform nine" }],

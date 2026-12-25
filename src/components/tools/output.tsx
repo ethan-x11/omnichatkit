@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { memo, useContext, useEffect, useMemo, useState } from "react";
 import { basicCatalog } from "../../a2ui/catalog-basic/catalog";
 import { Text } from "../../a2ui/catalog-basic/content";
 import { CatalogRegistry } from "../../a2ui/catalog-registry";
@@ -92,13 +92,32 @@ function InlineSurface({ messages, id, value }: { messages: JsonValue[]; id: str
   return snapshot.client ? <A2UICanvas processor={snapshot.client} surfaceId={id} /> : <JsonTree value={value} />;
 }
 
-export function ToolOutput({ value, processor, resolveSurfaceId }: SurfaceOptions & { value: JsonValue }) {
+/** AG-UI sends every result as a string. Read a JSON list or object from it, and leave any other text alone. */
+function readResult(value: JsonValue): JsonValue {
+  if (typeof value !== "string" || !/^\s*[[{]/.test(value)) return value;
+  try {
+    return JSON.parse(value, (_key, item: JsonValue) => {
+      // JSON.parse rounds larger numbers, such as 64-bit IDs. Text keeps every digit.
+      if (typeof item === "number" && Math.abs(item) > Number.MAX_SAFE_INTEGER) throw new RangeError("Number too large");
+      return item;
+    }) as JsonValue;
+  } catch (error) {
+    // Text may only start like JSON, and very deep nesting can exceed the call stack.
+    if (error instanceof SyntaxError || error instanceof RangeError) return value;
+    throw error;
+  }
+}
+
+/** Memoized because the rest of a streaming reply redraws its tool cards, and a large result is slow to draw. */
+export const ToolOutput = memo(function ToolOutput({ value, processor, resolveSurfaceId }: SurfaceOptions & { value: JsonValue }) {
   const runtime = useContext(OmniChatContext);
+  // Surfaces in a string are left to the chat's a2ui option, which would otherwise show them twice.
   const target = useMemo(() => surface(value, resolveSurfaceId), [value, resolveSurfaceId]);
+  const result = useMemo(() => readResult(value), [value]);
   // Tool strings use the catalog's Markdown subset. Links, images and HTML stay inert.
-  if (typeof value === "string") return <Text text={value} />;
-  if (record(value) && value.kind === "diff") {
-    const text = value.diff ?? value.content;
+  if (typeof result === "string") return <Text text={result} />;
+  if (record(result) && result.kind === "diff") {
+    const text = result.diff ?? result.content;
     if (typeof text === "string") return <Diff text={text} />;
   }
   const client = processor ?? runtime?.processor;
@@ -108,6 +127,6 @@ export function ToolOutput({ value, processor, resolveSurfaceId }: SurfaceOption
     }
     if (target.messages) return <InlineSurface messages={target.messages} id={target.id} value={value} />;
   }
-  if (Array.isArray(value) && flatRows(value)) return <Table rows={value} />;
-  return <div data-slot="oc-tool-code"><JsonTree value={value} /></div>;
-}
+  if (Array.isArray(result) && flatRows(result)) return <Table rows={result} />;
+  return <div data-slot="oc-tool-code"><JsonTree value={result} /></div>;
+});

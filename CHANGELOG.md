@@ -1,5 +1,17 @@
 # omnichatkit
 
+## 1.3.1
+
+### Patch Changes
+
+- Fixed JSON tool results from AG-UI, which showed as one line of text.
+  
+  - A JSON list or object in a string result now shows as a table, diff or tree, as with other connections. Markdown no longer changes characters in it.
+  - Custom renderers and the `OutputViewer` slot still receive the string your server sent. JSON with numbers that JavaScript would round stays text.
+  - A long result is no longer drawn again for every update while the rest of the reply streams, on any connection.
+
+- Removed the undocumented, internal `__entry` constant that six entry points exported. No documented export changed.
+
 ## 1.3.0
 
 ### Minor Changes

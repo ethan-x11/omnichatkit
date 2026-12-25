@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   OmniChatProvider, ToolCallContainer, ToolCallGroup, type ToolCallCustomizationConfig, type ToolRendererRegistry,
@@ -20,6 +20,20 @@ const renderers: ToolRendererRegistry = {
   },
 };
 const Button = (name: RegExp) => screen.getByRole("button", { name });
+
+test("renderers and slots receive a JSON string as sent, while the standard view shows it as a table", () => {
+  const output = '[{"train":"Express"}]';
+  const seen: unknown[] = [];
+  const view = render(<ToolCallContainer call={{ ...call, output }} config={{ slots: {
+    OutputViewer: props => { seen.push(props.output); return <section aria-label="Slot">{props.children}</section>; },
+  } }} />);
+  expect(within(screen.getByRole("region", { name: "Slot" })).getByRole("cell").textContent).toBe("Express");
+  view.rerender(<ToolCallContainer call={{ ...call, output }} config={{ renderers: {
+    "*": props => { seen.push(props.output); return "Any tool"; },
+  } }} />);
+  expect(view.container.textContent).toBe("Any tool");
+  expect(new Set(seen)).toEqual(new Set([output]));
+});
 
 test("headless wins even with a null result, then exact, longest prefix, wildcard and standard view", () => {
   const slots = { Header: () => <span>Custom header</span> };
