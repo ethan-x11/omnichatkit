@@ -144,7 +144,7 @@ test("Layout and Surface belong to OmniChat, the other settings to both",async({
   await change(page,"Separate parts");
   for(const name of [/^Layout/,/^Surface/])await expect(setting(name)).toHaveCount(0);
   for(const name of [/^Motion/,/^Accent/])await expect(setting(name)).toBeVisible();
-  const root=page.locator(".parts").locator("xpath=ancestor::*[@data-omnichat-root][1]");
+  const root=page.locator(".parts");
   await expect(root).toHaveAttribute("data-theme","light");
   await setting(/^Theme/).selectOption("high-contrast");
   await expect(root).toHaveAttribute("data-theme","high-contrast");

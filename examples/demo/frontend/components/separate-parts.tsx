@@ -32,16 +32,14 @@ function Canvas({ title }: { title: Title }) {
 
 /** The same chat as OmniChat, built from its parts in a layout that belongs to the page. */
 export function SeparateParts({ config, surfaceTitle, ...chat }: ChatManagerProps & { config: OmniChatConfig; surfaceTitle: Title }) {
-  return <OmniChatProvider config={config}>
-    <div className="parts">
-      <header className="parts-head"><BrandMark /><strong>Your own header</strong>
-        <div><Name of="SessionControls" /><SessionControls /></div></header>
-      {/* The list measures its parent, so it has to share this one with the chat. */}
-      <div className="parts-body">
-        <SessionManager components={listSlots} />
-        <section className="part" aria-label="Chat"><Name of="ChatManager" /><ChatManager {...chat} fill showSurfaces={false} /></section>
-        <section className="part" aria-label="Canvas"><Name of="A2UICanvas" /><Canvas title={surfaceTitle} /></section>
-      </div>
+  return <OmniChatProvider config={config} className="parts">
+    <header className="parts-head"><BrandMark /><strong>Your own header</strong>
+      <div><Name of="SessionControls" /><SessionControls /></div></header>
+    {/* The list measures its parent, so it has to share this one with the chat. */}
+    <div className="parts-body">
+      <SessionManager className="parts-list" classNames={{ sessionPanel: "parts-list-panel" }} components={listSlots} />
+      <section className="part" aria-label="Chat"><Name of="ChatManager" /><ChatManager {...chat} fill showSurfaces={false} /></section>
+      <section className="part" aria-label="Canvas"><Name of="A2UICanvas" /><Canvas title={surfaceTitle} /></section>
     </div>
   </OmniChatProvider>;
 }
