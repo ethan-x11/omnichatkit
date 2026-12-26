@@ -59,7 +59,8 @@ function surfaceMessage(value: JsonValue) {
   if ("updateDataModel" in value) return value.updateDataModel.surfaceId;
 }
 
-function surface(value: JsonValue, resolve?: SurfaceOptions["resolveSurfaceId"]) {
+/** The interface that a result contains or refers to. */
+export function surface(value: JsonValue, resolve?: SurfaceOptions["resolveSurfaceId"]) {
   const meta = record(value) && record(value._meta) ? value._meta["org.a2ui/ui"] : undefined;
   let target: string | undefined;
   if (record(meta)) {

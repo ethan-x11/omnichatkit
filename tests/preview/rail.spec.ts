@@ -60,9 +60,9 @@ test("the same chat works across all six layouts and keeps its history", async (
     await expect(panel.getByRole("textbox", { name: "Message" })).toBeEditable();
     if (name === "Inline drawer") {
       await request(panel, 4);
-      const review = panel.getByRole("group", { name: "Approve reserveSeats?" });
+      const review = panel.getByRole("group", { name: "Approve “Reserve seats”?" });
       await expect(review).toBeVisible();
-      expect(await review.evaluate(node => [node, ...node.querySelectorAll("pre")].every(
+      expect(await review.evaluate(node => [node, ...node.querySelectorAll("[tabindex]")].every(
         element => element.scrollHeight <= element.clientHeight && element.scrollWidth <= element.clientWidth,
       ))).toBe(true);
       await button(panel, "Approve").click();

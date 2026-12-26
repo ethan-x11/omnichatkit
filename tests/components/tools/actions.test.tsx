@@ -1,10 +1,10 @@
 import { webcrypto } from "node:crypto";
 import { StrictMode } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   HITLInterruptBar, OmniChatProvider, useAGUIAction, useHITL, useInterrupts, useOmniChat, useToolAction, useToolCalls,
-  type OmniChatRuntime, type ToolActionDefinition,
+  type OmniChatRuntime, type ToolActionDefinition, type ToolCallCustomizationConfig,
 } from "../../../src";
 import type { AuditEvent, JsonValue, TransportAdapter, TransportSendRequest } from "../../../src/core";
 
@@ -17,7 +17,8 @@ const schema = {
 const request = { threadId: "chat", runId: "run", messages: [] };
 const valid = { seats: 2 };
 
-function setup(definition: ToolActionDefinition, input: JsonValue = valid, streamed = false, turn: TransportSendRequest = request) {
+function setup(definition: ToolActionDefinition, input: JsonValue = valid, streamed = false, turn: TransportSendRequest = request,
+  toolCallConfig?: ToolCallCustomizationConfig) {
   const sent: TransportSendRequest[] = [];
   const audit: AuditEvent[] = [];
   const transport: TransportAdapter = {
@@ -47,14 +48,14 @@ function setup(definition: ToolActionDefinition, input: JsonValue = valid, strea
     runtime = useOmniChat();
     actions = useInterrupts();
     const calls = useToolCalls();
-    return <><span>{calls[0]?.status}</span><HITLInterruptBar /></>;
+    return <><span>{calls[0]?.status}</span><HITLInterruptBar toolCallConfig={toolCallConfig} /></>;
   }
   const telemetry = { recordMetric: vi.fn(), startSpan: () => ({ end: vi.fn() }),
     recordAudit: (event: AuditEvent) => { audit.push(event); } };
   const tree = (enabled: boolean, action = definition) => <StrictMode><OmniChatProvider config={{ transport, telemetry }}>
     {enabled && <Register action={action} />}<Probe />
   </OmniChatProvider></StrictMode>;
-  const view = render(tree(true));
+  const view = render(tree(true), { onCaughtError: vi.fn() });
   const { store } = runtime;
   act(() => {
     store.dispatch({ type: "session/upsert", session: { id: "chat", title: "Demo", modelId: null, tags: [],
@@ -129,6 +130,31 @@ test("approval edits validate before committing and a competing decision cannot 
     expect(event.payloadHash).toMatch(/^[a-f0-9]{64}$/);
     expect(JSON.stringify(event)).not.toContain("seats");
   }
+});
+
+test("a request shows the exact tool and every argument, and tells text from numbers", async () => {
+  const input = { seats: 2, code: "2", note: "Near the door,\nplease", blank: " ", empty: "", when: "2026-12-24", none: null, stops: [{ city: "Harbour" }] };
+  setup({ name: "reserve", parameters: { type: "object" }, requiresApproval: true, execute: () => null }, input);
+  const review = await screen.findByRole("group", { name: "Approve “Reserve”?" });
+  expect(within(review).getByText("reserve").tagName).toBe("CODE");
+  const list = within(review).getByRole("group", { name: "Arguments" });
+  expect(within(list).getAllByRole("term").map(term => [term.textContent, term.nextElementSibling?.textContent])).toEqual([
+    ["seats", "2"], ["code", '"2"'], ["note", "Near the door,\nplease"], ["blank", '" "'], ["empty", '""'], ["when", "2026-12-24"],
+    ["none", "null"], ["stops", JSON.stringify(input.stops, null, 2)],
+  ]);
+});
+
+test("an app's title never hides which tool asks, and a title that fails cannot hide the request", async () => {
+  const tools = { reserve: { title: ({ args }: { args: Record<string, JsonValue> }) => `Book ${JSON.stringify(args.seats)} seats`, icon: <i>seat</i> } };
+  setup({ name: "reserve", parameters: schema, requiresApproval: true, execute: () => null }, valid, false, request, { tools });
+  const review = await screen.findByRole("group", { name: "Approve “Book 2 seats”?" });
+  expect(within(review).getByText("reserve")).toBeTruthy();
+  expect(within(review).getByText("seat")).toBeTruthy();
+  cleanup();
+  setup({ name: "reserve", parameters: schema, requiresApproval: true, execute: () => null }, valid, false, request,
+    { tools: { "*": { title: () => { throw new Error("private"); } } } });
+  expect(await screen.findByRole("group", { name: "Approve “Reserve”?" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
 });
 
 test("a failed decision keeps focus on its button so it can be corrected and retried once", async () => {

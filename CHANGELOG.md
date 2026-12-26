@@ -1,5 +1,40 @@
 # omnichatkit
 
+## 1.5.0
+
+### Minor Changes
+
+- Tool calls, approvals and the thinking line have a new, calmer look. Every chat gets it with this version.
+  
+  **What changes on screen**
+  
+  - Tool calls are lines with an icon, a readable name, the time and a check instead of bordered cards. Calls that follow each other form one **Activity** list, which is open while the agent works and folds when the reply is complete.
+  - `get_weather_data` now reads "Get weather data", and `mcp__github__create_issue` reads "Create issue" with "github" beside it. The details of a call and its approval still show the exact name.
+  - The details of a single call start closed. To open them as before, set `toolCallConfig={{ defaults: { defaultExpanded: true } }}`.
+  - An opened call takes the height it needs instead of scrolling in a fixed box, so calls below it move down when its result arrives.
+  - Failed calls show their error without being opened, and keep the list open. So do results that contain an interface.
+  - Tools with your own renderer look the same as before. They stand outside the list and never fold.
+  - Approvals list the arguments by name instead of as JSON. Approve, edit and reject work as before.
+  - "Thought for 4.0s" now reads "Thought for 4 s".
+  
+  **New settings in `toolCallConfig`**
+  
+  - `tools` sets a title and an icon for each tool, for calls and approvals. A title can use the arguments, such as "Weather in Berlin".
+  - `defaults.activity` can be `"open"` or `"closed"` to stop the list from folding or to keep it folded.
+  - `ToolCallGroup` accepts `active`, and `HITLInterruptBar` accepts `toolCallConfig`, for layouts of your own.
+  
+  **Check these if you use them**
+  
+  - Your own CSS for `[data-slot="oc-tool"]` and `[data-slot="oc-review"]` still applies. The bordered frame is gone, so rules that only changed its color have no effect.
+  - `--oc-tool-surface` now colors the details of an opened call. It had no effect before.
+  - Slots such as `Header` receive the readable name as `title`. Renderers still receive the exact name unless you set a title. `call.toolName` always holds the exact name.
+  - `ToolCallGroup` no longer splits calls by the time they ran.
+  - Tests that look for "Finished 3 tools", "340ms" or the exact tool name on screen need the new texts.
+
+### Patch Changes
+
+- Fixed: the mouse wheel did not scroll the page while the pointer was over a chat or canvas with nothing to scroll, such as a new chat or a chat without a height of its own. Long conversations still keep the page in place at their ends. A canvas or `ScrollArea` that reaches its end now hands the wheel to the page.
+
 ## 1.4.0
 
 ### Minor Changes

@@ -77,8 +77,8 @@ test("review, branch, edit and interrupt a streaming reply", async ({ page }) =>
   const messages = page.getByRole("region", { name: "Messages" });
   const user = page.getByRole("article", { name: "You" });
   const edit = user.getByRole("button", { name: "Edit" });
-  await button("Thought for 4.2s").click();
-  await expect(button("Thought for 4.2s")).toHaveAttribute("aria-expanded", "true");
+  await button("Thought for 4.2 s").click();
+  await expect(button("Thought for 4.2 s")).toHaveAttribute("aria-expanded", "true");
   await expect(messages).toContainText("Compared three sample departures");
   await button("Next branch").press("Enter");
   await expect(messages).toContainText("2 / 2");
@@ -449,7 +449,8 @@ test("binary thinking streams into a separate disclosure before the answer and s
   await expect(button("Comparing connections")).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
   const tagline = page.locator('[data-slot="oc-thinking"]');
-  await expect.poll(() => tagline.evaluate(el => getComputedStyle(el, "::before").animationName)).toBe("none");
+  const star = page.locator('[data-slot="oc-reasoning"][data-state="thinking"] svg').first();
+  await expect.poll(() => star.evaluate(el => getComputedStyle(el).animationName)).toBe("none");
   await expect(page.getByText("Take the express.")).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("answer")));
   await expect(tagline).toHaveCount(0);

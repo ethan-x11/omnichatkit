@@ -48,8 +48,21 @@ export interface ToolGroupSlotProps {
   children: ReactNode;
 }
 
+export interface ToolDisplay {
+  /** Replaces the readable name. A function runs once the arguments are complete. */
+  title?: string | ((props: ToolRendererProps & { args: Record<string, JsonValue> }) => string);
+  /** Decorative. Defaults to an icon that fits the tool's name. */
+  icon?: ReactNode;
+}
+
 export interface ToolCallCustomizationConfig {
-  defaults?: ToolCallDefaults;
+  defaults?: ToolCallDefaults & {
+    /** "auto" shows the steps of a reply while it is written, then folds them. Failed steps and interfaces stay in view.
+     * Defaults to "open" with `defaultExpanded`, which would otherwise open details that nobody sees. */
+    activity?: "auto" | "open" | "closed";
+  };
+  /** Titles and icons in the standard view and in approvals. Takes the same keys as `renderers`. */
+  tools?: Readonly<Record<string, ToolDisplay>>;
   /** Exact names, namespace prefixes ending in :*, or a global *. */
   renderers?: ToolRendererRegistry;
   slots?: {
@@ -68,15 +81,15 @@ export function rendererProps(call: ToolCallRecord, title = call.toolName): Tool
   return { call, title, status: call.status, args: call.args, output: call.output };
 }
 
-export function resolveRenderer(name: string, config: ToolCallCustomizationConfig) {
-  if (config.renderToolCall) return config.renderToolCall;
-  const registry = config.renderers;
-  if (!registry) return;
-  if (Object.hasOwn(registry, name)) return registry[name];
+/** Entries for a tool: its exact name, then the longest namespace prefix, then *. */
+export function configured<T>(registry: Readonly<Record<string, T>> | undefined, name: string) {
+  if (!registry) return [];
+  const keys = [name];
   // Walk namespace boundaries from right to left, independent of registration order.
-  for (let i = name.lastIndexOf(":"); i > 0; i = name.lastIndexOf(":", i - 1)) {
-    const key = name.slice(0, i + 1) + "*";
-    if (Object.hasOwn(registry, key)) return registry[key];
-  }
-  return Object.hasOwn(registry, "*") ? registry["*"] : undefined;
+  for (let i = name.lastIndexOf(":"); i > 0; i = name.lastIndexOf(":", i - 1)) keys.push(name.slice(0, i + 1) + "*");
+  return [...keys, "*"].filter(key => Object.hasOwn(registry, key)).map(key => registry[key]);
+}
+
+export function resolveRenderer(name: string, config: ToolCallCustomizationConfig) {
+  return config.renderToolCall ?? configured(config.renderers, name)[0];
 }

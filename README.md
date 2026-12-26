@@ -6,7 +6,7 @@ It is protocol-agnostic and enterprise-ready, featuring streaming Markdown, reas
 
 **[Try the live demo](https://omnichatkit.vercel.app)** in your browser.
 
-![Version 1.4.0](https://img.shields.io/badge/version-1.4.0-blue)
+![Version 1.5.0](https://img.shields.io/badge/version-1.5.0-blue)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)
 ![Node >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen)
 ![React ^19.2.0](https://img.shields.io/badge/react-%5E19.2.0-61dafb)
@@ -27,7 +27,7 @@ It is protocol-agnostic and enterprise-ready, featuring streaming Markdown, reas
 | **Streaming & Branching Chat** | 16 ms RAF-coalesced streaming, memoized sanitized GFM Markdown (zero `rehype-raw`), `<think>` & structured reasoning blocks, message edit/regenerate sibling branches, auto-virtualization above 100 messages, file attachments, and optional Web Speech `VoiceInput`                                             |
 | **4 Protocol Adapters**        | First-class React-free transports for **AG-UI** (SSE), **A2A v1.0** (`X-A2A-Extensions` + `application/a2ui+json`), **MCP** (`a2ui://` + `_meta["org.a2ui/ui"]`), and **Classic** (Vercel AI SDK UI Stream + declarative `chatApiSchema`), plus custom `TransportAdapter` support                                 |
 | **Complete A2UI v1.0 Runtime** | Precompiled CSP-safe standalone Ajv validators (zero runtime `eval`), RFC 6901 reactive `SurfaceDataModel`, all 18 Basic Catalog components, all 15 Basic functions, ReDoS AST regex guard, `defineCatalog()` multi-catalog mixing, and `<A2UICanvas />` (`inline`, `docked`, `modal`, `tabs`)                    |
-| **Enterprise Tools & HITL**    | Streaming partial-JSON argument viewer, parallel `<ToolCallGroup />`, 4-level custom tool renderer precedence wrapped in `<ToolCallErrorBoundary />`, browser tools via `useToolAction` (Standard Schema / Zod / JSON Schema), and approve / edit-args / reject HITL interrupts with SHA-256 `AuditEvent`s        |
+| **Enterprise Tools & HITL**    | Streaming partial-JSON argument viewer, tool calls as one **Activity** list with your own titles and icons, 4-level custom tool renderer precedence wrapped in `<ToolCallErrorBoundary />`, browser tools via `useToolAction` (Standard Schema / Zod / JSON Schema), and approve / edit-args / reject HITL interrupts with SHA-256 `AuditEvent`s |
 | **Scoped OKLCH & Motion**      | 23+ shadcn-style primitives scoped inside `@layer omnichat` & `[data-omnichat-root]` (zero global CSS resets), Light / Dark / High-Contrast OKLCH themes with `{ accentHue, accentChroma }` seed derivation + Culori sRGB fallbacks, and GPU-composited `LazyMotion` springs with `prefers-reduced-motion` parity |
 | **Sessions & Model Control**   | Ephemeral `disabled`, in-memory `memory`, and REST `api` session adapters with lazy draft creation, 5-session LRU cache, `Idempotency-Key`, and ETag `412` conflict resolution; dynamic or static model discovery with `mapReasoning`                                                                             |
 | **Edge Server Proxy**          | Web Standard Fetch / Hono v4 `createOmniChatHandler` with CORS allowlists, `authenticate` + signed HS256 `X-Identity-Signature`, `rateLimit`, payload/model/A2UI validation, `resolveUpstream` secret isolation, abort-propagating SSE relay, per-session `MacroExpander`, and `createInferenceFormatAdapter`     |
@@ -222,6 +222,7 @@ See [Add your brand and text](docs/guides/06-customization-and-headless.md#add-y
 | Receive the whole answer at once instead of streaming     | [`streaming={false}`](docs/guides/01-getting-started.md#choose-streaming-or-complete-replies)                                                                                                |
 | Attach files or dictate messages                          | [`acceptedFileTypes`](docs/guides/03-sessions-and-models.md#accept-attachments) and [`voiceInput`](docs/guides/03-sessions-and-models.md#add-voice-input)                                    |
 | Register client tools and gate actions with HITL approval | [`useToolAction` with `requiresApproval`](docs/guides/04-tools-and-approvals.md#run-tools-and-ask-for-approval)                                                                              |
+| Set titles and icons for tool calls                       | [`toolCallConfig`](docs/guides/04-tools-and-approvals.md#show-tool-calls-in-the-chat)                                                                                                        |
 | Observe telemetry, audit records, or redact persisted PII | [`middleware` and `telemetry`](docs/guides/06-customization-and-headless.md#observe-and-change-requests) & [`onBeforePersist`](docs/guides/06-customization-and-headless.md#mask-saved-text) |
 
 Use [OKLCH theme tokens and accent seeds](docs/guides/02-layouts-and-theming.md#theming) for colors and contrast, or [replace individual UI slots](docs/guides/06-customization-and-headless.md#replace-parts-of-the-chat) to match your design system.
@@ -373,7 +374,7 @@ Every subpath ships ESM, CommonJS, and TypeScript declarations, enforced by `pub
 
 | Import                           | Runtime boundary        | Gzipped budget | Contents                                                                                       |
 | ---------------------------------- | ------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `omnichatkit`                    | `"use client"`          | `<= 221 KB`    | `<OmniChat />`, `<OmniChatProvider />`, feature managers, tool/HITL views, and React hooks     |
+| `omnichatkit`                    | `"use client"`          | `<= 223 KB`    | `<OmniChat />`, `<OmniChatProvider />`, feature managers, tool/HITL views, and React hooks     |
 | `omnichatkit/core`               | Universal (RSC / Edge)  | `<= 18 KB`     | Scoped vanilla store, branching reducers, stream router, session adapters, models, telemetry   |
 | `omnichatkit/a2ui`               | Universal (RSC / Edge)  | `<= 40 KB`     | Precompiled v1.0 Ajv validators, `A2UIMessageProcessor`, `CatalogRegistry`, `SurfaceDataModel` |
 | `omnichatkit/a2ui/catalog-basic` | `"use client"`          | `<= 88 KB`     | `basicCatalog`, `BasicCatalogContext`, and all 18 Basic Catalog React components               |

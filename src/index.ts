@@ -19,10 +19,10 @@ export { ChatManager, MessageList, MessageItem, ReasoningBlock, Composer, type C
 export { useToolAction, useToolCalls, useHITL, useInterrupts, type ToolActionDefinition } from "./hooks";
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- Preserve the v1 hook name during migration.
 export { useAGUIAction } from "./hooks/use-tool-action";
-export { HITLInterruptBar } from "./components/tools/interrupt-bar";
+export { HITLInterruptBar, type HITLInterruptBarProps } from "./components/tools/interrupt-bar";
 export { ToolCallView, ToolCallContainer, type ToolCallViewProps, type ToolCallContainerProps } from "./components/tools";
 export type {
-  ToolCallCustomizationConfig, ToolCallDefaults, ToolRendererComponent, ToolRendererProps, ToolRendererRegistry,
+  ToolCallCustomizationConfig, ToolCallDefaults, ToolDisplay, ToolRendererComponent, ToolRendererProps, ToolRendererRegistry,
   ToolHeaderSlotProps, ToolStatusSlotProps, ToolArgsSlotProps, ToolOutputSlotProps, ToolApprovalSlotProps, ToolGroupSlotProps,
 } from "./components/tools/customization";
 export { ToolCallGroup, type ToolCallGroupProps } from "./components/tools/group";

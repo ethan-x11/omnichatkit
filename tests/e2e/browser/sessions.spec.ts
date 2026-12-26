@@ -139,6 +139,7 @@ for (const parts of [false, true]) {
     await expect(page.getByText("Doors open on the left")).toBeVisible();
     // The restored form still asks the agent for its price.
     await expect(page.getByText("Fare ¥9,000")).toBeVisible();
+    await replies(page).first().getByRole("button", { name: /^Find departures/ }).click();
     await expect(replies(page).first().getByRole("cell", { name: "Hikari 503" })).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
 

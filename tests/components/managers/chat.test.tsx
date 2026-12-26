@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { ChatManager, Composer, MessageItem, OmniChatProvider, useChatStore, useToolAction, type ChatManagerProps } from "../../../src";
+import { ChatManager, Composer, MessageItem, OmniChatProvider, ReasoningBlock, useChatStore, useToolAction, type ChatManagerProps } from "../../../src";
 import { createOmniChatStore, getActiveThread, type ModelDefinition, type TransportAdapter, type TransportSendRequest } from "../../../src/core";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -270,13 +270,23 @@ test("whole component replacements can delegate to standalone components and pre
   expect(screen.getByPlaceholderText("Custom prompt").className).toBe("prompt");
 });
 
+test("the thinking line rounds its time to what a reader needs", () => {
+  const part = { type: "reasoning", id: "r", text: "Compared two trains", status: "complete", startedAtMs: 0 } as const;
+  const view = render(<ReasoningBlock part={{ ...part, durationMs: null }} />);
+  expect(button("Thought")).toBeTruthy();
+  for (const [durationMs, name] of [[0, "a moment"], [999.6, "a moment"], [1000, "1 s"], [4040, "4 s"], [75_000, "1 min 15 s"]] as const) {
+    view.rerender(<ReasoningBlock part={{ ...part, durationMs }} />);
+    expect(button("Thought for " + name)).toBeTruthy();
+  }
+});
+
 test("editing and regenerating fork the active thread without leaking hidden reasoning or later turns", async () => {
   const { requests, thread, customize } = setup();
   submit("First");
   await screen.findByText("Answer 1");
   expect(requests[0]?.streaming).toBeUndefined();
   customize({ streaming: false });
-  const thought = button(/Thought for \d+\.\ds/);
+  const thought = button(/^Thought for (a moment|[\d.]+ s)/);
   expect(thought.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(thought);
   expect(thought.getAttribute("aria-expanded")).toBe("true");

@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Pencil, RefreshCw } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Pencil, RefreshCw, Sparkle } from "lucide-react";
 import { Suspense, useContext, useEffect, useId, useState } from "react";
 import { getSiblingInfo } from "../../core/branching/branches";
 import type { MessagePart } from "../../core/state/types";
@@ -12,6 +12,7 @@ import { A2UICanvas } from "../a2ui-canvas";
 import type { MessageItemProps } from "../customization";
 import { ToolCallErrorBoundary } from "../provider/boundaries";
 import { ToolCallGroup } from "../tools/group";
+import { formatDuration } from "../tools/names";
 import { AttachmentCard } from "./attachment";
 import { ChatOptionsContext } from "./options";
 import { startTurn, textOf } from "./turn";
@@ -40,11 +41,12 @@ function thinkingLabel(text: string) {
 export function ReasoningBlock({ part, className }: { part: Reasoning; className?: string | undefined }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
-  return <div className={className} data-slot="oc-reasoning">
+  return <div className={className} data-slot="oc-reasoning" data-state={part.status}>
     <Button variant="borderless" aria-controls={id} aria-expanded={expanded} onClick={() => { setExpanded(!expanded); }}>
+      <Sparkle size={16} fill="currentColor" aria-hidden />
       {part.status === "thinking" ? <span data-slot="oc-thinking">{thinkingLabel(part.text)}</span> :
-        part.durationMs === null ? "Thought" : "Thought for " + (part.durationMs / 1000).toFixed(1) + "s"}
-      <ChevronDown size={15} aria-hidden />
+        part.durationMs === null ? "Thought" : "Thought for " + (part.durationMs < 1000 ? "a moment" : formatDuration(part.durationMs))}
+      <ChevronRight size={14} aria-hidden />
     </Button>
     <MotionAccordion id={id} open={expanded}><div data-slot="oc-message-text">{part.text}</div></MotionAccordion>
   </div>;
@@ -129,7 +131,7 @@ export function MessageItem({ messageId, components = {}, classNames: names = {}
               if (!call) break;
               calls.push(call);
             }
-            const panels = <ToolCallGroup calls={calls} config={{
+            const panels = <ToolCallGroup calls={calls} active={pending} config={{
               ...(options.toolRenderers && { renderers: options.toolRenderers }), ...toolCallConfig,
             }} />;
             return ToolActivity ? <ToolCallErrorBoundary key={part.id} fallback={panels} resetKey={ToolActivity}>

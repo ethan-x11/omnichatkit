@@ -74,7 +74,11 @@ export function AutoScroll({ children, jumpLabel = "Jump to latest", showJumpLab
       else follow();
     }, { root: el, rootMargin: `0px 0px ${String(threshold)}px` });
     if (anchor) anchor.observe(el.lastElementChild);
-    const resize = typeof ResizeObserver !== "undefined" && new ResizeObserver(follow);
+    const resize = typeof ResizeObserver !== "undefined" && new ResizeObserver(() => {
+      // Messages hold the wheel only while they can scroll. Otherwise the page would stand still under the pointer.
+      el.toggleAttribute("data-scrolls", el.scrollHeight > el.clientHeight + 1);
+      follow();
+    });
     if (resize) {
       resize.observe(el);
       resize.observe(el.firstElementChild);

@@ -146,7 +146,7 @@ For finer control, override the semantic or component CSS variables. Because the
 | `--oc-accent`, `--oc-accent-hover`, `--oc-accent-active`, `--oc-accent-subtle`, `--oc-accent-fg` | Primary actions and selection |
 | `--oc-success`, `--oc-warning`, `--oc-destructive` | Status colors |
 | `--oc-bubble-user-bg`, `--oc-bubble-assistant-bg` | Message backgrounds |
-| `--oc-tool-surface`, `--oc-reasoning-surface` | Tool and reasoning backgrounds |
+| `--oc-tool-surface`, `--oc-reasoning-surface` | Backgrounds of opened tool calls and reasoning |
 | `--oc-a2ui-card-bg`, `--oc-a2ui-border`, `--oc-a2ui-card-radius` and others | A2UI surfaces. See [all A2UI variables](14-a2ui-basic-catalog.md#style-basic-components) |
 
 Every rendered element also carries a stable `data-slot` attribute, such as `[data-slot="oc-button"]`, for targeted CSS rules. See the component reference guides for the slot name of each component.

@@ -46,6 +46,13 @@ const transport: TransportAdapter = {
     } else if (prompt === "Fail") {
       yield { type: "text-delta", partId: "partial", delta: "Checking the" };
       throw new Error("Timetable unavailable");
+    } else if (prompt === "Compare") {
+      for (const id of ["fares", "seats", "platforms", "delays", "weather", "hotels"]) {
+        yield { type: "tool-call", payload: { type: "input-available", toolCallId: runId + id, toolName: id, input: {} } };
+        yield { type: "tool-call", payload: { type: "output-available", toolCallId: runId + id, output: "Done" } };
+      }
+      yield { type: "text-delta", partId: "answer", delta: Array.from({ length: 60 }, (_, i) => `Option ${String(i + 1)} is direct.`).join("\n\n") };
+      await step();
     } else {
       await step();
       yield { type: "reasoning-delta", delta: "Comparing the morning trains." };

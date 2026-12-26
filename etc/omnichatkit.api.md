@@ -601,7 +601,12 @@ interface HITLInterrupt {
 }
 
 // @public
-export function HITLInterruptBar(): JSX.Element[];
+export function HITLInterruptBar(input?: HITLInterruptBarProps): JSX.Element[];
+
+// @public (undocumented)
+export interface HITLInterruptBarProps {
+    toolCallConfig?: ToolCallCustomizationConfig | undefined;
+}
 
 // @public (undocumented)
 type InputProps = FieldProps<"input">;
@@ -1810,7 +1815,9 @@ export interface ToolCallContainerProps extends ToolCallViewProps {
 // @public (undocumented)
 export interface ToolCallCustomizationConfig {
     // (undocumented)
-    defaults?: ToolCallDefaults;
+    defaults?: ToolCallDefaults & {
+        activity?: "auto" | "open" | "closed";
+    };
     renderers?: ToolRendererRegistry;
     renderToolCall?: (props: ToolRendererProps<unknown, unknown>) => ReactNode;
     // (undocumented)
@@ -1822,6 +1829,7 @@ export interface ToolCallCustomizationConfig {
         ApprovalBar?: ComponentType<ToolApprovalSlotProps>;
         GroupContainer?: ComponentType<ToolGroupSlotProps>;
     };
+    tools?: Readonly<Record<string, ToolDisplay>>;
 }
 
 // @public (undocumented)
@@ -1879,10 +1887,11 @@ type ToolCallEvent = {
 };
 
 // @public
-export function ToolCallGroup(input: ToolCallGroupProps): (JSX.Element | null)[];
+export function ToolCallGroup(input: ToolCallGroupProps): JSX.Element[];
 
 // @public (undocumented)
 export interface ToolCallGroupProps extends SurfaceOptions {
+    active?: boolean | undefined;
     calls: readonly ToolCallRecord[];
     // (undocumented)
     config?: ToolCallCustomizationConfig;
@@ -1918,6 +1927,14 @@ export interface ToolCallViewProps extends SurfaceOptions, ToolCallDefaults {
     // (undocumented)
     call: ToolCallRecord;
     title?: string;
+}
+
+// @public (undocumented)
+export interface ToolDisplay {
+    icon?: ReactNode;
+    title?: string | ((props: ToolRendererProps & {
+        args: Record<string, JsonValue>;
+    }) => string);
 }
 
 // @public (undocumented)

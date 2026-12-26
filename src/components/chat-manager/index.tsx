@@ -106,7 +106,7 @@ export function ChatManager({ components = {}, classNames = {}, showEditLabel = 
       <List {...custom} {...{ welcome, assistantName, userName, assistantAvatar, userAvatar }}
         showEditLabel={showEditLabel} showToolCalls={showToolCalls} showSurfaces={showSurfaces}
         toolCallConfig={toolCallConfig} showJumpLabel={showJumpLabel} showReasoningAfterGeneration={showReasoningAfterGeneration} />
-      <HITLInterruptBar />
+      <HITLInterruptBar toolCallConfig={toolCallConfig} />
       <Input {...custom} {...composer} />
       {disclaimer && <div data-slot="oc-disclaimer" className={classNames.disclaimer}>{disclaimer}</div>}
     </div>

@@ -42,6 +42,7 @@ test("a JSON result from an AG-UI server tool is a table that scrolls inside its
   await send(page, "Timetable");
   const reply = replies(page).last();
   await expect(reply).toContainText("Two trains leave soon.");
+  await reply.getByRole("button", { name: /^Find departures/ }).click();
   const table = reply.getByRole("group", { name: "Table results" });
   await expect(table.getByRole("columnheader")).toHaveText(["train", "departure", "arrival", "platform", "destination", "operator"]);
   await expect(table.getByRole("row").nth(1).getByRole("cell")).toHaveText(

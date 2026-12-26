@@ -7,6 +7,8 @@ Register browser-executable tools with JSON Schema or Standard Schema validation
 ## Contents
 
 - [Run tools and ask for approval](#run-tools-and-ask-for-approval)
+- [Show tool calls in the chat](#show-tool-calls-in-the-chat)
+- [Replace the view of a tool](#replace-the-view-of-a-tool)
 
 ## Run tools and ask for approval
 
@@ -46,11 +48,51 @@ export function BookingChat() {
 }
 ```
 
-`ChatManager` automatically displays pending approvals above the composer. If you build a custom layout without `ChatManager`, mount [`HITLInterruptBar`](10-chat-components.md#hitlinterruptbar) directly.
+`ChatManager` automatically displays pending approvals above the composer. Each one shows a readable title, the exact tool name and every argument. If you build a custom layout without `ChatManager`, mount [`HITLInterruptBar`](10-chat-components.md#hitlinterruptbar) directly.
 
-Tools that run on your server stream into the conversation alongside their arguments and results. Send a result for each server tool call; without one, the call stays in the "Running" state.
+Tools that run on your server stream into the conversation alongside their arguments and results. Send a result for each server tool call; without one, the call keeps its spinner.
 
-The tool card picks a view that fits the result:
+## Show tool calls in the chat
+
+Each tool call is one line with an icon, a readable name, the time it took and its status. Calls that follow each other form a list under an **Activity** header:
+
+- The list is open while the agent works and folds to its header when the reply is complete. It stays open if someone uses it or has scrolled up to read.
+- A failed call shows its error and keeps the list open. So does a result that contains an A2UI surface.
+- Selecting a line opens the exact tool name, the arguments and the result.
+
+Names come from the tool: `get_weather_data` reads "Get weather data", and `mcp__github__create_issue` reads "Create issue" with "github" beside it. Use `toolCallConfig` to set your own titles and icons, or to change how the list behaves:
+
+```tsx
+import { OmniChat, type ToolCallCustomizationConfig } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+const toolCallConfig: ToolCallCustomizationConfig = {
+  tools: {
+    lookupTrain: { title: ({ args }) => `Trains to ${String(args.city)}`, icon: "🚆" },
+    "calendar:*": { icon: "📅" },
+  },
+  defaults: { activity: "open" },
+};
+
+export function ChatWithToolTitles() {
+  return <OmniChat transport={transport} toolCallConfig={toolCallConfig} />;
+}
+```
+
+A key in `tools` can be an exact tool name, a namespace prefix such as `calendar:*`, or `*` for all other tools. A `title` function runs once the arguments are complete. Approvals use the same titles and icons, and always show the exact tool name as well.
+
+| `defaults` | Default | Effect |
+| --- | --- | --- |
+| `activity` | `"auto"` | `"open"` never folds the list. `"closed"` keeps it folded until someone opens it |
+| `defaultExpanded` | `false` | `true` opens the details of every call, and keeps the list open unless you set `activity` |
+| `showRawArguments` | `true` | `false` leaves out the arguments |
+| `showExecutionDuration` | `true` | `false` leaves out the times |
+| `maxPreviewBytes` | `32768` | Longer arguments show a shortened preview first |
+
+Hide tool calls with `showToolCalls={false}`. Client tools, approvals and A2UI surfaces from tool results continue to work.
+
+The details show each result in a view that fits it:
 
 | Result | Shown as |
 | --- | --- |
@@ -59,9 +101,11 @@ The tool card picks a view that fits the result:
 | Any other list or object | Collapsible JSON tree |
 | Other text | Text with basic Markdown formatting |
 
-AG-UI sends every result as a string, so the card also reads JSON lists and objects from strings. A string stays text if it holds a number that JavaScript would round, such as a 19-digit ID, so send long IDs as strings to get a table. To show A2UI messages from a result as a surface, set the [`a2ui` prop](05-a2ui-surfaces.md#display-a-tool-result-as-a2ui).
+AG-UI sends every result as a string, so the details also read JSON lists and objects from strings. A string stays text if it holds a number that JavaScript would round, such as a 19-digit ID, so send long IDs as strings to get a table. To show A2UI messages from a result as a surface, set the [`a2ui` prop](05-a2ui-surfaces.md#display-a-tool-result-as-a2ui).
 
-Hide tool call cards with `showToolCalls={false}`—client tools, approvals and A2UI tool-result surfaces continue to operate normally. To replace the visual presentation of specific tools, register renderers by tool name with `toolRenderers` (or use `toolCallConfig` on [`ToolCallContainer`](10-chat-components.md#toolcallcontainer) for full 4-level customization including slot overrides and `renderToolCall`).
+## Replace the view of a tool
+
+To draw a tool yourself, register a renderer by tool name with `toolRenderers`. It shows in full outside the list and never folds. `toolCallConfig` also accepts `renderers`, a `renderToolCall` function for every tool, and `slots` that replace single parts of the standard view. See [`ToolCallContainer`](10-chat-components.md#toolcallcontainer).
 
 ```tsx
 import { OmniChat, type ToolRendererRegistry } from "omnichatkit";
@@ -79,7 +123,7 @@ export function ChatWithToolRenderer() {
 }
 ```
 
-A renderer key can be an exact tool name, a namespace prefix such as `calendar:*`, or `*` as a fallback for all other tools. Every custom renderer is isolated inside `ToolCallErrorBoundary`, so if it throws at runtime, the standard tool view renders instead. A renderer receives `output` exactly as the server sent it. With AG-UI that is a string, so call `JSON.parse` on it if your tool returns JSON.
+Renderer keys follow the same rules as `tools`. A renderer receives your title as `title`, or the exact tool name if you set none. Every custom renderer is isolated inside `ToolCallErrorBoundary`, so if it throws at runtime, the standard tool view renders instead. A renderer receives `output` exactly as the server sent it. With AG-UI that is a string, so call `JSON.parse` on it if your tool returns JSON.
 
 ## Related guides
 

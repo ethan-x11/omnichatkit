@@ -199,7 +199,6 @@
     min-width: 0;
     min-height: 0;
     overflow: auto;
-    overscroll-behavior: contain;
   }
 
   [data-omnichat-root] [data-slot="oc-canvas-handle"] {
@@ -651,9 +650,12 @@
   [data-omnichat-root] :is([data-slot="oc-command-list"], [data-slot="oc-scroll-area"]) {
     min-width: 0;
     overflow: auto;
-    overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: var(--oc-border) transparent;
+  }
+
+  [data-omnichat-root] [data-slot="oc-command-list"] {
+    overscroll-behavior: contain;
   }
 
   [data-omnichat-root] [data-slot="oc-command-list"] {
@@ -791,9 +793,12 @@
 
   [data-omnichat-root] [data-slot="oc-viewport"] {
     overflow-y: auto;
-    overscroll-behavior: contain;
     overflow-anchor: none;
     scroll-behavior: auto;
+  }
+
+  [data-omnichat-root] [data-slot="oc-viewport"][data-scrolls] {
+    overscroll-behavior: contain;
   }
 
   [data-omnichat-root] [data-slot="oc-viewport"]> :first-child {
@@ -881,12 +886,45 @@
     background: var(--oc-bg);
     border: 1px solid var(--oc-border);
     border-radius: .875rem;
+    font-size: .875rem;
+    line-height: 1.25rem;
     overflow-wrap: anywhere;
   }
 
-  [data-omnichat-root] [data-slot="oc-review"] :is(pre, textarea) {
-    white-space: pre-wrap;
+  [data-omnichat-root] [data-slot="oc-review-header"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: .625rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-review-header"]>code {
+    grid-column: 2;
+  }
+
+  [data-omnichat-root] [data-slot="oc-review"] textarea {
     font-family: ui-monospace, monospace;
+  }
+
+  [data-omnichat-root] [data-slot="oc-review"] dl {
+    display: grid;
+    grid-template-columns: minmax(auto, max-content) minmax(0, 1fr);
+    gap: .25rem 1rem;
+    margin: 0;
+  }
+
+  [data-omnichat-root] [data-slot="oc-review"] dl>div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  [data-omnichat-root] [data-slot="oc-review"] dt {
+    color: var(--oc-fg-muted);
+  }
+
+  [data-omnichat-root] [data-slot="oc-review"] dd {
+    margin: 0;
+    white-space: pre-wrap;
   }
 
   [data-omnichat-root] [data-slot="oc-review"]>div:last-child {
@@ -899,13 +937,17 @@
     color: var(--oc-destructive);
   }
 
+  [data-omnichat-root] [data-slot="oc-tool-activity"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .375rem;
+  }
+
   [data-omnichat-root] [data-slot="oc-tool"] {
     min-width: 0;
     color: var(--oc-fg);
-    background: var(--oc-bg);
-    border: 1px solid var(--oc-border);
-    border-radius: .875rem;
     font-size: .875rem;
+    line-height: 1.25rem;
     overflow-wrap: anywhere;
   }
 
@@ -925,125 +967,150 @@
   }
 
   [data-omnichat-root] [data-slot="oc-tool-header"] {
+    position: relative;
     display: flex;
     width: 100%;
-    align-items: center;
-    gap: .5rem;
-    padding: .875rem;
-    border-radius: inherit;
-    font-size: .8125rem;
+    gap: .625rem;
+    padding: .375rem;
+    border-radius: .5rem;
+    font: inherit;
     color: var(--oc-fg-muted);
+  }
+
+  /* The list hides what leaves its frame while it folds. */
+  [data-omnichat-root] [data-slot="oc-tool"] [data-slot="oc-tool-header"]:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    [data-omnichat-root] [data-slot="oc-tool-header"]:hover {
+      background: color-mix(in oklch, var(--oc-fg) 6%, transparent);
+    }
   }
 
   [data-omnichat-root] [data-slot="oc-tool-header"] strong {
+    min-width: 0;
     color: var(--oc-fg);
-    flex: auto;
-    font-size: .9375rem;
+    font-weight: 500;
   }
 
-  /* A name that leaves no room moves the status and duration below it, so neither breaks inside a word. */
-  [data-omnichat-root] :is([data-slot="oc-tool-title"], [data-slot="oc-tool-status"]) {
-    display: flex;
-    align-items: center;
-    column-gap: .5rem;
+  [data-omnichat-root] [data-slot="oc-tool-icon"] {
+    color: var(--oc-fg-muted);
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: 1rem;
+    block-size: 1.25rem;
   }
 
+  /* The accent alone is too dark for a small mark in dark themes. */
+  [data-omnichat-root] :is([data-slot="oc-tool"]:not([data-state])>[data-slot="oc-tool-header"]>[data-slot="oc-tool-icon"], [data-slot="oc-reasoning"][data-state="thinking"] svg:first-child) {
+    color: color-mix(in oklch, var(--oc-accent) 70%, var(--oc-fg));
+  }
+
+  /* A name that leaves no room moves the time and status below it, so neither breaks inside a word. */
   [data-omnichat-root] [data-slot="oc-tool-title"] {
+    display: flex;
     flex: 1;
     flex-wrap: wrap;
+    column-gap: .75rem;
     min-width: 0;
   }
 
-  [data-omnichat-root] [data-slot="oc-tool-status"] {
-    overflow-wrap: normal;
+  [data-omnichat-root] [data-slot="oc-tool-heading"] {
+    display: flex;
+    flex: auto;
+    align-items: center;
+    gap: .375rem;
+    min-width: 0;
   }
 
-  [data-omnichat-root] [data-slot="oc-tool-header"] svg {
+  [data-omnichat-root] :is([data-slot="oc-tool-heading"], [data-slot="oc-tool-status"], [data-slot="oc-reasoning"]) svg {
     flex: none;
   }
 
-  [data-omnichat-root] [data-slot="oc-tool-header"][aria-expanded="false"] svg:last-child {
-    transform: rotate(-90deg);
+  [data-omnichat-root] :is([data-slot="oc-tool-header"], [data-slot="oc-reasoning"]>button)[aria-expanded="true"] .lucide-chevron-right {
+    transform: rotate(90deg);
   }
 
-  [data-omnichat-root] [data-slot="oc-tool-summary"] span {
+  [data-omnichat-root] :is([data-slot="oc-tool-header"], [data-slot="oc-reasoning"]>button)[aria-expanded="false"]:dir(rtl) .lucide-chevron-right {
+    transform: scaleX(-1);
+  }
+
+  /* The arrow follows the last word of a summary that takes several lines. */
+  [data-omnichat-root] [data-slot="oc-tool-summary"]>[data-slot="oc-tool-heading"] {
     display: block;
-    font-size: .8125rem;
-    font-weight: 400;
-    color: var(--oc-fg-muted);
+  }
+
+  [data-omnichat-root] [data-slot="oc-tool-summary"] svg {
+    display: inline;
+    vertical-align: middle;
+    margin-inline-start: .25rem;
+  }
+
+  [data-omnichat-root] [data-slot="oc-tool-status"] {
+    display: flex;
+    gap: .625rem;
+    white-space: nowrap;
+  }
+
+  [data-omnichat-root] [data-slot="oc-tool-status"]>:last-child {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+  }
+
+  [data-omnichat-root] :is([data-slot="oc-tool-duration"], [data-slot="oc-tool-summary"]) {
     font-variant-numeric: tabular-nums;
   }
 
   [data-omnichat-root] [data-slot="oc-tool-list"] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: .5rem;
-    padding: .75rem;
-    max-block-size: min(35rem, 75dvh);
-    overflow: auto;
-    border-top: 1px solid var(--oc-border);
-    background: var(--oc-surface);
-    border-radius: 0 0 .875rem .875rem;
+    margin-inline-start: .875rem;
+    padding-inline-start: .5rem;
+    border-inline-start: 1px solid var(--oc-border);
   }
 
-  /* Keep sibling rows stationary when streaming results replace pending content. */
-  [data-omnichat-root] [data-slot="oc-tool-list"]>[data-slot="oc-tool"]>[data-slot="oc-tool-header"] {
-    block-size: 3.5rem;
-    padding: .625rem;
-  }
-
-  [data-omnichat-root] [data-slot="oc-tool-list"] [data-slot="oc-tool-header"] strong {
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  [data-omnichat-root] [data-slot="oc-tool-list"]>[data-slot="oc-tool"]>[data-slot="oc-tool-header"]+div {
-    block-size: min(19rem, 46dvh);
-    overflow: auto;
-  }
-
-  [data-omnichat-root] [data-slot="oc-tool-list"] [data-slot="oc-tool-section"] {
-    padding: .5rem .75rem;
-  }
-
-  [data-omnichat-root] [data-slot="oc-tool-list"] [data-slot="oc-tool-label"] {
-    margin-bottom: .25rem;
-  }
-
-  [data-omnichat-root] [data-slot="oc-tool-list"] [data-slot="oc-tool-code"],
-  [data-omnichat-root] [data-slot="oc-tool-list"] [data-slot="oc-tool-table"] :is(th, td) {
-    padding-block: .25rem;
-  }
-
-  [data-omnichat-root] [data-state="output-available"]>[data-slot="oc-tool-header"] svg:first-child {
+  [data-omnichat-root] [data-state="output-available"]>[data-slot="oc-tool-header"] [data-slot="oc-tool-status"] svg {
     color: var(--oc-success);
   }
 
-  [data-omnichat-root] [data-state="output-error"]>[data-slot="oc-tool-header"] svg:first-child,
-  [data-omnichat-root] [data-slot="oc-tool-section"][role="alert"] {
+  [data-omnichat-root] [data-state="output-error"]>[data-slot="oc-tool-header"] [data-slot="oc-tool-status"]>:last-child,
+  [data-omnichat-root] [data-slot="oc-tool-section"][data-error] {
     color: var(--oc-destructive);
   }
 
-  [data-omnichat-root] [data-slot="oc-tool-duration"] {
-    flex: none;
-    padding: .125rem .5rem;
-    border-radius: 1rem;
-    background: var(--oc-surface);
-    font-variant-numeric: tabular-nums;
+  [data-omnichat-root] [data-slot="oc-tool-section"][data-error] {
+    padding: 0 .375rem .375rem 2rem;
   }
 
-  [data-omnichat-root] [data-slot="oc-tool-section"] {
-    border-top: 1px solid var(--oc-border);
-    padding: .875rem;
+  /* An open step shows the whole error. */
+  [data-omnichat-root] [data-slot="oc-tool-section"][data-error]:has(+ [hidden]) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  [data-omnichat-root] [data-slot="oc-tool-details"]:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+    margin: .125rem .375rem .5rem;
+    padding: .75rem;
+    border-radius: .625rem;
+    background: var(--oc-tool-surface);
+  }
+
+  [data-omnichat-root] [data-slot="oc-tool-name"] {
+    font: .75rem/1.25rem ui-monospace, Consolas, monospace;
+    color: var(--oc-fg-muted);
   }
 
   [data-omnichat-root] [data-slot="oc-tool-label"] {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: .5rem;
+    margin-bottom: .25rem;
     color: var(--oc-fg-muted);
     font-weight: 600;
     font-size: .8125rem;
@@ -2235,10 +2302,18 @@
   [data-omnichat-root] [data-slot="oc-reasoning"] {
     color: var(--oc-fg-muted);
     font-size: .875rem;
+    line-height: 1.25rem;
   }
 
   [data-omnichat-root] [data-slot="oc-reasoning"] button {
     max-width: 100%;
+    margin-inline-start: -1px;
+    column-gap: .625rem;
+    text-align: start;
+  }
+
+  [data-omnichat-root] [data-slot="oc-reasoning"] svg:last-child {
+    margin-inline-start: -.25rem;
   }
 
   [data-omnichat-root] [data-slot="oc-thinking"] {
@@ -2250,19 +2325,12 @@
     text-align: start;
   }
 
-  [data-omnichat-root] [data-slot="oc-thinking"]::before {
-    content: "";
-    display: inline-block;
-    width: 1.125rem;
-    height: 1.125rem;
-    margin-inline-end: .625rem;
-    vertical-align: -.2em;
-    background: var(--oc-accent);
-    clip-path: polygon(50% 0, 63% 36%, 100% 50%, 63% 64%, 50% 100%, 37% 64%, 0 50%, 37% 36%);
+  [data-omnichat-root] [data-slot="oc-reasoning"] svg {
+    color: var(--oc-fg-muted);
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    [data-omnichat-root] [data-slot="oc-auto-scroll"]:is([data-motion="fluid"], [data-motion="snappy"]) [data-slot="oc-thinking"]::before {
+    [data-omnichat-root] [data-slot="oc-auto-scroll"]:is([data-motion="fluid"], [data-motion="snappy"]) [data-state="thinking"]>button>svg:first-child {
       animation: oc-thinking 1.8s ease-in-out infinite;
     }
   }
@@ -2283,13 +2351,10 @@
   }
 
   [data-omnichat-root] [data-slot="oc-reasoning"] [data-slot="oc-message-text"] {
-    padding: .75rem;
-    border-inline-start: 2px solid var(--oc-border);
+    margin-inline-start: .875rem;
+    padding: .375rem .875rem;
+    border-inline-start: 1px solid var(--oc-border);
     background: var(--oc-reasoning-surface);
-  }
-
-  [data-omnichat-root] [data-slot="oc-reasoning"] [aria-expanded="true"] svg {
-    transform: rotate(180deg);
   }
 
   [data-omnichat-root] :is([data-slot="oc-message-actions"], [data-slot="oc-composer-actions"]) {
@@ -2882,7 +2947,7 @@
     margin: .5rem;
   }
 
-  [data-omnichat-root] [data-slot="oc-chat-status"] {
+  [data-omnichat-root] :is([data-slot="oc-chat-status"], [data-slot="oc-tool-quiet"]) {
     position: absolute;
     width: 1px;
     height: 1px;

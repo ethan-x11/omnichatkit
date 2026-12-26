@@ -14,7 +14,7 @@ test("inspect tool arguments and switch between local results", async ({ page, c
   await header.press("Space");
   await expect(args).toBeHidden();
   await header.press("Enter");
-  await expect(header).toContainText("340ms");
+  await expect(header).toContainText("340 ms");
   await select("JSON");
   await result.getByRole("button", { name: /service/ }).click();
   await expect(result).toContainText("Coastal Express");

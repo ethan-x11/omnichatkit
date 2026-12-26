@@ -16,14 +16,14 @@ const output = () => screen.getByRole("region", { name: "Result" });
 test("partial JSON stays literal, then becomes a collapsible tree with a duration and title", () => {
   const view = render(<ToolCallView call={streaming('{"from":')} />);
   expect(screen.getByText('{"from":')).toBeTruthy();
-  fireEvent.click(button(/lookup/));
-  expect(button(/lookup/).getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(button(/^Lookup/));
+  expect(button(/^Lookup/).getAttribute("aria-expanded")).toBe("false");
   view.rerender(<ToolCallView title="Look up" call={{
     ...base, status: "input-available", args: { from: { stop: "Central" } }, durationMs: 340,
   }} />);
   expect(screen.queryByRole("region", { name: "Arguments" })).toBeNull();
   fireEvent.click(button(/Look up/));
-  expect(screen.getByText("340ms")).toBeTruthy();
+  expect(screen.getByText("340 ms")).toBeTruthy();
   expect(screen.queryByText('{"from":')).toBeNull();
   fireEvent.click(button(/from/));
   expect(screen.getByText('"Central"')).toBeTruthy();
@@ -63,6 +63,9 @@ test("errors, denial and cancellation preserve plain-text explanations", () => {
   const view = render(<ToolCallView call={{ ...base, args: {}, status: "output-error",
     error: { message: "<b>Offline</b>", code: "network", recoverable: true } }} />);
   expect(screen.getByRole("alert").textContent).toContain("<b>Offline</b>");
+  // Closing the details leaves the error in place.
+  fireEvent.click(button(/^Lookup/));
+  expect(screen.getByRole("alert").closest("[hidden]")).toBeNull();
   for (const status of ["denied", "cancelled"] as const) {
     view.rerender(<ToolCallView call={{ ...base, args: {}, status, reason: "Unavailable" }} />);
     expect(screen.getByText("Unavailable")).toBeTruthy();
@@ -140,7 +143,7 @@ test("strings that are not a JSON list or object, or would lose digits, stay tex
 test("JSON nested too deeply to read does not break the tool card", () => {
   const depth = 100_000;
   render(<ToolCallView call={result("[".repeat(depth) + "]".repeat(depth))} />);
-  expect(button(/lookup/).textContent).toContain("Complete");
+  expect(button(/^Lookup/).textContent).toContain("Complete");
   expect(output().textContent).toBeTruthy();
 });
 

@@ -47,7 +47,7 @@ for (const motionPreset of ["fluid", "snappy", "minimal", "none"]) {
     await converse(page);
     const thought = page.getByRole("button", { name: /^Thought/ });
     await thought.click();
-    await page.getByRole("button", { name: /searchTrains/ }).click();
+    await page.getByRole("button", { name: /^Search trains/ }).click();
     await expect(page.getByText("Comparing the morning trains.")).toBeVisible();
     await expect(page.getByRole("cell", { name: "24", exact: true })).toBeVisible();
     await thought.scrollIntoViewIfNeeded();

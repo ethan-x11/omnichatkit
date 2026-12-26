@@ -1,24 +1,24 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { compile } from "tailwindcss";
-import { converse, openStory } from "./chat";
+import { converse, openStory, themes } from "./chat";
 
 test("tool rows never break inside a word or leave their frame", async ({ page }) => {
   await page.goto("/iframe.html?id=chat-tools--names&viewMode=story");
-  const groups = page.getByRole("button", { name: "Finished 4 tools" });
-  await expect(groups).toHaveCount(4);
-  for (const group of await groups.all()) await group.click();
+  await expect(page.getByRole("button", { name: "Activity · 1.4 s 4 tool calls" })).toHaveCount(4);
   const rows = page.locator('[data-slot="oc-tool-header"]:has([data-slot="oc-tool-title"])');
   await expect(rows).toHaveCount(48);
-  // The name stays one word for assistive technology.
-  await expect(page.getByRole("button", { name: "get_weather_data Complete 1355ms", exact: true })).toHaveCount(8);
+  // A check needs no word beside it, but assistive technology still hears one.
+  await expect(page.getByRole("button", { name: "Get weather data 1.4 s Complete", exact: true })).toHaveCount(8);
   const problems = () => rows.evaluateAll(nodes => nodes.flatMap(node => {
     const row = `${node.closest("[data-width]")?.getAttribute("data-width") ?? ""}: ${node.textContent}`;
     const frame = node.getBoundingClientRect();
     const found: string[] = [];
     const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
     for (let text = texts.nextNode(); text; text = texts.nextNode()) {
-      for (const { 0: word, index } of (text.textContent ?? "").matchAll(/[A-Z]?[a-z]+_?|\d+ms/g)) {
+      // Clipped to one pixel for assistive technology.
+      if (text.parentElement?.closest('[data-slot="oc-tool-quiet"]')) continue;
+      for (const { 0: word, index } of (text.textContent ?? "").matchAll(/[A-Z]?[a-z]+|\d[\d.]* m?s/g)) {
         const range = document.createRange();
         range.setStart(text, index);
         range.setEnd(text, index + word.length);
@@ -32,6 +32,15 @@ test("tool rows never break inside a word or leave their frame", async ({ page }
   await expect.poll(problems).toEqual([]);
 });
 
+for (const theme of themes) {
+  test(`every state of the steps, thinking and approvals in the ${theme} theme`, async ({ page }, { project }) => {
+    test.skip(project.name !== "chromium-1280", "The story sets its own widths.");
+    await page.goto("/iframe.html?id=chat-tools--activity&viewMode=story&args=theme:" + theme);
+    await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(3);
+    await expect(page).toHaveScreenshot(`tools-${theme}.png`, { fullPage: true });
+  });
+}
+
 test("the arrows of a JSON tree stay beside their labels in an app with Tailwind's reset", async ({ page }) => {
   const reset = readFileSync("node_modules/tailwindcss/preflight.css", "utf8");
   const tailwind = await compile(`@layer base, omnichat;\n@layer base {\n${reset}\n}`);
@@ -42,7 +51,7 @@ test("the arrows of a JSON tree stay beside their labels in an app with Tailwind
   });
   await openStory(page, {});
   await converse(page);
-  await page.getByRole("button", { name: /^searchTrains/ }).click();
+  await page.getByRole("button", { name: /^Search trains/ }).click();
   const toggle = page.getByRole("button", { name: "{ 1 item }" });
   for (const expanded of ["true", "false"]) {
     await expect(toggle).toHaveAttribute("aria-expanded", expanded);

@@ -94,7 +94,7 @@ test("a named tool result and a custom catalog render their surfaces", async ({ 
 
 test("a browser tool waits for approval and returns its result to the agent", async ({ page }) => {
   await ask(page, "BookingChat", "Reserve two seats");
-  await expect(example(page).getByRole("group", { name: /reserveSeats/ })).toBeVisible();
+  await expect(example(page).getByRole("group", { name: /Reserve seats/ })).toBeVisible();
   await accessible(page);
   await button(page, "Approve").click();
   await expect(example(page)).toContainText("Your seats are reserved.");

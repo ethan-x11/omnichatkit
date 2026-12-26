@@ -292,14 +292,14 @@ export function MessageItemExample() {
 
 ### ReasoningBlock
 
-A collapsible block displaying the model's reasoning notes and elapsed duration. Needs only `ThemeScope`.
+One line with the time the model thought, such as "Thought for 4 s", that opens its reasoning notes. While the model thinks, the line shows its latest thought. Needs only `ThemeScope`.
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `part` | Reasoning message part | Required | `text`, `status` (`"thinking"` or `"complete"`), `startedAtMs`, `durationMs` |
 | `className` | `string` | None | Class for the block |
 
-**Styling:** the root is `[data-slot="oc-reasoning"]`. **Accessibility:** the header is a button with `aria-expanded`.
+**Styling:** the root is `[data-slot="oc-reasoning"]` with the status in `data-state`. **Accessibility:** the header is a button with `aria-expanded`.
 
 ```tsx
 import { ReasoningBlock } from "omnichatkit";
@@ -540,12 +540,12 @@ export function A2UICanvasExample() {
 
 ### ToolCallView
 
-The default view for one tool call: status icon, streaming partial-JSON arguments, latency badge, and auto-detected result viewer. Needs only `ThemeScope`.
+The default view for one tool call: a line with an icon, a readable name, the time and the status, above the exact tool name, the arguments and the result. Needs only `ThemeScope`.
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `call` | `ToolCallRecord` | Required | The tool call |
-| `title` | `string` | Tool name | Label for users |
+| `title` | `string` | Readable tool name | Label for users |
 | `defaultExpanded` | `boolean` | `true` | Shows the details at first |
 | `showRawArguments` | `boolean` | `true` | Shows the arguments with a copy button |
 | `showExecutionDuration` | `boolean` | `true` | Shows the time taken |
@@ -553,7 +553,7 @@ The default view for one tool call: status icon, streaming partial-JSON argument
 | `processor` | `A2UIMessageProcessor` | From the provider | Renders surfaces in results |
 | `resolveSurfaceId` | `(resourceUri: string) => string \| undefined` | None | Maps an MCP resource to a surface |
 
-The output view adapts automatically to the result shape: text renders with basic Markdown formatting, an array of homogeneous flat objects renders as a table, `{ kind: "diff", diff }` renders as a diff, A2UI messages render as a surface, and everything else renders as a JSON tree. A string that holds a JSON list or object, as AG-UI sends it, gets the same views, except that A2UI messages in it stay a JSON tree. **Styling:** the root is `[data-slot="oc-tool"]` with the status in `data-state`. The header holds the name in `oc-tool-title` and the status and duration in `oc-tool-status`, which moves below a long name. **Accessibility:** status changes are announced politely and errors as alerts.
+The output view adapts automatically to the result shape: text renders with basic Markdown formatting, an array of homogeneous flat objects renders as a table, `{ kind: "diff", diff }` renders as a diff, A2UI messages render as a surface, and everything else renders as a JSON tree. A string that holds a JSON list or object, as AG-UI sends it, gets the same views, except that A2UI messages in it stay a JSON tree. **Styling:** the root is `[data-slot="oc-tool"]` with the status in `data-state`. The header, `oc-tool-header`, holds the icon in `oc-tool-icon`, the name in `oc-tool-heading`, and the duration and status in `oc-tool-status`, which moves below a long name. The details are in `oc-tool-details`. **Accessibility:** status changes are announced politely and errors as alerts.
 
 ```tsx
 import { ToolCallView } from "omnichatkit";
@@ -574,13 +574,13 @@ export function ToolCallViewExample() {
 
 ### ToolCallContainer
 
-`ToolCallView` wrapped in the 4-level custom renderer resolver. Resolution checks `renderToolCall` first, then an exact tool name, the longest matching `prefix:*`, and `*`. Without a custom renderer match, it renders the standard view with your `slots` and `defaults`. **Styling:** the standard view keeps the `[data-slot="oc-tool"]` root. A custom renderer supplies its own markup and must be accessible.
+`ToolCallView` wrapped in the 4-level custom renderer resolver. Resolution checks `renderToolCall` first, then an exact tool name, the longest matching `prefix:*`, and `*`. Without a custom renderer match, it renders the standard view with your `tools`, `slots` and `defaults`. **Styling:** the standard view keeps the `[data-slot="oc-tool"]` root. A custom renderer supplies its own markup and must be accessible.
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `config` | `ToolCallCustomizationConfig` | None | `renderers`, `renderToolCall`, `slots` and `defaults` |
+| `config` | `ToolCallCustomizationConfig` | None | `tools` with [titles and icons](04-tools-and-approvals.md#show-tool-calls-in-the-chat), `renderers`, `renderToolCall`, `slots` and `defaults` |
 | `call` | `ToolCallRecord` | Required | The tool call |
-| `title` | `string` | Tool name | Label for users |
+| `title` | `string` | Readable tool name | Label for users |
 | `defaultExpanded` | `boolean` | `true` | Shows the details at first |
 | `showRawArguments` | `boolean` | `true` | Shows the arguments |
 | `showExecutionDuration` | `boolean` | `true` | Shows the time taken |
@@ -588,7 +588,7 @@ export function ToolCallViewExample() {
 | `processor` | `A2UIMessageProcessor` | From the provider | Renders surfaces in results |
 | `resolveSurfaceId` | `(resourceUri: string) => string \| undefined` | None | Maps an MCP resource to a surface |
 
-The available slots are `Header`, `StatusBadge`, `ArgumentViewer`, `OutputViewer`, `ApprovalBar` and `GroupContainer`. Each receives `call`, `title`, `status`, `args`, `output` and—except for `StatusBadge` and `ApprovalBar`—the standard content as `children`. `GroupContainer` receives only `calls` and `children`.
+The available slots are `Header`, `StatusBadge`, `ArgumentViewer`, `OutputViewer`, `ApprovalBar` and `GroupContainer`. Each receives `call`, `title`, `status`, `args`, `output` and—except for `StatusBadge` and `ApprovalBar`—the standard content as `children`. `GroupContainer` receives only `calls` and `children`, and wraps two or more calls of a reply in `ToolCallGroup`. `title` is the title on screen. Use `call.toolName` for the exact name.
 
 ```tsx
 import { ToolCallContainer, type ToolCallCustomizationConfig } from "omnichatkit";
@@ -613,12 +613,13 @@ export function ToolCallContainerExample() {
 
 ### ToolCallGroup
 
-Displays multiple tool calls, automatically collapsing concurrent calls from the same assistant message into one summary header. Needs only `ThemeScope`. **Styling:** a group is an `[data-slot="oc-tool"]` with an `oc-tool-list` inside. **Accessibility:** the header is a button with `aria-expanded`, and its summary announces progress.
+Displays the tool calls of a reply [as a list of steps](04-tools-and-approvals.md#show-tool-calls-in-the-chat) under an **Activity** header, or as one line for a single call. The header shows how long tools ran, where calls that overlap count once. Calls of different messages form separate lists, and a tool with its own renderer stands outside the list. Needs only `ThemeScope`. **Styling:** a list is an `[data-slot="oc-tool"]` with an `oc-tool-list` inside. **Accessibility:** the header is a button with `aria-expanded`, and its summary announces progress.
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `calls` | `readonly ToolCallRecord[]` | Required | Calls in display order |
-| `config` | `ToolCallCustomizationConfig` | None | Same as [`ToolCallContainer`](#toolcallcontainer) |
+| `active` | `boolean` | Whether a call is unfinished | Whether the reply is still being written. The list folds when it ends |
+| `config` | `ToolCallCustomizationConfig` | None | Same as [`ToolCallContainer`](#toolcallcontainer). `defaults.activity` sets when the list folds |
 | `processor` | `A2UIMessageProcessor` | From the provider | Renders surfaces in results |
 | `resolveSurfaceId` | `(resourceUri: string) => string \| undefined` | None | Maps an MCP resource to a surface |
 
@@ -641,7 +642,11 @@ export function ToolCallGroupExample() {
 
 ### HITLInterruptBar
 
-Lists tool calls waiting for user approval in the active session. Users can approve, edit arguments, or reject with a reason. Takes no props and renders nothing when no approvals are pending. `ChatManager` already includes it.
+Lists tool calls waiting for user approval in the active session. Each request shows a readable title, the exact tool name and every argument. Users can approve, edit arguments, or reject with a reason. Renders nothing when no approvals are pending. `ChatManager` already includes it.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `toolCallConfig` | `ToolCallCustomizationConfig` | None | Its `tools` set the [title and icon](04-tools-and-approvals.md#show-tool-calls-in-the-chat) of each request |
 
 **Styling:** each request is an `[data-slot="oc-review"]`. **Accessibility:** each request is a labeled group. An invalid edit shows an alert and keeps the entered text.
 

@@ -117,7 +117,7 @@ test("keyboard focus returns to the composer when a focused chat control disappe
     await button(page, name).focus();
     await page.keyboard.press("Enter");
     if (reply) await expect(page.getByText(reply)).toBeVisible();
-    await expect(page.getByRole("group", { name: "Approve reserveSeats?" })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Approve “Reserve seats”?" })).toHaveCount(0);
     await expect(composer(page)).toBeFocused();
   }
   // Regenerate disables itself while the new reply streams.
@@ -201,7 +201,7 @@ test("a key press counts as keyboard use after focusing a control with the point
   await button(page, "Edit arguments").click();
   await button(page, "Reject").focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("group", { name: "Approve reserveSeats?" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Approve “Reserve seats”?" })).toHaveCount(0);
   await expect(composer(page)).toBeFocused();
 });
 

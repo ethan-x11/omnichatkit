@@ -4,7 +4,7 @@ for (const protocol of ["ag-ui", "classic"]) {
   test(`${protocol} runs a client tool with the arguments the user edited`, async ({ page, backend }) => {
     await backend.open({ protocol });
     await send(page, "Reserve");
-    const review = page.getByRole("group", { name: "Approve reserveSeats?" });
+    const review = page.getByRole("group", { name: "Approve “Reserve seats”?" });
     await review.getByRole("button", { name: "Edit arguments" }).click();
     const editor = review.getByRole("textbox", { name: "Tool arguments" });
     // The schema allows four seats. An invalid edit must neither run nor reach the agent.

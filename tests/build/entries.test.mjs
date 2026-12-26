@@ -143,7 +143,7 @@ test("all eight gzip budgets measure the corresponding published files", async (
   const limits = JSON.parse(await readFile(new URL(".size-limit.json", root), "utf8"));
   const budgets = {
     "./core": 18, "./a2ui": 40, "./a2ui/catalog-basic": 88, "./ui": 22,
-    "./motion": 26, ".": 221, "./server": 25, "./styles.css": 15,
+    "./motion": 26, ".": 223, "./server": 25, "./styles.css": 15,
   };
   assert.equal(limits.length, Object.keys(budgets).length);
   for (const [key, kb] of Object.entries(budgets)) {

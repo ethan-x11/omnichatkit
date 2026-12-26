@@ -9,7 +9,7 @@ test("review a tool request, correct invalid edits, reject and approve without e
   await button("Approval workflow").click();
   const panel = page.getByRole("region", { name: "Reservation review" });
   await button("Request seats").click();
-  await expect(panel.getByRole("group", { name: "Approve reserveSeats?" })).toBeVisible();
+  await expect(panel.getByRole("group", { name: "Approve “Reserve seats”?" })).toBeVisible();
   await button("Edit arguments").press("Enter");
   const editor = panel.getByRole("textbox", { name: "Tool arguments" });
   await editor.fill("{");

@@ -12,12 +12,12 @@ for (const theme of themes) {
     await expect(button(page, /^Comparing the morning trains/)).toBeVisible();
     await audit(page);
     await release(page);
-    await expect(button(page, /Running 2 tools/)).toBeVisible();
+    await expect(button(page, /^Activity 2 tool calls · 2 running/)).toBeVisible();
     await audit(page);
     await release(page);
-    await button(page, /Finished 2 tools/).click();
-    await button(page, /fares/).click();
-    await button(page, /seats/).click();
+    // The failed call keeps the list open.
+    await button(page, /^Fares/).click();
+    await button(page, /^Seats/).click();
     await button(page, /Thought/).click();
     await audit(page);
     // Message actions accept a pointer once their message is hovered.
@@ -29,7 +29,7 @@ for (const theme of themes) {
     await button(page, "Edit arguments").click();
     await audit(page);
     await button(page, "Reject").click();
-    await expect(page.getByRole("group", { name: "Approve reserveSeats?" })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Approve “Reserve seats”?" })).toHaveCount(0);
     await send(page, "Fail");
     await expect(page.locator('[data-slot="oc-composer"]').getByRole("alert")).toBeVisible();
     await audit(page);

@@ -52,7 +52,7 @@ test("headless wins even with a null result, then exact, longest prefix, wildcar
   view.rerender(<ToolCallContainer call={call} config={{ slots }} />);
   expect(screen.getByText("Custom header")).toBeTruthy();
   view.rerender(<ToolCallContainer call={call} />);
-  expect(Button(/rail:city:fare/)).toBeTruthy();
+  expect(Button(/^Fare/)).toBeTruthy();
 });
 
 test("prefix selection respects namespace boundaries, independent of insertion order", () => {
@@ -60,20 +60,20 @@ test("prefix selection respects namespace boundaries, independent of insertion o
   const view = render(<ToolCallContainer call={call} config={{ renderers: map }} />);
   expect(view.container.textContent).toBe("Nested");
   view.rerender(<ToolCallContainer call={{ ...call, toolName: "railway" }} config={{ renderers: map }} />);
-  expect(Button(/railway/)).toBeTruthy();
+  expect(Button(/^Railway/)).toBeTruthy();
 });
 
 test("level one controls initial expansion, argument visibility, byte budget and duration", () => {
   const defaults = { defaultExpanded: false, showExecutionDuration: false, maxPreviewBytes: 3 };
   const partial: ToolCallRecord = { ...base, status: "input-streaming", argsText: "ab🚆c" };
   const view = render(<ToolCallContainer call={partial} config={{ defaults }} />);
-  fireEvent.click(Button(/rail:city/));
+  fireEvent.click(Button(/^Fare/));
   expect(view.container.querySelector("pre")?.textContent).toBe("ab");
   fireEvent.click(Button(/Expand full/));
   expect(view.container.textContent).toContain("ab🚆c");
   view.rerender(<ToolCallContainer call={call} config={{ defaults: { ...defaults, showRawArguments: false } }} />);
   expect(screen.getByText("Standard")).toBeTruthy();
-  expect(view.container.textContent).not.toMatch(/Arguments|Central|45ms/);
+  expect(view.container.textContent).not.toMatch(/Arguments|Central|45 ms/);
 });
 
 test("level three can compose the header and replace each standard section", () => {
@@ -90,7 +90,7 @@ test("level three can compose the header and replace each standard section", () 
   expect(screen.getByText(/Ticket .*Standard/)).toBeTruthy();
   expect(screen.queryByText(/Confirm/)).toBeNull();
   fireEvent.click(Button(/Hide/));
-  expect(Button(/rail:city/).getAttribute("aria-expanded")).toBe("false");
+  expect(Button(/^Fare/).getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(Button(/Show/));
   view.rerender(<ToolCallContainer call={{ ...base, args: {}, status: "awaiting-approval" }} config={{ slots }} />);
   expect(screen.getByText("Confirm rail:city:fare")).toBeTruthy();
@@ -142,13 +142,21 @@ test("groups resolve each call independently, including singletons and group slo
   const calls = [call, seats];
   const view = render(<ToolCallGroup calls={calls} config={config} />, { onCaughtError: vi.fn() });
   expect(screen.getByText("2 searches")).toBeTruthy();
-  fireEvent.click(Button(/Finished 2/));
   expect(screen.getByText("Rail tool")).toBeTruthy();
-  fireEvent.click(Button(/rail:city/));
+  fireEvent.click(Button(/^Fare/));
   expect(screen.getByRole("group", { name: "Result" }).textContent).toContain("Standard");
   view.rerender(<ToolCallGroup calls={calls} config={{ ...config, slots: { GroupContainer: Broken } }} />);
-  fireEvent.click(Button(/Finished 2/));
-  expect(Button(/rail:seats/)).toBeTruthy();
+  fireEvent.click(Button(/^Activity/));
+  expect(Button(/^Seats/)).toBeTruthy();
   view.rerender(<ToolCallGroup calls={[seats]} config={config} />);
   expect(view.container.textContent).toBe("Rail tool");
+});
+
+test("an approval slot opens a step in the list, and the step closes again after the decision", () => {
+  const slots = { ApprovalBar: () => <button>Allow</button> };
+  const step = (status: "awaiting-approval" | "denied") => [{ ...base, args: {}, status } as ToolCallRecord];
+  const view = render(<ToolCallGroup active calls={step("awaiting-approval")} config={{ slots }} />);
+  expect(Button(/^Allow/)).toBeTruthy();
+  view.rerender(<ToolCallGroup active calls={step("denied")} config={{ slots }} />);
+  expect(Button(/^Fare/).getAttribute("aria-expanded")).toBe("false");
 });
