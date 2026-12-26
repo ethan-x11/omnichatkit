@@ -6,7 +6,7 @@ It is protocol-agnostic and enterprise-ready, featuring streaming Markdown, reas
 
 **[Try the live demo](https://omnichatkit.vercel.app)** in your browser.
 
-![Version 1.5.0](https://img.shields.io/badge/version-1.5.0-blue)
+![Version 1.5.1](https://img.shields.io/badge/version-1.5.1-blue)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)
 ![Node >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen)
 ![React ^19.2.0](https://img.shields.io/badge/react-%5E19.2.0-61dafb)

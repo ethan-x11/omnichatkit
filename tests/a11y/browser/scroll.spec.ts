@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { button, open, plan, release, send } from "./helpers";
+import { button, composer, open, plan, release, send } from "./helpers";
 
 const messages = (page: Page) => page.locator('[data-slot="oc-viewport"]');
 
@@ -19,6 +19,81 @@ async function wheel(page: Page, area: Locator, distance = 200) {
   await page.evaluate(async () => { for (let i = 0; i < 12; i++) await new Promise(requestAnimationFrame); });
   return await page.evaluate(() => scrollY) - before;
 }
+
+/** Whether the middle of an element can be seen and clicked. */
+const reachable = (element: Locator) => element.evaluate(node => {
+  const { left, top, width, height } = node.getBoundingClientRect();
+  return node.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+});
+
+for (const height of ["25rem", "30rem"]) for (const prompt of ["Reserve", "Reserve for a group"]) {
+  test(`"${prompt}" keeps its buttons and the message field in a chat of ${height}`, async ({ page }) => {
+    await embed(page, {}, height);
+    await page.addStyleTag({ content: "#app { overflow: hidden; }" });
+    await send(page, prompt);
+    const review = page.getByRole("group", { name: "Approve “Reserve seats”?" });
+    await expect(review.getByText("reserveSeats")).toBeVisible();
+    await page.locator("#app").evaluate(node => { node.scrollIntoView({ block: "center" }); });
+    // The smallest chat on a phone has no room for the message field until the request is answered.
+    const field = height === "25rem" && (page.viewportSize()?.width ?? 0) < 480 ? [] : [composer(page)];
+    const seen = async () => (await Promise.all([button(review, "Approve"), button(review, "Edit arguments"),
+      button(review, "Reject"), ...field].map(reachable))).every(Boolean);
+    expect(await seen()).toBe(true);
+    for (const text of ["Approve “Reserve seats”?", "seats", "2"]) expect(await reachable(review.getByText(text, { exact: true }))).toBe(true);
+    // Everything else scrolls inside the request and stops above the buttons.
+    for (const item of [review.getByRole("definition").last(), review.getByLabel("Rejection reason")]) {
+      await item.scrollIntoViewIfNeeded();
+      if (await item.getAttribute("aria-label")) await item.focus();
+      expect(await reachable(item)).toBe(true);
+    }
+    expect(await seen()).toBe(true);
+    await button(review, "Edit arguments").click();
+    await review.getByLabel("Tool arguments").fill("{");
+    await button(review, "Approve edits").click();
+    expect(await reachable(review.getByRole("alert"))).toBe(true);
+    await button(review, "Reject").click();
+    await expect(review).toHaveCount(0);
+    expect(await reachable(composer(page))).toBe(true);
+  });
+}
+
+test("a small request needs no scrolling in a chat of a common size", async ({ page }) => {
+  // The message field of this chat takes two rows on a phone.
+  await embed(page, {}, (page.viewportSize()?.width ?? 0) < 480 ? "34rem" : "30rem");
+  await page.addStyleTag({ content: "#app { overflow: hidden; }" });
+  await send(page, "Reserve");
+  const review = page.getByRole("group", { name: "Approve “Reserve seats”?" });
+  await expect(review).toBeVisible();
+  await page.locator("#app").evaluate(node => { node.scrollIntoView({ block: "center" }); });
+  expect(await reachable(review.getByLabel("Rejection reason"))).toBe(true);
+  expect(await reachable(composer(page))).toBe(true);
+  expect(await review.evaluate(node => node.scrollHeight - node.clientHeight)).toBe(0);
+});
+
+test("two requests in a short chat are answered one after the other, each with its arguments in view", async ({ page }) => {
+  await embed(page, {}, "30rem");
+  await page.addStyleTag({ content: "#app { overflow: hidden; }" });
+  await send(page, "Reserve twice");
+  const reviews = page.getByRole("group", { name: "Approve “Reserve seats”?" });
+  await expect(reviews).toHaveCount(2);
+  await page.locator("#app").evaluate(node => { node.scrollIntoView({ block: "center" }); });
+  for (const seats of ["1", "3"]) {
+    const review = reviews.first();
+    expect(await reachable(review.getByText(seats, { exact: true }))).toBe(true);
+    expect(await reachable(button(review, "Reject"))).toBe(true);
+    await button(review, "Reject").click();
+    await expect(review.getByText(seats, { exact: true })).toHaveCount(0);
+  }
+  expect(await reachable(composer(page))).toBe(true);
+});
+
+test("a request in a chat with room shows everything without scrolling", async ({ page }) => {
+  await embed(page, {});
+  await send(page, "Reserve for a group");
+  const review = page.getByRole("group", { name: "Approve “Reserve seats”?" });
+  await expect(review).toBeVisible();
+  expect(await review.evaluate(node => node.scrollHeight - node.clientHeight)).toBe(0);
+});
 
 for (const height of ["auto", "44rem"]) {
   test(`the page scrolls over a new chat with ${height} height`, async ({ page }) => {

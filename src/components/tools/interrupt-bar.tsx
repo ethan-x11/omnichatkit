@@ -62,8 +62,8 @@ function Review({ id, tools }: { id: string; tools?: ToolCallCustomizationConfig
             onChange={event => { setEdit(event.target.value); setError(""); }} />}
       <Input aria-label="Rejection reason" placeholder="Rejection reason (optional)" value={reason}
         disabled={busy} onChange={event => { setReason(event.target.value); }} />
-      {error && <div role="alert">{error}</div>}
       <div>
+        {error && <div role="alert">{error}</div>}
         <Button aria-disabled={busy} onClick={() => { void submit(false); }}>{edit === undefined ? "Approve" : "Approve edits"}</Button>
         <Button variant="outline" disabled={busy} onClick={() => {
           setEdit(edit === undefined ? text : undefined); setError("");

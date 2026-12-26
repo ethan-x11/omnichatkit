@@ -882,13 +882,28 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: .75rem;
-    padding: 1rem;
+    padding: 1rem 1rem 0;
     background: var(--oc-bg);
     border: 1px solid var(--oc-border);
     border-radius: .875rem;
     font-size: .875rem;
     line-height: 1.25rem;
     overflow-wrap: anywhere;
+    overflow: auto;
+    scroll-padding-bottom: 7rem;
+    /* Never so small that someone could approve without seeing any argument. */
+    min-height: 11.75rem;
+  }
+
+  /* The buttons take two rows here. */
+  @media (width <= 480px) {
+    [data-omnichat-root] [data-slot="oc-review"] {
+      min-height: 14.75rem;
+    }
+  }
+
+  [data-omnichat-root] [data-slot="oc-review"]>[data-slot="oc-tool-code"] {
+    min-height: 2.875rem;
   }
 
   [data-omnichat-root] [data-slot="oc-review-header"] {
@@ -902,6 +917,7 @@
   }
 
   [data-omnichat-root] [data-slot="oc-review"] textarea {
+    min-height: 5rem;
     font-family: ui-monospace, monospace;
   }
 
@@ -927,13 +943,20 @@
     white-space: pre-wrap;
   }
 
+  /* In a short chat the request scrolls under its buttons, which cover the gap above them. */
   [data-omnichat-root] [data-slot="oc-review"]>div:last-child {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem;
+    position: sticky;
+    bottom: 0;
+    margin-top: -.75rem;
+    padding-block: .75rem 1rem;
+    background: inherit;
   }
 
   [data-omnichat-root] [data-slot="oc-review"] [role="alert"] {
+    flex-basis: 100%;
     color: var(--oc-destructive);
   }
 
@@ -1887,6 +1910,11 @@
   [data-omnichat-root] :is([data-slot="oc-layout"] [data-slot="oc-chat-manager"], [data-slot="oc-chat-manager"][data-fill])>[data-slot="oc-auto-scroll"] {
     flex: 1;
     min-height: 4rem;
+  }
+
+  /* A pending request needs the room more than the messages. On a phone, a small one and the message field take 28rem. */
+  [data-omnichat-root] :is([data-slot="oc-layout"] [data-slot="oc-chat-manager"], [data-slot="oc-chat-manager"][data-fill]):has(>[data-slot="oc-review"])>[data-slot="oc-auto-scroll"] {
+    min-height: min(4rem, 100% - 28rem);
   }
 
   [data-omnichat-root] [data-slot="oc-layout-frame"] {

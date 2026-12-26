@@ -41,8 +41,13 @@ const transport: TransportAdapter = {
     const prompt = last?.content;
     if (last?.role === "tool") {
       yield { type: "text-delta", partId: "result", delta: "Reserved 2 seats." };
-    } else if (prompt === "Reserve") {
-      yield { type: "tool-call", payload: { type: "input-available", toolCallId: runId, toolName: "reserveSeats", input: { seats: 2 } } };
+    } else if (prompt === "Reserve twice") {
+      for (const seats of [1, 3]) yield { type: "tool-call", payload: {
+        type: "input-available", toolCallId: runId + String(seats), toolName: "reserveSeats", input: { seats } } };
+    } else if (prompt === "Reserve" || prompt === "Reserve for a group") {
+      const names = prompt === "Reserve" ? [] : Array.from({ length: 12 }, (_, i) => [`guest${String(i + 1)}`, `Guest ${String(i + 1)}`]);
+      yield { type: "tool-call", payload: { type: "input-available", toolCallId: runId, toolName: "reserveSeats",
+        input: { seats: 2, ...Object.fromEntries(names) as Record<string, string> } } };
     } else if (prompt === "Fail") {
       yield { type: "text-delta", partId: "partial", delta: "Checking the" };
       throw new Error("Timetable unavailable");

@@ -1,5 +1,11 @@
 # omnichatkit
 
+## 1.5.1
+
+### Patch Changes
+
+- Fixed: in a short chat, an open approval pushed the message field out of view, and with many arguments also its own buttons. The request now scrolls inside its card while its buttons stay in view, and at least the first argument is always visible. Errors show directly above the buttons.
+
 ## 1.5.0
 
 ### Minor Changes
