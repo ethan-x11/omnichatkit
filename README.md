@@ -6,7 +6,7 @@ It is protocol-agnostic and enterprise-ready, featuring streaming Markdown, reas
 
 **[Try the live demo](https://omnichatkit.vercel.app)** in your browser.
 
-![Version 1.5.1](https://img.shields.io/badge/version-1.5.1-blue)
+![Version 1.5.2](https://img.shields.io/badge/version-1.5.2-blue)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green)
 ![Node >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen)
 ![React ^19.2.0](https://img.shields.io/badge/react-%5E19.2.0-61dafb)
@@ -260,7 +260,7 @@ export function TripPlanner() {
       </header>
       <div style={{ display: "flex", height: "min(36rem, 80dvh)" }}>
         <SessionManager />
-        <div style={{ flex: 2, minWidth: 0 }}><ChatManager fill showSurfaces={false} /></div>
+        <ChatManager fill style={{ flex: 2 }} showSurfaces={false} />
         <div style={{ flex: 1, minWidth: 0, overflow: "auto" }}><TripCanvas /></div>
       </div>
     </OmniChatProvider>
@@ -274,6 +274,8 @@ export function TripPlanner() {
 | [`SessionManager`](docs/guides/03-sessions-and-models.md#place-the-session-list-yourself) | The saved chats |
 | [`ChatManager`](docs/guides/10-chat-components.md#chatmanager) | Messages, approvals and the message field |
 | [`A2UICanvas`](docs/guides/05-a2ui-surfaces.md#render-a2ui-surfaces) | Cards and forms from the agent. `showSurfaces={false}` keeps them out of the conversation |
+
+`ChatManager`, `SessionManager` and `A2UICanvas` take `className` and `style`, and `classNames` for what is inside them. See [Set sizes, borders and classes](docs/guides/02-layouts-and-theming.md#set-sizes-borders-and-classes).
 
 Each provider creates an isolated store by default so multiple chats on one page never collide. You can also [supply an external store and read its state from your own components](docs/guides/06-customization-and-headless.md#build-a-headless-chat).
 

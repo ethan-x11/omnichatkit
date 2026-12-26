@@ -9,6 +9,7 @@ Configure how OmniChatKit sits inside your application across six responsive lay
 - [Choose a layout](#choose-a-layout)
 - [Set up the header](#set-up-the-header)
 - [Use the sidebar](#use-the-sidebar)
+- [Set sizes, borders and classes](#set-sizes-borders-and-classes)
 - [Theming](#theming)
 
 ## Choose a layout
@@ -113,6 +114,46 @@ With [saved sessions](03-sessions-and-models.md#save-sessions), a chat that is a
 
 An embedded chat without a header has the same sidebar, titled "Sessions". To open the list in a panel instead, set `sessionVariant="drawer"` or `"sheet"`. `sessionVariant="none"` hides the list. Both keep New chat in the header at any width.
 
+## Set sizes, borders and classes
+
+`OmniChat`, `ChatManager`, `SessionManager`, `A2UICanvas` and `OmniChatProvider` accept `className` and `style` for their outer element. `classNames` adds classes to the parts inside.
+
+```tsx
+import { OmniChat } from "omnichatkit";
+import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
+
+const transport = createAGUIAdapter({ url: "/api/chat" });
+
+export function StyledChat() {
+  return <OmniChat transport={transport} className="travel-chat" style={{ height: "36rem", "--oc-bg": "#fffaf3" }} />;
+}
+
+export function StyledFloatingChat() {
+  return <OmniChat transport={transport} display="floating" classNames={{ panel: "travel-window" }} />;
+}
+```
+
+```css
+.travel-chat { flex: 1; border: 1px solid #d6c7b0; border-radius: 1rem; overflow: hidden; }
+.travel-window { width: 30rem; border: 1px solid #d6c7b0; border-radius: 1.5rem; }
+```
+
+| Component | `className` and `style` apply to |
+| --- | --- |
+| `OmniChat` | The outermost element, so `flex`, margins and [theme variables](#theming) work. `ref` points to the element inside it |
+| `OmniChatProvider` | The element around your parts. Use it as the flex or grid container of your layout |
+| `ChatManager` | The messages together with the message field. With `fill`, your own size takes precedence |
+| `SessionManager` | The column beside the chat, or the place you gave it. For the dropdown and the drawer, use `classNames.sessionPanel` |
+| `A2UICanvas` | The outer element of the surface, or the dialog in `modal` mode |
+
+`classNames.panel` styles the window of a floating chat, drawer or sheet while it is open:
+
+- The window is never larger than the browser window. In full screen, and as a floating chat on a phone, it ignores your size, margins and rounded corners.
+- Set its color with `--oc-bg`. A `background` stays hidden behind the content.
+- A border on `className` surrounds the chat's place in your page instead, which can look empty in these modes.
+
+A closed `SessionManager` ignores your width and height, so it leaves no empty column. If you use Tailwind CSS, `className` wins over a conflicting class for the same element in `classNames`.
+
 ## Theming
 
 Choose `light` (default), `dark` or `high-contrast`. All OmniChatKit styles are scoped to `[data-omnichat-root]` inside `@layer omnichat`, so two chats on the same page can use different themes without affecting host page styles.
@@ -130,7 +171,7 @@ export function GreenChat() {
 
 `seed` customizes the brand accent color at runtime using CSS relative colors. `accentHue` is an OKLCH hue in degrees and `accentChroma` controls its intensity. Pre-computed sRGB fallbacks are included automatically for browsers without OKLCH relative color support.
 
-For finer control, override the semantic or component CSS variables. Because the library's rules live in the `omnichat` cascade layer, your unlayered rules take precedence without `!important`.
+For finer control, override the semantic or component CSS variables. Because the library's rules live in the `omnichat` cascade layer, your unlayered rules take precedence without `!important`. The only exceptions are the size of a window that fills the browser and of a closed session list, so that [your own sizes](#set-sizes-borders-and-classes) cannot break them.
 
 ```css
 [data-omnichat-root] {

@@ -96,10 +96,11 @@ A complete all-in-one chat facade with layout, sessions, model selection, tools 
 | `urlPolicy` | `UrlPolicy` | None | [Limits links and media](05-a2ui-surfaces.md#limit-links-and-media) in surfaces |
 | `telemetry` | `TelemetrySink` | None | Spans, metrics and audit records |
 | `components` | `Partial<OmniChatSlotComponents>` | None | Replacement parts |
-| `classNames` | `Partial<OmniChatClassNames>` | None | Classes for parts |
-| `ref` | `Ref<HTMLDivElement>` | None | Root element |
+| `className`, `style` | `string`, `CSSProperties` | None | [Classes and styles for the outermost element](02-layouts-and-theming.md#set-sizes-borders-and-classes) |
+| `classNames` | `Partial<OmniChatClassNames>` | None | Classes for parts. `panel` is the open window, drawer or sheet |
+| `ref` | `Ref<HTMLDivElement>` | None | Root element of the layout |
 
-**Styling:** the root is `[data-slot="oc-omni-chat"]`, with `data-full` while an embedded chat fills the window. The header is `oc-layout-heading` with `oc-brand-icon`, `oc-layout-titles`, `oc-header-actions` and `oc-header-controls`. **Accessibility:** new replies and errors are announced, panels trap and restore focus, and all actions work from the keyboard.
+**Styling:** the outermost element is `[data-omnichat-root]`, and the layout inside it is `[data-slot="oc-omni-chat"]`, with `data-full` while an embedded chat fills the window. The header is `oc-layout-heading` with `oc-brand-icon`, `oc-layout-titles`, `oc-header-actions` and `oc-header-controls`. **Accessibility:** new replies and errors are announced, panels trap and restore focus, and all actions work from the keyboard.
 
 ```tsx
 import { useState } from "react";
@@ -125,6 +126,7 @@ Owns one isolated chat runtime: its store, transport, A2UI processor, client too
 | --- | --- | --- | --- |
 | `config` | `OmniChatConfig` | Required | Settings, listed below |
 | `store` | `OmniChatStore` | Created internally | Your own store from `createOmniChatStore`. It survives an unmount |
+| `className`, `style` | `string`, `CSSProperties` | None | [Classes and styles for the element around your components](02-layouts-and-theming.md#set-sizes-borders-and-classes) |
 | `children` | `ReactNode` | None | Chat parts and your components |
 
 | `config` field | Type | Default | Description |
@@ -192,6 +194,7 @@ The message list, pending approvals and composer combined in one component.
 | `showReasoningAfterGeneration` | `boolean` | `true` | Keeps the reasoning block after a reply |
 | `showJumpLabel` | `boolean` | `false` | Shows text beside the jump arrow |
 | `showEditLabel` | `boolean` | `false` | Shows "Edit" beside the pencil |
+| `className`, `style` | `string`, `CSSProperties` | None | [Classes and styles for the whole chat](02-layouts-and-theming.md#set-sizes-borders-and-classes) |
 | `components`, `classNames` | See [above](#chat-components) | None | Customization |
 
 **Styling:** the root is `[data-slot="oc-chat-manager"]`, and the small print is `oc-disclaimer`. **Accessibility:** a hidden status region announces when a reply starts, finishes or fails.
@@ -362,6 +365,7 @@ A searchable session list with inline rename, pin, tag, archive, delete undo toa
 | `open` | `boolean` | Uncontrolled | Opens the list from your own button. The list then has no button. In a container under 768 px it opens as a drawer |
 | `onOpenChange` | `(open: boolean) => void` | None | Event. The list opened or closed. Also called with `false` after a chat is chosen, unless the list sits beside the chat |
 | `slots` | `{ loading, empty, searchEmpty, error }` | Built-in text | Content for each state |
+| `className`, `style` | `string`, `CSSProperties` | None | [Classes and styles for the column of the list](02-layouts-and-theming.md#set-sizes-borders-and-classes) |
 | `components`, `classNames` | See [above](#chat-components) | None | Customization |
 
 The list has its own Sessions icon unless you use `open`, `variant="panel"` or [`SessionControls`](#sessioncontrols). **Styling:** the root is `[data-slot="oc-session-manager"]` with `data-variant` and `data-open`, and each session is an `oc-session-row`. The dropdown is `oc-session-popup`. The sidebar of `OmniChat` has `data-variant="sidebar"`, with `oc-sidebar-heading` and `oc-sidebar-label` inside. **Accessibility:** Ctrl+K or Command+K focuses the search, F2 renames and Delete deletes. If another device changed the session, the user can reload it or keep their version as a copy.
@@ -472,7 +476,7 @@ The responsive layout shell behind `OmniChat`. Coordinates the chat, session pan
 | `defaultOpen` | `boolean` | `false` | Initial state |
 | `onOpenChange` | `(open: boolean) => void` | None | Event. The panel opened or closed |
 | `className` | `string` | None | Class for the layout |
-| `components`, `classNames` | See [above](#chat-components) | None | `FullscreenButton` and the class `fullscreenButton` |
+| `components`, `classNames` | See [above](#chat-components) | None | `FullscreenButton`, and the classes `fullscreenButton` and `panel` |
 
 To add New chat and Sessions to a panel header, pass [`<SessionControls />`](#sessioncontrols) as `headerActions`. In `embedded` mode, the chat and canvas sit side by side from 1024 px and collapse into tabs below that width. That mode has no header of its own; `OmniChat` adds one above it. **Styling:** the root is `[data-slot="oc-layout"]` with `data-mode`, and a panel that fills the window has `data-full`. **Accessibility:** modal panels trap focus, close with Escape and return focus to the trigger.
 
@@ -511,6 +515,8 @@ Renders A2UI v1.0 surfaces from an `A2UIMessageProcessor`. `OmniChat` and `ChatM
 | `open` | `boolean` | Uncontrolled | Controls the `modal` mode |
 | `defaultOpen` | `boolean` | `false` | Initial state of the `modal` mode |
 | `onOpenChange` | `(open: boolean) => void` | None | Event. The modal opened or closed |
+| `className`, `style` | `string`, `CSSProperties` | None | [Classes and styles for the outer element, or the dialog in `modal` mode](02-layouts-and-theming.md#set-sizes-borders-and-classes) |
+| `classNames` | `A2UICanvasClassNames` | None | Classes for `tabList`, `tab` and `tabPanel` in `tabs` mode, and for `pane` and `handle` in `docked` mode |
 | `a2uiClassNames` | `A2UIClassNames` | From the provider | [Classes for Basic Catalog components](14-a2ui-basic-catalog.md#style-basic-components). An entry replaces the provider's entry for that component |
 | `onReloadSurface` | `(surfaceId: string) => void \| Promise<void>` | None | Event. The user pressed Reload after a surface failed |
 

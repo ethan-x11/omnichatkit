@@ -156,7 +156,7 @@ export function TripPage() {
 }
 ```
 
-`SessionControls` holds the New chat and Sessions icons. It finds the `SessionManager` of the same provider, which then hides its own button and its own **New chat**. `fill` makes `ChatManager` fill the rest of the container, which needs a height.
+`SessionControls` holds the New chat and Sessions icons. It finds the `SessionManager` of the same provider, which then hides its own button and its own **New chat**. `fill` makes `ChatManager` fill the rest of the container, which needs a height. Set the width of each part with its own [`className` or `style`](02-layouts-and-theming.md#set-sizes-borders-and-classes), such as `<SessionManager style={{ width: "20rem" }} />`. The list only uses it while it is open.
 
 | You want | Set |
 | --- | --- |

@@ -1246,17 +1246,27 @@
     flex-shrink: 0;
   }
 
-  /* Closed, a list with its own button shrinks to the icon. */
+  /* Closed, a list with its own button shrinks to the icon. Important, so that a size from the host only applies while it is open. */
   [data-omnichat-root] [data-slot="oc-session-manager"][data-button="true"]:not([data-variant^="inline"][data-open="true"]) {
+    flex: none !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
     padding: .5rem;
   }
 
   /* Without one it takes no space, but keeps its place in a grid. Its notifications lie above the chat. */
   [data-omnichat-root] [data-slot="oc-session-manager"][data-button="false"]:not([data-variant="panel"], [data-variant^="inline"][data-open="true"]) {
-    width: 0;
-    height: 0;
-    padding: 0;
-    border: 0;
+    flex: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
   }
 
   [data-omnichat-root] [data-slot="oc-session-manager"][data-button="false"]:not([data-variant="panel"], [data-variant^="inline"][data-open="true"])>[data-slot="oc-toast"] {
@@ -1280,6 +1290,8 @@
 
   [data-omnichat-root] [data-variant^="inline"]>[data-slot="oc-session-panel"] {
     width: 18rem;
+    /* Counts as 0 while the column measures itself, so the list only grows with a column that is wider anyway. */
+    min-width: 100%;
     max-width: 100%;
   }
 
@@ -1928,7 +1940,14 @@
   }
 
   [data-omnichat-root] [data-push="true"]>[data-slot="oc-layout-frame"][data-open="true"] {
-    flex-basis: min(420px, 48%);
+    width: min(420px, 48%);
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  [data-omnichat-root] [data-push="true"]:is([data-side="top"], [data-side="bottom"])>[data-slot="oc-layout-frame"][data-open="true"] {
+    width: auto;
+    height: min(420px, 48%);
   }
 
   [data-omnichat-root] [data-slot="oc-layout-panel"] {
@@ -1955,6 +1974,8 @@
     inset: 0;
     width: var(--oc-pane-width);
     height: 100dvh;
+    max-width: 100%;
+    max-height: 100dvh;
     margin-left: auto;
   }
 
@@ -2083,9 +2104,9 @@
     box-shadow: 0 .75rem 2rem #09153626, 0 .125rem .375rem #09153612;
   }
 
-  /* The body draws the outline, so it must follow the frame's corners instead of being clipped by them. */
-  [data-omnichat-root] [data-mode="floating"]>[data-slot="oc-layout-frame"]>[data-slot="oc-layout-panel"],
-  [data-omnichat-root] [data-mode="floating"]>[data-slot="oc-layout-frame"]>[data-slot="oc-layout-panel"]>[data-slot="oc-layout-body"] {
+  /* The body draws the outline, so it must follow the corners of the window instead of being clipped by them. */
+  [data-omnichat-root] [data-slot="oc-layout-frame"]>[data-slot="oc-layout-panel"],
+  [data-omnichat-root] [data-slot="oc-layout-panel"]>[data-slot="oc-layout-body"] {
     border-radius: inherit;
   }
 
@@ -2115,6 +2136,8 @@
   [data-omnichat-root] [data-mode="floating"]>[data-slot="oc-layout-frame"][data-open="true"] {
     width: 420px;
     height: min(640px, 100dvh - 2.5rem);
+    max-width: calc(100vw - 2.5rem);
+    max-height: calc(100dvh - 2.5rem);
     border-radius: 1.25rem;
   }
 
@@ -2130,20 +2153,33 @@
       inset: 0;
       width: 100%;
       height: 100dvh;
+      max-width: none;
+      max-height: none;
       border-radius: 0;
     }
 
     [data-omnichat-root] [data-mode="floating"]>[data-slot="oc-layout-frame"]>[aria-modal="true"] {
-      width: 100%;
-      height: 100dvh;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100dvh !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      max-height: none !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
     }
   }
 
+  /* Important, because in a layer that also beats the classes and sizes a host gives the panel. */
   [data-omnichat-root] [data-full="true"]>[data-slot="oc-layout-frame"]>[data-slot="oc-layout-panel"][aria-modal="true"] {
-    width: 100%;
-    height: 100dvh;
-    margin: 0;
-    border-radius: 0;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
   }
 
   /* These panels already fill a small window. */

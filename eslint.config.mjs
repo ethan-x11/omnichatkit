@@ -44,6 +44,8 @@ export default defineConfig(
     ".agent/**", ".agents/**", ".impeccable/**", ".pnpm-store/**", "temp/**",
     "dist/**", "coverage/**", "playwright-report/**", "test-results/**", "storybook-static/**",
     "src/a2ui/schemas/generated/**",
+    // Python only. ESLint stops at the cache folder of pytest when it may not read it.
+    "examples/demo/backend/**",
   ]),
   js.configs.recommended,
   {

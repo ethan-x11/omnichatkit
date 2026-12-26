@@ -64,3 +64,36 @@ test("the drawer moves with motion allowed and appears in place without it", asy
   await openStory(page, { display: "drawer" });
   expect(await countPositions(page)).toBe(1);
 });
+
+for (const [display, dockPosition] of [
+  ["sheet", "right"], ["sheet", "left"], ["drawer", "bottom"], ["drawer", "top"],
+  ["inline-sheet", "right"], ["inline-drawer", "bottom"], ["inline-drawer", "top"],
+] as const) test(`${display} slides in from the ${dockPosition} and leaves the page where it is`, async ({ page }) => {
+  await openStory(page, { display, dockPosition }, "styled");
+  // The browser scrolls to the control it focuses. Give it room to move the page.
+  await page.addStyleTag({ content: "body::before, body::after { content: ''; display: block; height: 900px }" });
+  const before = await page.evaluate(() => {
+    scrollTo(0, 850);
+    // How far the panel is from its place, as a share of its size. It counts as far away until it is drawn.
+    const slide = { furthest: 0, now: 1 };
+    Object.assign(window, { slide });
+    const record = () => {
+      const body = document.querySelector("[data-slot=oc-layout-body]");
+      const place = body?.parentElement;
+      const [box, frame] = [body?.getBoundingClientRect(), place?.getBoundingClientRect()];
+      if (place && box?.width && frame) {
+        slide.now = Math.max(Math.abs(box.x - frame.x - place.clientLeft) / box.width, Math.abs(box.y - frame.y - place.clientTop) / box.height);
+        slide.furthest = Math.max(slide.furthest, slide.now);
+      }
+      requestAnimationFrame(record);
+    };
+    record();
+    return scrollY;
+  });
+  await openPanel(page);
+  const slide = () => page.evaluate(() => (window as unknown as { slide: { furthest: number; now: number } }).slide);
+  await expect.poll(async () => (await slide()).now).toBe(0);
+  // Half the way is what is left when the browser scrolls the panel to the focused control.
+  expect((await slide()).furthest).toBeGreaterThan(.6);
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+});

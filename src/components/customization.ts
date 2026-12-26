@@ -2,6 +2,7 @@ import type { ComponentPropsWithRef, ComponentType, ReactNode } from "react";
 import type { ModelControllerOptions } from "../core/models/controller";
 import type { CanonicalMessage, MessagePart, ModelDefinition, ModelParameters, SessionRecord } from "../core/state/types";
 import type { InputProps, TextareaProps } from "../ui/forms";
+import type { ThemeScopeProps } from "../ui/theme-scope";
 import type { VoiceInputProps } from "../ui/voice-input";
 import type { ToolCallCustomizationConfig, ToolGroupSlotProps } from "./tools/customization";
 
@@ -9,6 +10,12 @@ export interface ManagerCustomization {
   /** Components are mounted as React elements and can use hooks. Forward className and control props. */
   components?: Partial<OmniChatSlotComponents>;
   classNames?: Partial<OmniChatClassNames>;
+}
+
+/** Style the outer element of a component. The style can also set theme variables such as --oc-bg. */
+export interface RootStyleProps {
+  className?: string | undefined;
+  style?: ThemeScopeProps["style"] | undefined;
 }
 
 /** A starter prompt. Use an object to show a shorter label than the message it sends. */
@@ -146,7 +153,7 @@ export interface OmniChatSlotComponents {
   ParameterControls: ComponentType<ModelControls & Styled>;
 }
 
-/** Keys mirror the component slots in lower camel case, plus the outer containers. */
+/** Keys mirror the component slots in lower camel case, plus the outer containers. "panel" is an open window, drawer or sheet. */
 export type OmniChatClassNames = Record<Uncapitalize<keyof OmniChatSlotComponents> |
-  "header" | "suggestions" | "disclaimer" | "chatManager" | "sessionManager" | "sessionPanel" | "sessionList" | "sessionRow" |
+  "panel" | "header" | "suggestions" | "disclaimer" | "chatManager" | "sessionManager" | "sessionPanel" | "sessionList" | "sessionRow" |
   "modelPanel" | "modelSearch" | "modelSwitch" | "attachments", string>;

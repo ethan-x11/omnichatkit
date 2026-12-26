@@ -1,5 +1,19 @@
 # omnichatkit
 
+## 1.5.2
+
+### Patch Changes
+
+- `OmniChat`, `ChatManager`, `SessionManager`, `A2UICanvas` and `OmniChatProvider` accept `className` and `style`. You no longer need a wrapper element to set a width, a border or a theme variable.
+  
+  - `classNames.panel` on `OmniChat` and `LayoutShell` styles the window of a floating chat, drawer or sheet while it is open. It never gets larger than the browser window, and still fills it in full screen.
+  - `A2UICanvas` accepts `classNames` with `tabList`, `tab`, `tabPanel`, `pane` and `handle`.
+  - A closed `SessionManager` ignores your width and height, so it leaves no empty column.
+  
+  **Check this if you place `SessionManager` yourself:** the open list now fills a column that is wider than 20rem. Before, it stayed at 18rem and left the rest empty. To keep that, give `classNames.sessionPanel` a class with `min-width: 0`.
+
+- Fixed: chat panels that open from the right only faded in instead of sliding, and from the bottom they jumped half the way. Opening an inline panel at the top of a scrolled page could also move the page.
+
 ## 1.5.1
 
 ### Patch Changes

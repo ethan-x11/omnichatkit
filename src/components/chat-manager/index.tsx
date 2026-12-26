@@ -1,11 +1,12 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useContext, useMemo, useRef, type ReactNode } from "react";
+import { twMerge } from "tailwind-merge";
 import { useChatStore } from "../../hooks/use-chat-store";
 import { AutoScroll } from "../../motion/auto-scroll";
 import { BrandIcon } from "../layout-shell/heading";
 import { MessageErrorBoundary } from "../provider/boundaries";
 import { HITLInterruptBar } from "../tools/interrupt-bar";
-import type { ChatWelcome, ComposerProps, MessageListProps } from "../customization";
+import type { ChatWelcome, ComposerProps, MessageListProps, RootStyleProps } from "../customization";
 import { ChatStatus, useFocusFallback } from "./accessibility";
 import { Composer } from "./composer";
 import { MessageItem } from "./message";
@@ -79,7 +80,7 @@ export function MessageList(custom: MessageListProps = {}) {
   return <Thread {...custom} key={session} ids={ids} />;
 }
 
-export type ChatManagerProps = ComposerProps & MessageListProps & {
+export type ChatManagerProps = ComposerProps & MessageListProps & RootStyleProps & {
   /** Take the height of the container, which needs one of its own. The messages scroll above the message field. */
   fill?: boolean | undefined;
   /** Small print below the message field, such as a notice that AI can make mistakes. */
@@ -94,13 +95,15 @@ export type ChatManagerProps = ComposerProps & MessageListProps & {
 
 export function ChatManager({ components = {}, classNames = {}, showEditLabel = false,
   showToolCalls = true, showSurfaces, toolCallConfig, streaming, mapReasoning, a2ui, showJumpLabel, showReasoningAfterGeneration,
-  welcome, assistantName, userName, assistantAvatar, userAvatar, disclaimer, fill, ...composer }: ChatManagerProps = {}) {
+  welcome, assistantName, userName, assistantAvatar, userAvatar, disclaimer, fill,
+  className, style, ...composer }: ChatManagerProps = {}) {
   const { ChatHeader, MessageList: List = MessageList, Composer: Input = Composer } = components;
   const options = useContext(ChatOptionsContext);
   const custom = { components, classNames };
   const focus = useFocusFallback();
   return <ChatOptionsContext value={{ ...options, streaming, mapReasoning, a2ui }}>
-    <div {...focus} data-slot="oc-chat-manager" data-fill={fill || undefined} className={classNames.chatManager}>
+    <div {...focus} data-slot="oc-chat-manager" data-fill={fill || undefined}
+      className={twMerge(classNames.chatManager, className) || undefined} style={style}>
       <ChatStatus />
       {ChatHeader && <ChatHeader className={classNames.chatHeader} />}
       <List {...custom} {...{ welcome, assistantName, userName, assistantAvatar, userAvatar }}

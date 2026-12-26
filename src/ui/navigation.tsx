@@ -52,7 +52,7 @@ export function Tabs(props: TabsProps) {
 export function TabPanels({
   label, items, value, defaultValue, onValueChange, orientation = "horizontal",
   asChild, children, className, split = false, parts = {}, ...props
-}: TabsProps & { split?: boolean; parts?: { list?: string; tab?: string; panel?: string } }) {
+}: TabsProps & { split?: boolean; parts?: Partial<Record<"list" | "tab" | "panel", string | undefined>> }) {
   const id = useId();
   const enabled = enabledItems(items);
   const [local, setLocal] = useState(defaultValue);

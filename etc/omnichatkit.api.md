@@ -21,6 +21,9 @@ type A2UIAgentToRendererMessage = Envelope<"createSurface" | "updateComponents" 
 // @public (undocumented)
 export function A2UICanvas(props: A2UICanvasProps): JSX.Element | null;
 
+// @public
+export type A2UICanvasClassNames = Partial<Record<"tabList" | "tab" | "tabPanel" | "pane" | "handle", string>>;
+
 // @public (undocumented)
 export type A2UICanvasProps = Common & ({
     mode?: "inline";
@@ -367,7 +370,7 @@ export type ChatDisplayMode = "embedded" | "floating" | "drawer" | "sheet" | "in
 export function ChatManager(input?: ChatManagerProps): JSX.Element;
 
 // @public (undocumented)
-export type ChatManagerProps = ComposerProps & MessageListProps & {
+export type ChatManagerProps = ComposerProps & MessageListProps & RootStyleProps & {
     fill?: boolean | undefined;
     disclaimer?: ReactNode;
     a2ui?: ChatOptions["a2ui"];
@@ -430,8 +433,10 @@ type CheckRule = {
 };
 
 // @public (undocumented)
-interface Common {
+interface Common extends RootStyleProps {
     a2uiClassNames?: A2UIClassNames;
+    // (undocumented)
+    classNames?: A2UICanvasClassNames;
     onReloadSurface?: (surfaceId: string) => void | Promise<void>;
     processor: CanvasProcessor;
     // (undocumented)
@@ -917,7 +922,7 @@ type NormalizedStreamEvent = TextDelta | {
 };
 
 // @public
-export function OmniChat(props: OmniChatProps): JSX.Element;
+export function OmniChat(input: OmniChatProps): JSX.Element;
 
 // @public (undocumented)
 type OmniChatAction = ToolAction | {
@@ -981,7 +986,7 @@ type OmniChatAction = ToolAction | {
 };
 
 // @public
-export type OmniChatClassNames = Record<Uncapitalize<keyof OmniChatSlotComponents> | "header" | "suggestions" | "disclaimer" | "chatManager" | "sessionManager" | "sessionPanel" | "sessionList" | "sessionRow" | "modelPanel" | "modelSearch" | "modelSwitch" | "attachments", string>;
+export type OmniChatClassNames = Record<Uncapitalize<keyof OmniChatSlotComponents> | "panel" | "header" | "suggestions" | "disclaimer" | "chatManager" | "sessionManager" | "sessionPanel" | "sessionList" | "sessionRow" | "modelPanel" | "modelSearch" | "modelSwitch" | "attachments", string>;
 
 // @public (undocumented)
 export interface OmniChatConfig extends Partial<OmniChatStoreConfig>, Pick<ThemeScopeProps, "theme" | "seed"> {
@@ -1053,7 +1058,7 @@ export interface OmniChatProps extends Omit<ChatManagerProps, "fill">, Pick<Omni
 export function OmniChatProvider(input: OmniChatProviderProps): JSX.Element;
 
 // @public (undocumented)
-export interface OmniChatProviderProps {
+export interface OmniChatProviderProps extends RootStyleProps {
     // (undocumented)
     children?: ReactNode;
     // (undocumented)
@@ -1386,6 +1391,14 @@ interface RendererFunction {
 }
 
 // @public
+export interface RootStyleProps {
+    // (undocumented)
+    className?: string | undefined;
+    // (undocumented)
+    style?: ThemeScopeProps["style"] | undefined;
+}
+
+// @public
 export function SessionControls(input: SessionControlsProps): JSX.Element;
 
 // @public (undocumented)
@@ -1408,7 +1421,7 @@ interface SessionHydrationPayload {
 export function SessionManager(props: SessionManagerProps): JSX.Element;
 
 // @public (undocumented)
-export interface SessionManagerProps extends ManagerCustomization {
+export interface SessionManagerProps extends ManagerCustomization, RootStyleProps {
     // (undocumented)
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean) => void;

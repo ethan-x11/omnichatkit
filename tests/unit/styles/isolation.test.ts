@@ -13,8 +13,16 @@ const colors = [
   "a2ui-border", "a2ui-fill",
 ];
 
+/** Sizes that a host's own class or style must not change. Anything else stays open to every host rule. */
+const fixed = {
+  window: ["border-radius", "height", "inset", "margin", "max-height", "max-width", "min-width", "width"],
+  icon: ["flex", "height", "min-height", "min-width", "width"],
+  hidden: ["border", "box-shadow", "flex", "height", "margin", "min-height", "min-width", "padding", "width"],
+};
+
 test.each([["tokens.css", tokens], ["styles.css", styles]])("%s keeps every selector inside the library layer and root", (filename, css) => {
   let rules = 0;
+  const important: string[][] = [];
   transform({
     filename, code: Buffer.from(css),
     visitor: {
@@ -29,7 +37,10 @@ test.each([["tokens.css", tokens], ["styles.css", styles]])("%s keeps every sele
           for (const selector of rule.value.selectors) {
             expect(selector[0]).toMatchObject({ type: "attribute", name: "data-omnichat-root", operation: null });
           }
-          expect(rule.value.declarations.importantDeclarations).toHaveLength(0);
+          // The parser keeps "box-shadow: none" as text.
+          const names = rule.value.declarations.importantDeclarations.map(item =>
+            item.property === "unparsed" ? item.value.propertyId.property : item.property).sort();
+          if (names.length) important.push(names);
           if (filename === "tokens.css") {
             for (const declaration of rule.value.declarations.declarations) {
               expect(declaration.property).toBe("custom");
@@ -41,6 +52,8 @@ test.each([["tokens.css", tokens], ["styles.css", styles]])("%s keeps every sele
     },
   });
   expect(rules).toBeGreaterThan(0);
+  // A closed session list, a floating chat on a phone and full screen.
+  expect(important).toEqual(filename === "tokens.css" ? [] : [fixed.icon, fixed.hidden, fixed.window, fixed.window]);
 });
 
 test("Tailwind v4 utilities resolve the scoped colors directly without exporting host theme variables", async () => {

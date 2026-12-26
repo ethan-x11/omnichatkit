@@ -1,6 +1,6 @@
 import {
   A2UICanvas, ChatManager, OmniChat, OmniChatProvider, SessionControls, SessionManager, useA2UISurfaces, useOmniChat,
-  type ChatDisplayMode, type OmniChatProps, type SessionManagerProps, type TransportAdapter,
+  type A2UICanvasProps, type ChatDisplayMode, type OmniChatProps, type SessionManagerProps, type TransportAdapter,
 } from "../../src";
 import type { MotionPreset } from "../../src/motion";
 import { Avatar, AvatarFallback, Button, type Theme } from "../../src/ui";
@@ -102,10 +102,10 @@ export const Clipped = { render: (args: ChatArgs) => <main className="visual-pag
   <Trip />
 </main> };
 
-function TripCanvas() {
+function TripCanvas(props: Pick<A2UICanvasProps, "className" | "style" | "classNames">) {
   const { processor } = useOmniChat();
   const surfaces = useA2UISurfaces();
-  return <A2UICanvas mode="tabs" processor={processor}
+  return <A2UICanvas {...props} mode="tabs" processor={processor}
     surfaces={surfaces.map(({ surfaceId }, index) => ({ surfaceId, title: "Ticket " + String(index + 1) }))} />;
 }
 
@@ -138,4 +138,26 @@ export const Fill = {
       </div>
     </OmniChatProvider>
   </main>,
+};
+
+/** The page sets the size, border and colors of the chat, and of the window it opens in. */
+export const Styled = {
+  argTypes: { dockPosition: { control: "select", options: ["left", "right", "top", "bottom"] } },
+  render: ({ display, ...args }: ChatArgs & Pick<OmniChatProps, "dockPosition">) => <main className="visual-styled">
+    <OmniChat key={display} display={display} {...args} title="Rail assistant" transport={transport} showHeader host={<Trip />}
+      className="host-chat" style={{ "--oc-bg": "#fffaf3" }} classNames={{ panel: "host-panel" }} />
+    <aside>Your content</aside>
+  </main>,
+};
+
+/** No element around the parts. Their own props arrange them. */
+export const StyledParts = {
+  args: { controls: false, variant: "inline-drawer" },
+  render: ({ theme, controls, variant }: PartsArgs) => <OmniChatProvider className="visual-styled" style={{ height: "100dvh" }}
+    config={{ transport, theme, sessionStorage: { mode: "memory" } }}>
+    {controls && <SessionControls />}
+    <SessionManager variant={variant} className="host-list" />
+    <ChatManager fill className="host-card" style={{ flex: 2 }} showSurfaces={false} />
+    <TripCanvas className="host-card" style={{ flex: 1 }} classNames={{ tabList: "host-tabs", tabPanel: "host-ticket" }} />
+  </OmniChatProvider>,
 };

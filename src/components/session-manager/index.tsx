@@ -1,5 +1,6 @@
 import { EllipsisVertical, Folder, Pencil, Pin, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { twMerge } from "tailwind-merge";
 import type { SessionStorageAdapter } from "../../core/sessions/types";
 import type { SessionRecord } from "../../core/state/types";
 import { Button, Input } from "../../ui/forms";
@@ -7,14 +8,14 @@ import { Dialog, Drawer, Sheet, usePopup } from "../../ui/overlays";
 import { Skeleton } from "../../ui/skeleton";
 import { Toast } from "../../ui/toast";
 import { ChatOptionsContext } from "../chat-manager/options";
-import type { ManagerCustomization } from "../customization";
+import type { ManagerCustomization, RootStyleProps } from "../customization";
 import { BrandIcon, type HeadingProps } from "../layout-shell/heading";
 import { useLayoutWidth } from "../layout-shell/use-layout-width";
 import { useListed, useSessionScope } from "../provider/session-scope";
 import { NewChat, SessionsToggle } from "./controls";
 import { useDirectory } from "./directory";
 
-export interface SessionManagerProps extends ManagerCustomization {
+export interface SessionManagerProps extends ManagerCustomization, RootStyleProps {
   /** Source of the sessions. Defaults to the provider's sessionStorage. */
   storage?: SessionStorageAdapter;
   /**
@@ -209,7 +210,8 @@ interface ManagerProps extends SessionManagerProps {
 }
 
 export function Manager({
-  storage: own, variant = "inline-drawer", defaultOpen, open, onOpenChange, side = "left", sidebar: brand, ...custom
+  storage: own, variant = "inline-drawer", defaultOpen, open, onOpenChange, side = "left", sidebar: brand,
+  className, style, ...custom
 }: ManagerProps) {
   const { components: { SessionToolbar = "div", SessionSearch = Input } = {}, classNames: names = {} } = custom;
   const { source } = useContext(ChatOptionsContext);
@@ -335,8 +337,8 @@ export function Manager({
     </>}
   </div>;
   const Overlay = kind === "sheet" ? Sheet : Drawer;
-  return <div ref={root} className={names.sessionManager} data-slot="oc-session-manager" data-variant={bar ? "sidebar" : kind}
-    data-open={visible} data-button={bar ? undefined : hasButton}>
+  return <div ref={root} className={twMerge(names.sessionManager, className) || undefined} style={style}
+    data-slot="oc-session-manager" data-variant={bar ? "sidebar" : kind} data-open={visible} data-button={bar ? undefined : hasButton}>
     {!bar && hasButton && <SessionsToggle {...custom} ref={setButton} panel={panel}>{inline && visible && "Sessions"}</SessionsToggle>}
     {fixed || inline ? (visible || bar) && content : kind === "dropdown" ?
       <Dropdown open={visible} onOpenChange={change} anchor={opener}>{content}</Dropdown> :

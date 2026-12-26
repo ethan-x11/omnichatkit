@@ -61,6 +61,7 @@ export function Shell({ heading, ...props }: ShellProps) {
   const { id, visible: open, change, trigger: launcher } = state;
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const { floating, sheet } = useLayoutTokens();
   const embedded = mode === "embedded";
   const fab = mode === "floating";
@@ -71,6 +72,8 @@ export function Shell({ heading, ...props }: ShellProps) {
   const expandable = showFullscreen && !embedded && !(fab && mobile);
   const { full, restore, ...fullscreen } = useFullscreen(expandable && open);
   const modal = full || (!push && (!fab || mobile));
+  // The frame of a closed floating chat is its round button.
+  const box = open ? classNames?.panel : undefined;
   function leave() {
     if (full) fullscreen.set(false);
     else change(false);
@@ -79,9 +82,15 @@ export function Shell({ heading, ...props }: ShellProps) {
   // Changing the native dialog's modality requires a close/reopen. Keep the draft mounted.
   useLayoutEffect(() => {
     const node = panel.current;
-    if (!node || !open) return;
+    const style = content.current?.style;
+    if (!node || !style || !open) return;
+    // Opening scrolls to the control that gets the focus. Before the slide that is outside the panel,
+    // so the panel would scroll there instead of sliding, or the page would move.
+    const { transform } = style;
+    style.transform = "none";
     if (modal) node.showModal();
     else node.show();
+    style.transform = transform;
     return () => { node.close(); launcher.current?.focus({ preventScroll: true }); };
   }, [embedded, launcher, modal, open]);
   useLayoutEffect(restore, [full]);
@@ -122,17 +131,17 @@ export function Shell({ heading, ...props }: ShellProps) {
     <div data-slot="oc-layout-host">{!fab && button}{host}</div>
     <LazyMotion features={domMax} strict>
       <LayoutGroup id={id}>
-        <m.div data-slot="oc-layout-frame" data-open={open}
+        <m.div data-slot="oc-layout-frame" data-open={open} className={modal ? undefined : box}
           {...(fab && !mobile && !full && { layoutId: "chat", transition: floating.transition })}>
           {fab && <div hidden={open}>{button}</div>}
-          <dialog ref={panel} id={id} aria-label={title} aria-modal={modal} data-slot="oc-layout-panel"
+          <dialog ref={panel} id={id} aria-label={title} aria-modal={modal} data-slot="oc-layout-panel" className={modal ? box : undefined}
             onCancel={event => { event.preventDefault(); leave(); }}
             onKeyDown={event => {
               if (modal) modalKeys(event, { change: leave });
               else if (!event.defaultPrevented && event.key === "Escape") change(false);
             }}
             onClick={event => { if (modal && event.target === event.currentTarget) change(false); }}>
-            <m.div data-slot="oc-layout-body" initial={false} {...(!fab && {
+            <m.div ref={content} data-slot="oc-layout-body" initial={false} {...(!fab && {
               animate: open ? { opacity: 1, x: 0, y: 0 } : hidden,
               transition: open ? sheet.transition : { duration: 0 },
             })}>

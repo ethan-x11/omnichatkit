@@ -8,7 +8,7 @@ export type { CatalogDefinition } from "./a2ui/catalog-registry";
 export type { MotionPreset } from "./motion/tokens";
 export { LayoutShell, type ChatDisplayMode, type DockPosition, type LayoutShellProps } from "./components/layout-shell";
 export type {
-  ManagerCustomization, OmniChatSlotComponents, OmniChatClassNames, ComposerProps, MessageListProps, MessageItemProps,
+  ManagerCustomization, RootStyleProps, OmniChatSlotComponents, OmniChatClassNames, ComposerProps, MessageListProps, MessageItemProps,
   ChatSuggestion, ChatWelcome,
   ToolActivityProps, ModelControls, ModelProperty,
 } from "./components/customization";
@@ -30,7 +30,7 @@ export { OmniChatProvider, type OmniChatConfig, type OmniChatProviderProps, type
 export { MessageErrorBoundary, ToolCallErrorBoundary,
   type MessageErrorBoundaryProps, type ToolCallErrorBoundaryProps } from "./components/provider/boundaries";
 export { OmniChatContext, useOmniChat, useChatStore, useSessions, useModelSelection, type OmniChatRuntime } from "./hooks";
-export { A2UICanvas, type A2UICanvasProps, type CanvasSurface } from "./components/a2ui-canvas";
+export { A2UICanvas, type A2UICanvasClassNames, type A2UICanvasProps, type CanvasSurface } from "./components/a2ui-canvas";
 export { useA2UISurfaces } from "./components/a2ui-canvas/thread-surfaces";
 export type { A2UIClassNames } from "./a2ui/catalog-basic/class-names";
 export { SurfaceErrorBoundary, type SurfaceErrorBoundaryProps } from "./components/a2ui-canvas/recovery";

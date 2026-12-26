@@ -172,7 +172,9 @@ export function CustomChat() {
 | Sessions | `SessionToolbar`, `SessionSearch`, `SessionItem`, `SessionActions`, `SessionLoading`, `SessionEmpty`, `SessionSearchEmpty`, `SessionError` |
 | Models | `ModelSelector`, `ModelTrigger`, `ModelItem`, `ParameterControls` |
 
-`classNames` uses the same slot names in lower camel case, such as `messageText`. It also accepts `header`, `suggestions`, `disclaimer`, `chatManager`, `attachments`, `sessionManager`, `sessionPanel`, `sessionList`, `sessionRow`, `modelPanel`, `modelSearch` and `modelSwitch`.
+`classNames` uses the same slot names in lower camel case, such as `messageText`. It also accepts `panel`, `header`, `suggestions`, `disclaimer`, `chatManager`, `attachments`, `sessionManager`, `sessionPanel`, `sessionList`, `sessionRow`, `modelPanel`, `modelSearch` and `modelSwitch`. `panel` is the [window of a floating chat, drawer or sheet](02-layouts-and-theming.md#set-sizes-borders-and-classes).
+
+To style the component itself, use `className` and `style`. `A2UICanvas` has its own `classNames`: `tabList`, `tab` and `tabPanel` in `tabs` mode, `pane` and `handle` in `docked` mode.
 
 Use `a2uiClassNames` for the cards and forms that agents send. Its keys are Basic Catalog components, such as `{ Card: "trip-card", TextField: { input: "trip-input" } }`. See [Style Basic components](14-a2ui-basic-catalog.md#style-basic-components).
 

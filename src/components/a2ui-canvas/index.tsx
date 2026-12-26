@@ -3,17 +3,22 @@ import * as m from "motion/react-m";
 import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ClassNamesContext, type A2UIClassNames } from "../../a2ui/catalog-basic/class-names";
 import { useLayoutTokens } from "../../motion/provider";
-import { Tabs } from "../../ui/navigation";
+import { TabPanels } from "../../ui/navigation";
 import { Dialog, type DialogProps } from "../../ui/overlays";
+import type { RootStyleProps } from "../customization";
 import { SurfaceErrorBoundary, SurfaceSkeleton } from "./recovery";
 import { SurfaceView, useWorkspace, type CanvasProcessor, type CanvasSurface } from "./surface";
 
 export type { CanvasSurface } from "./surface";
 
-interface Common {
+/** Parts around a surface: tabList, tab and tabPanel in tabs mode, pane and handle in docked mode. */
+export type A2UICanvasClassNames = Partial<Record<"tabList" | "tab" | "tabPanel" | "pane" | "handle", string>>;
+
+interface Common extends RootStyleProps {
   /** Register basicCatalog and any custom catalogs with the processor before rendering. */
   processor: CanvasProcessor;
   title?: string;
+  classNames?: A2UICanvasClassNames;
   /** Extra classes per Basic Catalog component. An entry here replaces the provider's entry for that component. */
   a2uiClassNames?: A2UIClassNames;
   /** Restore host-owned renderer state before a manual retry. */
@@ -34,7 +39,14 @@ export type A2UICanvasProps = Common & (
   }
 );
 
-function Dock({ title, host, children }: { title: string; host: ReactNode; children: ReactNode }) {
+interface DockProps extends RootStyleProps {
+  title: string;
+  names: A2UICanvasClassNames;
+  host: ReactNode;
+  children: ReactNode;
+}
+
+function Dock({ title, names, host, children, className, style }: DockProps) {
   const panelId = useId();
   const container = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; start: number; percent: number } | null>(null);
@@ -57,14 +69,14 @@ function Dock({ title, host, children }: { title: string; host: ReactNode; child
   }
   const size = "minmax(0, " + String(100 - percent) + "fr) 24px minmax(0, " + String(percent) + "fr)";
   const hostPane = <div data-slot="oc-canvas-host">{host}</div>;
-  if (!children) return <div ref={container}>{hostPane}</div>;
+  if (!children) return <div ref={container} className={className} style={style}>{hostPane}</div>;
   return (
-    <div ref={container} data-slot="oc-canvas-dock" data-stacked={stacked}
-      style={stacked ? { gridTemplateRows: size } : { gridTemplateColumns: size }}>
+    <div ref={container} data-slot="oc-canvas-dock" data-stacked={stacked} className={className}
+      style={{ ...style, ...(stacked ? { gridTemplateRows: size } : { gridTemplateColumns: size }) }}>
       {hostPane}
       <div role="separator" tabIndex={0} aria-controls={panelId} aria-label={"Resize " + title}
         aria-orientation={stacked ? "horizontal" : "vertical"} aria-valuemin={25} aria-valuemax={75}
-        aria-valuenow={percent} aria-valuetext={String(percent) + "%"} data-slot="oc-canvas-handle"
+        aria-valuenow={percent} aria-valuetext={String(percent) + "%"} data-slot="oc-canvas-handle" className={names.handle}
         onKeyDown={event => {
           const step = stacked ? 5 : getComputedStyle(event.currentTarget).direction === "rtl" ? -5 : 5;
           if (event.key === "Home") resize(25);
@@ -90,7 +102,7 @@ function Dock({ title, host, children }: { title: string; host: ReactNode; child
         }}
         onLostPointerCapture={() => { drag.current = null; }} />
       <LazyMotion features={domAnimation} strict>
-        <m.div role="region" aria-label={title} id={panelId} data-slot="oc-canvas-pane" {...canvas}>
+        <m.div role="region" aria-label={title} id={panelId} data-slot="oc-canvas-pane" className={names.pane} {...canvas}>
           {children}
         </m.div>
       </LazyMotion>
@@ -99,7 +111,7 @@ function Dock({ title, host, children }: { title: string; host: ReactNode; child
 }
 
 export function A2UICanvas(props: A2UICanvasProps) {
-  const { processor, title = "Canvas" } = props;
+  const { processor, title = "Canvas", className, style, classNames: names = {} } = props;
   const tabs = props.mode === "tabs" ? props.surfaces : undefined;
   const id = props.mode === "tabs" ? "" : props.surfaceId;
   const surfaces = useMemo(() => tabs ?? [{ surfaceId: id, title }], [tabs, id, title]);
@@ -123,21 +135,23 @@ export function A2UICanvas(props: A2UICanvasProps) {
     }];
   });
   const current = items[0];
-  if (props.mode === "docked") return <Dock title={title} host={props.children}>{current?.content}</Dock>;
+  if (props.mode === "docked") return <Dock {...{ title, names, className, style }} host={props.children}>{current?.content}</Dock>;
   if (!current) return null;
   switch (props.mode) {
     case "tabs":
-      return <Tabs label={title} items={items} data-slot-canvas="tabs"
+      return <TabPanels label={title} items={items} data-slot-canvas="tabs" className={className} style={style}
+        parts={{ list: names.tabList, tab: names.tab, panel: names.tabPanel }}
         {...(props.value !== undefined && { value: props.value })}
         {...(props.onValueChange && { onValueChange: props.onValueChange })} />;
     case "modal":
       return <Dialog data-a2ui="Modal" title={title} trigger={props.trigger ?? title}
+        {...(className && { className })} {...(style && { style })}
         {...(props.open !== undefined && { open: props.open })}
         {...(props.defaultOpen !== undefined && { defaultOpen: props.defaultOpen })}
         {...(props.onOpenChange && { onOpenChange: props.onOpenChange })}>
         {current.content}
       </Dialog>;
     default:
-      return <div data-slot="oc-canvas-inline">{current.content}</div>;
+      return <div data-slot="oc-canvas-inline" className={className} style={style}>{current.content}</div>;
   }
 }

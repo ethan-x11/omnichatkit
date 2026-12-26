@@ -85,7 +85,8 @@ function ChatHeading({ controls, fullscreen, children, ...brand }: HeadingProps 
     controls={(buttons || fullscreen) && <>{buttons}{fullscreen}</>}>{children}</Heading>;
 }
 
-function Workspace({ config }: { config: OmniChatProps }) {
+/** The provider's element takes className and style, so they must not reach the layout shell too. */
+function Workspace({ config }: { config: Omit<OmniChatProps, "className" | "style"> }) {
   const { store } = useOmniChat();
   const saved = useContext(ChatOptionsContext);
   const { display = "embedded", sessionVariant = saved.storage ? "inline-drawer" : "none", toolRenderers,
@@ -145,10 +146,9 @@ function Workspace({ config }: { config: OmniChatProps }) {
 }
 
 /** Owns one isolated provider. Use OmniChatProvider directly to compose a headless chat. */
-export function OmniChat(props: OmniChatProps) {
-  const { theme } = props;
+export function OmniChat({ theme, className, style, ...props }: OmniChatProps) {
   const { mode, seed } = typeof theme === "string" ? { mode: theme } : theme ?? {};
-  return <OmniChatProvider config={{ ...props, theme: mode ?? "light", ...(seed && { seed }) }}>
+  return <OmniChatProvider className={className} style={style} config={{ ...props, theme: mode ?? "light", ...(seed && { seed }) }}>
     <Workspace config={props} />
   </OmniChatProvider>;
 }

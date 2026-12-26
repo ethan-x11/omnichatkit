@@ -35,7 +35,7 @@ export function createRpc(options: HttpOptions) {
     };
     const meta = {
       "io.modelcontextprotocol/protocolVersion": version,
-      "io.modelcontextprotocol/clientInfo": { name: "omnichatkit", version: "1.5.1" },
+      "io.modelcontextprotocol/clientInfo": { name: "omnichatkit", version: "1.5.2" },
       "io.modelcontextprotocol/clientCapabilities": { extensions: { [extension]: { rendererCapabilities } } },
       ...(model !== undefined && { "org.a2ui/rendererDataModel": model }),
     };

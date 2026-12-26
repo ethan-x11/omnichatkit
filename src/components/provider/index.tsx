@@ -11,6 +11,7 @@ import { createToolRuntime } from "../../hooks/tool-runtime";
 import { ToolContext } from "../../hooks/use-tool-action";
 import { OmniMotionProvider, type OmniMotionProviderProps } from "../../motion/provider";
 import { ThemeScope, type ThemeScopeProps } from "../../ui/theme-scope";
+import type { RootStyleProps } from "../customization";
 import { createAgentChannel } from "./agent-channel";
 import { trackFrameDrops } from "./frame-drops";
 import { withMiddleware, withPersistence, type OmniChatMiddleware } from "./middleware";
@@ -37,7 +38,7 @@ export interface OmniChatConfig extends Partial<OmniChatStoreConfig>, Pick<Theme
   generateTitle?: boolean | SessionTitleGenerator;
 }
 
-export interface OmniChatProviderProps {
+export interface OmniChatProviderProps extends RootStyleProps {
   config: OmniChatConfig;
   /** Caller-owned stores retain their sessions and subscriptions on unmount. */
   store?: OmniChatStore;
@@ -113,7 +114,7 @@ function CatalogRegistryProvider({ store, config, children }: Required<Pick<Omni
 }
 
 /** Store settings initialize once. Use a new React key to start a fresh chat instance. */
-export function OmniChatProvider({ config, store, children }: OmniChatProviderProps) {
+export function OmniChatProvider({ config, store, className, style, children }: OmniChatProviderProps) {
   const generated = useId();
   const owned = useRef<OmniChatStore | null>(null);
   const source = useSessionSource(config.sessionStorage);
@@ -124,7 +125,8 @@ export function OmniChatProvider({ config, store, children }: OmniChatProviderPr
   }
   const { instanceId } = store.getState();
   return (
-    <ThemeScope theme={config.theme ?? "light"} {...(config.seed && { seed: config.seed })}>
+    <ThemeScope theme={config.theme ?? "light"} className={className} {...(style && { style })}
+      {...(config.seed && { seed: config.seed })}>
       <OmniMotionProvider instanceId={instanceId} preset={config.motionPreset ?? "fluid"}>
         <RenderTelemetry value={config.telemetry}>
           <ClassNamesContext value={config.a2uiClassNames ?? {}}>
