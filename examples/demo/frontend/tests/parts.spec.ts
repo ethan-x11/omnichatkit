@@ -85,13 +85,14 @@ for(const width of [375,1440])test.describe(`at ${width} px`,()=>{
     await example(page,"Approval").click();
     const approve=page.getByRole("button",{name:"Approve",exact:true});
     await expect(approve).toBeVisible();
+    await expect(page.getByRole("group",{name:"Approve “Reserve 2 seats”?"})).toContainText("reserveSeats");
     await expect(version(page,"OmniChat")).toBeDisabled();
     await approve.click();
     await expect(replies(page)).toContainText("Simulated reservation confirmed.");
     for(const name of ["OmniChat","Separate parts"]){
       await change(page,name);
       await expect(replies(page)).toContainText("Simulated reservation confirmed.");
-      await expect(replies(page).getByRole("button",{name:"reserveSeats"})).toHaveCount(1);
+      await expect(replies(page).getByRole("button",{name:/^Reserve 2 seats/})).toHaveCount(1);
       await expect(approve).toHaveCount(0);
     }
   });

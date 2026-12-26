@@ -62,10 +62,13 @@ test("a local copy finds the Python backend by itself, runs its agents and saves
     await page.unroute("**/surfaces");
     await page.getByRole("button",{name:"Weather",exact:true}).click();
     await expect(chat.getByText("The agents are done.")).toHaveCount(2);
-    // The lookup stays closed until someone wants to see it.
-    await expect(chat).toContainText("get_weather_data");
+    // The steps fold once the reply is complete, and a result opens with a click.
+    const steps=chat.getByRole("button",{name:/^Activity .*2 tool calls/}).last();
+    await expect(steps).toHaveAttribute("aria-expanded","false");
+    await steps.click();
+    await expect(chat.getByRole("button",{name:/^Choose agents/}).last()).toBeVisible();
     await expect(chat.getByText("Partly cloudy")).toBeHidden();
-    await chat.getByRole("button",{name:"get_weather_data"}).click();
+    await chat.getByRole("button",{name:/^Weather in Austin/}).click();
     await expect(chat.getByText("Partly cloudy")).toBeVisible();
     // The agents report to the manager. The page shows their tools and its answer.
     await expect(chat).not.toContainText("Weather report");
@@ -104,8 +107,9 @@ test("a local copy finds the Python backend by itself, runs its agents and saves
       await expect(chat.getByLabel("Your name")).toHaveValue(typed);
       await expect(chat.getByText("Hello "+greeted,{exact:true})).toHaveCount(1);
       await expect(chat).toContainText("Two seats are reserved in this simulation.");
-      await expect(chat.getByRole("button",{name:"reserveSeats"})).toHaveCount(1);
-      await chat.getByRole("button",{name:"get_weather_data"}).click();
+      await expect(chat.getByRole("button",{name:/^Reserve 2 seats/})).toHaveCount(1);
+      await steps.click();
+      await chat.getByRole("button",{name:/^Weather in Austin/}).click();
       await expect(chat.getByText("Partly cloudy")).toBeVisible();
       await expect(thoughts).toHaveCount(1);
       // Its button still reaches the agent.

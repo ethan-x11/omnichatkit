@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useState, useContext, useMemo, useEffect, useLayoutEffect, useRef, useCallback, createContext, type ComponentProps } from "react";
 import { OmniChat, useToolAction, useOmniChat, useChatStore } from "omnichatkit";
 import { createAGUIAdapter } from "omnichatkit/adapters/ag-ui";
-import { ArrowUpRight, Brain, SlidersHorizontal, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Armchair, ArrowUpRight, Blocks, Brain, CloudSun, History, LayoutTemplate, SlidersHorizontal, RefreshCw, RotateCcw, Route, Trash2 } from "lucide-react";
 import { gallery, isTitle, mediaPolicy, promptFor, prompts, simulate, starters } from "@/lib/simulation";
 import { signal } from "@/lib/companion";
 import { analytics } from "./analytics";
@@ -83,8 +83,27 @@ const welcome = { title: "What would you like to try?", description: "Pick a pro
 const catalogs = [analytics];
 const versions = ["OmniChat", "Separate parts"];
 type Props = ComponentProps<typeof OmniChat>;
-// The agents use several tools per reply. Closed cards keep their answer in view.
-const closedTools: Props["toolCallConfig"] = { defaults: { defaultExpanded: false } };
+// Titles for the tools of the Python agents and of the simulation. Other tools get a readable name by themselves.
+type Tools = NonNullable<NonNullable<Props["toolCallConfig"]>["tools"]>;
+const forecast: Tools[string] = {
+  title: ({ args: { loc, city = loc } }) => city ? `Weather in ${String(city)}` : "Weather",
+  icon: <CloudSun size={16} />,
+};
+const toolCalls: Props["toolCallConfig"] = {
+  tools: {
+    agent_router: { title: "Choose agents", icon: <Route size={16} /> },
+    get_weather_data: forecast,
+    get_weather: forecast,
+    render_dynamic_ui: { title: "Draw the interface", icon: <LayoutTemplate size={16} /> },
+    example_search: { title: "Search examples" },
+    catalog_search: { title: "Look up components", icon: <Blocks size={16} /> },
+    get_a2ui_history: { title: "Read earlier interfaces", icon: <History size={16} /> },
+    reserveSeats: {
+      title: ({ args: { seats } }) => seats ? `Reserve ${String(seats)} ${seats === 1 ? "seat" : "seats"}` : "Reserve seats",
+      icon: <Armchair size={16} />,
+    },
+  },
+};
 function Select({ title, value, options, change }: { title: string; value: string; options: string[]; change: (v: string) => void }) {
   return <label>{title}<select value={value} onChange={e => change(e.target.value)}>{options.map(x => <option key={x}>{x}</option>)}</select></label>
 }
@@ -189,7 +208,7 @@ export function Playground() {
   };
   const look = { mode: (theme === "site" ? mode : theme) as "dark" | "light" | "high-contrast", seed: accentSeed(accent) };
   const content = {
-    components: slots, toolCallConfig: live ? closedTools : undefined, welcome, suggestions: starters, assistantName: "Omni",
+    components: slots, toolCallConfig: toolCalls, welcome, suggestions: starters, assistantName: "Omni",
     disclaimer: "AI can make mistakes. Bookings here are simulated.",
   };
   return <div className="work playground">
