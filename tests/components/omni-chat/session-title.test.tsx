@@ -176,6 +176,7 @@ test("naming a chat never collides with saving the next message", async () => {
   await waitFor(() => { expect(slow).toHaveBeenCalled(); });
   send("Osaka");
   await screen.findByText("Answer 2");
+  await waitFor(() => { expect(screen.queryByRole("button", { name: "Stop" })).toBeNull(); });
   await settle();
   // The second reply waits to be saved, so a third message must wait too.
   fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Nara" } });

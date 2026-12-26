@@ -79,6 +79,8 @@ test("a regenerated reply is saved as a sibling and restores with its original b
   await screen.findByText("Original guide");
   const assistant = within(screen.getByRole("article", { name: "Assistant" }));
   expect(assistant.queryByRole("button", { name: "Edit" })).toBeNull();
+  // The text shows before the reply ends, and a click on the disabled button is lost.
+  await waitFor(() => { expect(assistant.getByRole("button", { name: "Regenerate" }).hasAttribute("disabled")).toBe(false); });
   fireEvent.click(assistant.getByRole("button", { name: "Regenerate" }));
   await screen.findByText("Updated guide");
   await waitFor(async () => {
@@ -241,6 +243,7 @@ test("the docked pane keeps earlier surfaces above a new one", async () => {
   send("Form");
   const name = await screen.findByLabelText<HTMLInputElement>("Name");
   fireEvent.change(name, { target: { value: "Alex" } });
+  await waitFor(() => { expect(screen.queryByRole("button", { name: "Stop" })).toBeNull(); });
   send("Another");
   const seat = await screen.findByLabelText("Seat");
   const pane = screen.getByRole("region", { name: "Canvas" });

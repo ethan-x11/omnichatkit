@@ -32,6 +32,8 @@ async function send(text: string) {
   fireEvent.change(screen.getByLabelText("Message"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await screen.findByRole("tab", { name: text.split(" ").at(-1) ?? "" });
+  // The tab shows before the reply ends, and "Send" is only back after it.
+  await waitFor(() => { expect(screen.queryByRole("button", { name: "Stop" })).toBeNull(); });
 }
 
 const selected = () => screen.getByRole("tab", { selected: true }).textContent;

@@ -41,6 +41,10 @@ function submit(text: string) {
   fireEvent.change(message(), { target: { value: text } });
   fireEvent.click(button("Send"));
 }
+/** Text shows before the reply ends. Until then "Send" is "Stop" and the message buttons are disabled. */
+const replied = () => waitFor(() => {
+  expect(screen.getAllByRole("button", { name: "Regenerate" }).at(-1)?.hasAttribute("disabled")).toBe(false);
+});
 
 test("the pencil keeps its accessible name with or without visible Edit text", () => {
   const { customize } = setup(undefined, 1);
@@ -188,6 +192,7 @@ test("hosts can hide and restyle tool activity independently of thoughts and rep
   customize({ showToolCalls: false });
   submit("Departures?");
   await screen.findByText("Track six");
+  await replied();
   expect(store.getState().toolCallsById.t?.status).toBe("output-available");
   expect(screen.queryByText("departures")).toBeNull();
   fireEvent.click(button(/Thought for/));
@@ -284,6 +289,7 @@ test("editing and regenerating fork the active thread without leaking hidden rea
   const { requests, thread, customize } = setup();
   submit("First");
   await screen.findByText("Answer 1");
+  await replied();
   expect(requests[0]?.streaming).toBeUndefined();
   customize({ streaming: false });
   const thought = button(/^Thought for (a moment|[\d.]+ s)/);
@@ -292,6 +298,7 @@ test("editing and regenerating fork the active thread without leaking hidden rea
   expect(thought.getAttribute("aria-expanded")).toBe("true");
   submit("Second");
   await screen.findByText("Answer 2");
+  await replied();
   expect(requests[1]?.messages.map(m => m.content)).toEqual(["First", "Answer 1", "Second"]);
   const original = thread();
   const [edit] = screen.getAllByRole("button", { name: "Edit" });
@@ -300,9 +307,11 @@ test("editing and regenerating fork the active thread without leaking hidden rea
   fireEvent.change(screen.getByLabelText("Edit message"), { target: { value: "Updated" } });
   fireEvent.click(button("Save and send"));
   await screen.findByText("Answer 3");
+  await replied();
   expect(requests[2]?.messages.map(m => m.content)).toEqual(["Updated"]);
   fireEvent.click(button("Regenerate"));
   await screen.findByText("Answer 4");
+  await replied();
   expect(requests.slice(1).map(request => request.streaming)).toEqual([false, false, false]);
   expect(requests[3]?.messages).toEqual(requests[2]?.messages);
   const [previous] = screen.getAllByRole("button", { name: "Previous branch" });
@@ -411,6 +420,7 @@ test("reasoning mapping changes only the outgoing request and preserves the sele
   }) });
   submit("Mapped");
   await screen.findByText("Answer 1");
+  await replied();
   expect(requests[0]?.forwardedProps).toEqual({
     modelId: "demo", temperature: 0, chat_template_kwargs: { enable_thinking: false }, provider: "demo",
   });
@@ -418,6 +428,7 @@ test("reasoning mapping changes only the outgoing request and preserves the sele
   customize({ mapReasoning: () => ({}) });
   fireEvent.click(button("Regenerate"));
   await screen.findByText("Answer 2");
+  await replied();
   expect(requests[1]?.forwardedProps).toEqual({ modelId: "demo", temperature: 0 });
   customize({});
   submit("Default");
